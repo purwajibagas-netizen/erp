@@ -19,7 +19,7 @@ class AuthenticationTest extends TestCase
             'password' => Hash::make('StrongPassword!123'),
         ]);
 
-        $this->postJson('/api/v1/auth/login', [
+        $this->withHeader('Origin', 'http://localhost:3000')->postJson('/api/v1/auth/login', [
             'email' => 'admin@example.test',
             'password' => 'StrongPassword!123',
         ])->assertOk()
@@ -56,7 +56,7 @@ class AuthenticationTest extends TestCase
             'password' => Hash::make('StrongPassword!123'),
         ]);
 
-        $this->actingAs($user, 'web')
+        $this->withHeader('Origin', 'http://localhost:3000')->actingAs($user, 'web')
             ->postJson('/api/v1/auth/logout')
             ->assertOk()
             ->assertJsonPath('success', true);
@@ -64,6 +64,6 @@ class AuthenticationTest extends TestCase
 
     public function test_authentication_me_endpoint_rejects_guests(): void
     {
-        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->withHeader('Origin', 'http://localhost:3000')->getJson('/api/v1/auth/me')->assertUnauthorized();
     }
 }
