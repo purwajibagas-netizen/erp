@@ -357,3 +357,13 @@ All material repository changes are recorded here. This log does not replace the
 - Enabled PHP `pcntl` in CI to run the concurrency test on MariaDB 10.11. The SQLite suite skips this engine-specific test.
 - CI run `48857279527` passed: MariaDB 10.11 ran 75 tests / 445 assertions; Laravel SQLite tests and React lint/build also passed.
 - Scope limitation: this verifies MariaDB/InnoDB row-lock behavior for the warehouse serialization primitive used by inventory commands. It is not yet an end-to-end concurrent API test for competing reservations, Goods Receipts, or Delivery Order posting.
+
+
+### CHG-INV-005 — Inter-warehouse Stock Transfer
+
+- Added Stock Transfer documents with draft, in-transit and received states, source/destination warehouse validation, and explicit DISPATCH / RECEIPT transfer legs.
+- Dispatch locks the transfer and source warehouse, rechecks available stock against active reservations, decrements source on-hand, appends immutable `transfer_dispatch` ledger rows, persists the DISPATCH leg, and writes `StockTransferDispatched` to the transactional outbox.
+- Receipt adds quantities to destination on-hand, appends `transfer_receipt` ledger rows, persists the RECEIPT leg, and writes `StockTransferReceived` to the outbox. Both transitions are transactional and idempotency-protected.
+- Initial scope supports products with tracking_type=none and full receipt only. Partial receipt, batch/serial, costing/valuation, and damaged/short receipt handling are not implemented because the current approved scope does not define those behaviors.
+- Added Inventory workspace UI for draft creation, dispatch, receipt, and transfer status listing. Actions follow transfer permissions and warehouse scope.
+- CI run for the implementation pending. MariaDB end-to-end concurrency for competing reservation/transfer/receipt API transactions remains a separate verification gate.
