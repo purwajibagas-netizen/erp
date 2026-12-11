@@ -28,7 +28,7 @@ Behavior:
 - Failed responses are not cached; the key can be retried.
 - Expired matching keys are removed when that key is used again. The `idempotency:prune` command removes expired records in bounded batches.
 
-Clients must generate a fresh key for each logical create operation and reuse it only when retrying that same operation.
+The Sales/Purchasing frontend generates a fresh `crypto.randomUUID()` key for each payload and retains it when retrying that same payload. Other API clients must follow the same contract.
 
 ## Transactional outbox
 
