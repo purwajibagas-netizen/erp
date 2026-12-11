@@ -15,6 +15,20 @@ class WorkflowVersion extends Model
         return ['prevent_self_approval' => 'boolean', 'published_at' => 'datetime'];
     }
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $version): void {
+            if ($version->getOriginal('status') === 'published') {
+                throw new \\LogicException('Published workflow versions are immutable. Create a new version instead.');
+            }
+        });
+        static::deleting(function (self $version): void {
+            if ($version->status === 'published') {
+                throw new \\LogicException('Published workflow versions cannot be deleted.');
+            }
+        });
+    }
+
     public function definition(): BelongsTo
     {
         return $this->belongsTo(WorkflowDefinition::class, 'workflow_definition_id');
