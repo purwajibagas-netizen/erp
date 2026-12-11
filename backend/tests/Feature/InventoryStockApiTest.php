@@ -71,7 +71,7 @@ class InventoryStockApiTest extends TestCase
             ])->assertUnprocessable();
 
         $this->assertDatabaseCount('stock_ledger', 0);
-        $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id, 'on_hand' => '0.000000']);
+        $this->assertDatabaseCount('stock_balances', 0);
     }
 
     public function test_inventory_endpoints_enforce_warehouse_scope_and_permissions(): void
