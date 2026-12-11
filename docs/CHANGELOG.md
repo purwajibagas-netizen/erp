@@ -277,3 +277,9 @@ All material repository changes are recorded here. This log does not replace the
 
 - Extracted Organization, Sales/Purchasing, and Approval mutation requests into feature-local API service modules.
 - Preserved existing HTTP methods, request payloads, idempotency headers, and UI orchestration. CI verification pending.
+
+
+### CHG-FE-010 — Master Data, Commercial Master Data, Identity API services
+
+- Extracted write requests into feature-local API modules and updated their workspace callers.
+- No intended endpoint or business-rule changes. CI verification pending.
