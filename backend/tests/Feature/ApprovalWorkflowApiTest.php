@@ -33,7 +33,7 @@ class ApprovalWorkflowApiTest extends TestCase
         return $user;
     }
 
-    private function workflow(Branch $branch, Role $approverRole): WorkflowVersion
+    private function workflow(Branch $branch, Role $approverRole, string $approvalMode = 'serial'): WorkflowVersion
     {
         $creator = $this->actor('workflow-admin@example.test', ['workflow.definitions.manage']);
         $definition = WorkflowDefinition::create([
@@ -53,7 +53,7 @@ class ApprovalWorkflowApiTest extends TestCase
         $version->steps()->create([
             'step_no' => 1,
             'name' => 'Branch Manager',
-            'approval_mode' => 'serial',
+            'approval_mode' => $approvalMode,
             'approver_type' => 'role',
             'approver_role_id' => $approverRole->id,
             'branch_id' => $branch->id,
@@ -134,6 +134,83 @@ class ApprovalWorkflowApiTest extends TestCase
 
         $this->assertDatabaseCount('approval_actions', 2);
         $this->assertDatabaseHas('approval_requests', ['id' => $requestId, 'status' => 'approved']);
+    }
+
+    public function test_parallel_step_waits_for_every_assigned_approver(): void
+    {
+        $branch = Branch::create(['code' => 'PAR', 'name' => 'Parallel Branch']);
+        $currency = Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
+        $submitter = $this->actor('parallel.submitter@example.test', ['workflow.requests.submit']);
+        $approverRole = Role::create(['code' => 'PARALLEL_APPROVER', 'name' => 'Parallel Approver']);
+        $approverRole->permissions()->attach(Permission::firstOrCreate(
+            ['code' => 'workflow.requests.decide'],
+            ['name' => 'Decide approval', 'module' => 'workflow'],
+        ));
+        $first = User::create(['name' => 'Parallel One', 'email' => 'parallel.one@example.test', 'password' => 'StrongPassword!123']);
+        $second = User::create(['name' => 'Parallel Two', 'email' => 'parallel.two@example.test', 'password' => 'StrongPassword!123']);
+        $first->roles()->attach($approverRole, ['assigned_at' => now()]);
+        $second->roles()->attach($approverRole, ['assigned_at' => now()]);
+        foreach ([$submitter, $first, $second] as $user) {
+            $user->branchAccess()->attach($branch);
+        }
+        $this->workflow($branch, $approverRole, 'parallel');
+
+        $submitted = $this->actingAs($submitter, 'web')
+            ->withHeader('Idempotency-Key', 'approval-parallel-0001')
+            ->postJson('/api/v1/workflow/approval-requests', [
+                'document_type' => 'sales_order',
+                'document_id' => 'SO-PAR-1',
+                'branch_id' => $branch->id,
+                'amount' => '900.0000',
+                'currency_id' => $currency->id,
+                'document_hash' => hash('sha256', 'parallel-doc'),
+            ])->assertCreated();
+        $requestId = $submitted->json('data.approval_request.id');
+
+        $this->assertDatabaseHas('approval_request_steps', [
+            'approval_request_id' => $requestId,
+            'approver_user_id' => $first->id,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('approval_request_steps', [
+            'approval_request_id' => $requestId,
+            'approver_user_id' => $second->id,
+            'status' => 'pending',
+        ]);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($first, 'web')
+            ->postJson("/api/v1/workflow/approval-requests/{$requestId}/approve", ['comment' => 'First parallel approval'])
+            ->assertOk()
+            ->assertJsonPath('data.approval_request.status', 'pending_approval');
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($second, 'web')
+            ->postJson("/api/v1/workflow/approval-requests/{$requestId}/approve", ['comment' => 'Second parallel approval'])
+            ->assertOk()
+            ->assertJsonPath('data.approval_request.status', 'approved');
+    }
+
+    public function test_published_workflow_versions_and_steps_are_immutable(): void
+    {
+        $branch = Branch::create(['code' => 'IMM', 'name' => 'Immutable Branch']);
+        $approverRole = Role::create(['code' => 'IMMUTABLE_APPROVER', 'name' => 'Immutable Approver']);
+        $version = $this->workflow($branch, $approverRole);
+
+        try {
+            $version->update(['status' => 'draft']);
+            $this->fail('Published workflow version mutation should be blocked.');
+        } catch (\\LogicException $exception) {
+            $this->assertStringContainsString('immutable', $exception->getMessage());
+        }
+
+        $step = $version->steps()->firstOrFail();
+        try {
+            $step->update(['name' => 'Changed after publish']);
+            $this->fail('Published workflow step mutation should be blocked.');
+        } catch (\\LogicException $exception) {
+            $this->assertStringContainsString('immutable', $exception->getMessage());
+        }
     }
 
     public function test_request_changes_creates_revision_state_and_resubmit_uses_new_request_snapshot(): void
