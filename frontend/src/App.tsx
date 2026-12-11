@@ -182,10 +182,44 @@ function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) 
       {pagination.last_page>1&&<div className="pagination"><span>Halaman {pagination.current_page} dari {pagination.last_page} · {pagination.total} data</span><div><button type="button" disabled={pageNumber<=1||loading} onClick={()=>setPageNumber(v=>Math.max(1,v-1))}>Sebelumnya</button><button type="button" disabled={pageNumber>=pagination.last_page||loading} onClick={()=>setPageNumber(v=>v+1)}>Berikutnya</button></div></div>}
       {canManage&&<form className="data-form" onSubmit={save}><h3>{editing!==null?'Ubah':'Tambah'} {config.title.toLowerCase()}</h3>{config.fields.map(field=><label key={field.key}>{field.label}{renderField(field)}</label>)}<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':editing!==null?'Simpan perubahan':'Simpan data'}</button>{editing!==null&&<button className="secondary-button" type="button" onClick={cancelEdit}>Batal</button>}</form>}
     </>}
-    {(tab==='years'||tab==='periods')&&<><div className="data-table-wrap"><table className="data-table"><thead><tr>{['name','start_date','end_date','periods_count'].map(key=><th key={key}>{({name:'Tahun buku',start_date:'Mulai',end_date:'Selesai',periods_count:'Jumlah periode'} as Record<string,string>)[key]}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={String(row.id)}><td>{displayValue(row,'name')}</td><td>{displayValue(row,'start_date')}</td><td>{displayValue(row,'end_date')}</td><td>{displayValue(row,'periods_count')}</td></tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada tahun buku.</p>}</div>
-      {pagination.last_page>1&&<div className="pagination"><span>Halaman {pagination.current_page} dari {pagination.last_page} · {pagination.total} data</span><div><button type="button" disabled={pageNumber<=1||loading} onClick={()=>setPageNumber(v=>Math.max(1,v-1))}>Sebelumnya</button><button type="button" disabled={pageNumber>=pagination.last_page||loading} onClick={()=>setPageNumber(v=>v+1)}>Berikutnya</button></div></div>}
-      {tab==='years'&&canManage&&<form className="data-form" onSubmit={save}><h3>Tambah tahun buku</h3>{modules.years.fields.map(field=><label key={field.key}>{field.label}<input type={field.type??'text'} required={field.required} value={form[field.key]??''} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/></label>)}<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan tahun buku'}</button></form>}
-      {tab==='periods'&&<><label className="year-select">Pilih tahun buku<select value={selectedYear??''} onChange={e=>setSelectedYear(e.target.value?Number(e.target.value):null)}><option value="">Pilih tahun buku</option>{rows.map(year=><option key={String(year.id)} value={String(year.id)}>{String(year.name)}</option>)}</select></label>{selectedYear&&<><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Kode periode</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead><tbody>{periods.map(period=><tr key={String(period.id)}><td>{displayValue(period,'period_code')}</td><td>{displayValue(period,'start_date')}</td><td>{displayValue(period,'end_date')}</td><td>{displayValue(period,'status')}</td></tr>)}</tbody></table>{!loading&&periods.length===0&&<p className="empty-table">Belum ada periode buku.</p>}</div>{canManage&&<form className="data-form compact-form" onSubmit={save}><label>Kode periode<input required value={form.period_code??''} onChange={e=>setForm(v=>({...v,period_code:e.target.value}))}/></label><label>Tanggal mulai<input type="date" required value={form.start_date??''} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/></label><label>Tanggal selesai<input type="date" required value={form.end_date??''} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))}/></label><button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Tambah periode'}</button></form></> }</> }</>}
+    {(tab==='years'||tab==='periods')&&<div className="financial-year-panel">
+      <div className="data-table-wrap">
+        <table className="data-table">
+          <thead><tr><th>Tahun buku</th><th>Mulai</th><th>Selesai</th><th>Jumlah periode</th></tr></thead>
+          <tbody>{rows.map(row=><tr key={String(row.id)}><td>{displayValue(row,'name')}</td><td>{displayValue(row,'start_date')}</td><td>{displayValue(row,'end_date')}</td><td>{displayValue(row,'periods_count')}</td></tr>)}</tbody>
+        </table>
+        {!loading&&rows.length===0&&<p className="empty-table">Belum ada tahun buku.</p>}
+      </div>
+      {pagination.last_page>1&&<div className="pagination">
+        <span>Halaman {pagination.current_page} dari {pagination.last_page} · {pagination.total} data</span>
+        <div><button type="button" disabled={pageNumber<=1||loading} onClick={()=>setPageNumber(v=>Math.max(1,v-1))}>Sebelumnya</button><button type="button" disabled={pageNumber>=pagination.last_page||loading} onClick={()=>setPageNumber(v=>v+1)}>Berikutnya</button></div>
+      </div>}
+      {tab==='years'&&canManage&&<form className="data-form" onSubmit={save}>
+        <h3>Tambah tahun buku</h3>
+        {modules.years.fields.map(field=><label key={field.key}>{field.label}<input type={field.type??'text'} required={field.required} value={form[field.key]??''} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/></label>)}
+        <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan tahun buku'}</button>
+      </form>}
+      {tab==='periods'&&<div className="periods-panel">
+        <label className="year-select">Pilih tahun buku
+          <select value={selectedYear??''} onChange={e=>setSelectedYear(e.target.value?Number(e.target.value):null)}>
+            <option value="">Pilih tahun buku</option>
+            {rows.map(year=><option key={String(year.id)} value={String(year.id)}>{String(year.name)}</option>)}
+          </select>
+        </label>
+        {selectedYear&&<div>
+          <div className="data-table-wrap"><table className="data-table">
+            <thead><tr><th>Kode periode</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead>
+            <tbody>{periods.map(period=><tr key={String(period.id)}><td>{displayValue(period,'period_code')}</td><td>{displayValue(period,'start_date')}</td><td>{displayValue(period,'end_date')}</td><td>{displayValue(period,'status')}</td></tr>)}</tbody>
+          </table>{!loading&&periods.length===0&&<p className="empty-table">Belum ada periode buku.</p>}</div>
+          {canManage&&<form className="data-form compact-form" onSubmit={save}>
+            <label>Kode periode<input required value={form.period_code??''} onChange={e=>setForm(v=>({...v,period_code:e.target.value}))}/></label>
+            <label>Tanggal mulai<input type="date" required value={form.start_date??''} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/></label>
+            <label>Tanggal selesai<input type="date" required value={form.end_date??''} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))}/></label>
+            <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Tambah periode'}</button>
+          </form>}
+        </div>}
+      </div>}
+    </div>}
     {loading&&<p className="loading-note">Memuat data...</p>}
   </section>
 }
