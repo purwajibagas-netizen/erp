@@ -390,3 +390,12 @@ Every source submodule above must eventually be split into independently traceab
 - Expected invariant: one dispatch succeeds and the second observes the committed non-draft state; source on-hand decreases once, source in-transit increases once, and exactly one dispatch ledger row, transfer leg and outbox event are committed.
 - This is direct-controller multi-process coverage, not concurrent HTTP/middleware coverage.
 - Status: implementation added; MariaDB CI verification pending.
+
+
+## CHG-INV-008 — MariaDB HTTP idempotency worker harness correction
+
+- The previous MariaDB CI run `48866920870` failed before exercising the HTTP middleware because the inline `php -r` worker program was malformed by escaping of namespace separators/newlines.
+- Replaced inline PHP source execution with a temporary PHP worker file, invoked as a separate process with a base64-encoded payload argument. The test retains two independent Laravel applications, a shared start barrier, real HTTP kernel handling, same-key response replay assertions, and exactly-once outbox/idempotency persistence checks.
+- Applied directly to `feature/core-organization-foundation` (PR #1 branch), commit `d9ef0a60404c7406adb06af3cdead8e479553551015743ae47e80d728b0afe9b`.
+- No production application behavior, schema, API contract, or business rule changed.
+- Verification: pending CI for this branch head. Do not mark concurrent HTTP idempotency acceptance as passed until MariaDB executes the test successfully.
