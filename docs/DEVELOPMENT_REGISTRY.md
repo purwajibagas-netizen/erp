@@ -390,3 +390,13 @@ Every source submodule above must eventually be split into independently traceab
 - Expected invariant: one dispatch succeeds and the second observes the committed non-draft state; source on-hand decreases once, source in-transit increases once, and exactly one dispatch ledger row, transfer leg and outbox event are committed.
 - This is direct-controller multi-process coverage, not concurrent HTTP/middleware coverage.
 - Status: implementation added; MariaDB CI verification pending.
+
+
+## Latest follow-up — CHG-INV-008 MariaDB HTTP idempotency worker harness
+
+- The latest PR CI run `48866920870` had one MariaDB failure: `MariaDbIdempotencyHttpConcurrencyTest` could not execute its worker program because the inline `php -r` code had escaped namespace separators/newline tokens interpreted as PHP source. The failure was isolated to the test harness; the other 85 MariaDB tests passed, as did the SQLite test job and React lint/build.
+- Created follow-up branch `fix/mariadb-http-idempotency-worker` from `feature/core-organization-foundation`.
+- Reworked the test to write its worker program to a temporary PHP file and invoke that file with the base64 payload as an argument. This avoids shell/PHP `-r` quoting ambiguity and preserves independent worker processes, shared start barrier, real HTTP kernel request handling and same-key replay assertions.
+- Commit: `25c2dbc67ea6365fba50a3c47c2fa76f23637927753ab707cfc7e2c0cbe9b6bd`.
+- Verification status: CI has not yet completed for this follow-up commit. Do not mark the MariaDB concurrency gate passed until the full CI job confirms it.
+- Next action: inspect the new MariaDB CI result, correct any additional harness/runtime failures, then open a follow-up PR against the existing feature branch. Do not merge PR #1 as part of this test-harness correction.
