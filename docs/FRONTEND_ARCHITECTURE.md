@@ -174,3 +174,12 @@ Feature-specific HTTP operations belong in each feature's `api/` directory and s
 - Approval: decision recording, workflow version publishing, and definition/version creation in `features/approval/api/approvalApi.ts`.
 
 Keep request payloads, HTTP methods, headers (including idempotency keys), and response handling consistent with the existing API contract when moving operations. The shared `api()` client remains the only HTTP transport.
+
+
+Additional feature API service boundaries:
+
+- Master Data writes are delegated through `features/master-data/api/masterDataApi.ts`.
+- Commercial Master Data writes, including price-list item create/update, are delegated through `features/commercial-master-data/api/commercialMasterDataApi.ts`.
+- Identity user and role writes are delegated through `features/identity/api/identityApi.ts`.
+
+Keep read-side loaders and mutation services feature-local. Components should retain form state, permission gating, and user feedback; services should encapsulate endpoint invocation and request construction where appropriate.
