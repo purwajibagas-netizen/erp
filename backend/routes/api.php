@@ -62,6 +62,9 @@ Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.
     Route::get('/unit-conversions', [MasterDataController::class, 'conversions']);
     Route::post('/unit-conversions', [MasterDataController::class, 'storeConversion']);
     Route::get('/products', [MasterDataController::class, 'products']);
+    Route::get('/variants', [MasterDataController::class, 'variants']);
+    Route::get('/barcodes', [MasterDataController::class, 'barcodes']);
+    Route::get('/batch-configs', [MasterDataController::class, 'batchConfigs']);
     Route::post('/products', [MasterDataController::class, 'storeProduct']);
     Route::patch('/products/{product}', [MasterDataController::class, 'updateProduct'])->whereNumber('product');
     Route::post('/products/{product}/variants', [MasterDataController::class, 'storeVariant'])->whereNumber('product');
