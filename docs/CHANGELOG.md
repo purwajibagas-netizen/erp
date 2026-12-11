@@ -283,3 +283,12 @@ All material repository changes are recorded here. This log does not replace the
 
 - Extracted write requests into feature-local API modules and updated their workspace callers.
 - No intended endpoint or business-rule changes. CI verification pending.
+
+
+### CHG-INV-001 — Inventory stock ledger and balance foundation
+
+- Added additive stock balance and stock ledger schema with warehouse/product/optional variant dimensions.
+- Added protected balance and ledger list endpoints, plus idempotent manual adjustment-in/out posting. The command serializes movements per warehouse, updates the balance and appends the ledger in one transaction, and rejects negative stock.
+- Added inventory stock permissions and feature tests for adjustments, negative-stock rejection, and permission/warehouse scope.
+- Batch/serial-tracked products are blocked pending full tracking dimensions. Cost valuation remains deferred pending DEC-001.
+- CI, MariaDB runtime and browser verification are pending.
