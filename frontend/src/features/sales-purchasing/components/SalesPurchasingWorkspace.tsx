@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, OrderLine } from '../types/sales-purchasing'
 import { api } from '../../../lib/api/client'
+import '../styles/sales-purchasing.css'
 import { endpoints } from '../api/salesPurchasingEndpoints'
 
 
