@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, OrderLine } from '../types/sales-purchasing'
 import { api } from '../../../lib/api/client'
+import { endpoints } from '../api/salesPurchasingEndpoints'
 
 
 
@@ -11,7 +12,7 @@ export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjual
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view')
  const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
  const canSubmitApproval=user.is_super_admin||user.permissions.includes('workflow.requests.submit')
- const endpoint=sales?'/api/v1/sales/orders':'/api/v1/purchasing/orders'
+ const endpoint=sales?endpoints.salesOrders:endpoints.purchaseOrders
  const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[variants,setVariants]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
  const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
