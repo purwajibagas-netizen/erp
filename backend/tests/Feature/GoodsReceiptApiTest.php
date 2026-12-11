@@ -68,6 +68,39 @@ class GoodsReceiptApiTest extends TestCase
         $this->assertDatabaseHas('purchase_orders', ['id' => $order->id, 'status' => 'partially_received']);
         $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $warehouse->id, 'product_id' => $product->id, 'on_hand' => '4.000000']);
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'goods_receipt', 'quantity_delta' => '4.000000']);
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('stock_ledger', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+
+        // Replaying the same idempotency key must not post the same receipt twice.
+        $this->withHeader('Idempotency-Key', 'goods-receipt-0001')
+            ->postJson('/api/v1/purchasing/goods-receipts', [
+                'purchase_order_id' => $order->id, 'warehouse_id' => $warehouse->id, 'received_at' => '2026-12-12',
+                'items' => [['purchase_order_item_id' => $line->id, 'qty_received' => '4.000000']],
+            ])->assertCreated();
+
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('stock_ledger', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+        $this->assertDatabaseHas('stock_balances', [
+            'warehouse_id' => $warehouse->id, 'product_id' => $product->id, 'on_hand' => '4.000000',
+        ]);
+
+        // A subsequent receipt can complete the remaining six units.
+        $this->withHeader('Idempotency-Key', 'goods-receipt-0002')
+            ->postJson('/api/v1/purchasing/goods-receipts', [
+                'purchase_order_id' => $order->id, 'warehouse_id' => $warehouse->id, 'received_at' => '2026-12-12',
+                'items' => [['purchase_order_item_id' => $line->id, 'qty_received' => '6.000000']],
+            ])->assertCreated()->assertJsonPath('data.goods_receipt.status', 'posted');
+
+        $this->assertDatabaseHas('purchase_order_items', ['id' => $line->id, 'qty_received' => '10.000000']);
+        $this->assertDatabaseHas('purchase_orders', ['id' => $order->id, 'status' => 'received']);
+        $this->assertDatabaseHas('stock_balances', [
+            'warehouse_id' => $warehouse->id, 'product_id' => $product->id, 'on_hand' => '10.000000',
+        ]);
+        $this->assertDatabaseCount('goods_receipts', 2);
+        $this->assertDatabaseCount('stock_ledger', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
     }
 
     public function test_goods_receipt_rejects_quantity_above_purchase_order_outstanding(): void
