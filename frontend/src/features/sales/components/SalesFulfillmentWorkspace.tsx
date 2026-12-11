@@ -16,6 +16,7 @@ const statusLabel = (value: unknown) => ({ draft: 'Draft', posted: 'Posted', act
 export function SalesFulfillmentWorkspace({ user }: { user: { permissions: string[]; is_super_admin: boolean } }) {
   const canViewOrders = user.is_super_admin || user.permissions.includes('sales.orders.view')
   const canReserve = user.is_super_admin || user.permissions.includes('inventory.stock.reserve')
+  const canViewReservations = user.is_super_admin || user.permissions.includes('inventory.stock.view')
   const canViewDelivery = user.is_super_admin || user.permissions.includes('sales.delivery-orders.view')
   const canManageDelivery = user.is_super_admin || user.permissions.includes('sales.delivery-orders.manage')
   const canViewWarehouses = user.is_super_admin || user.permissions.includes('organization.warehouses.view')
@@ -50,17 +51,17 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   }, [canViewOrders, canViewWarehouses, canViewDelivery])
 
   const loadReservations = useCallback(async (orderId: string) => {
-    if (!orderId) return
+    if (!orderId || !canViewReservations) return
     try {
       const response = await api('/api/v1/inventory/reservations?sales_order_id=' + encodeURIComponent(orderId))
       setReservations(asRows(response.data) as Reservation[])
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal memuat reservation.')
     }
-  }, [])
+  }, [canViewReservations])
 
   useEffect(() => { void load() }, [load])
-  useEffect(() => { if (selectedOrderId) void loadReservations(selectedOrderId) }, [loadReservations, selectedOrderId])
+  useEffect(() => { if (selectedOrderId && canViewReservations) void loadReservations(selectedOrderId) }, [loadReservations, selectedOrderId, canViewReservations])
 
   const selectedOrder = orders.find(order => String(order.id) === selectedOrderId)
   const eligibleWarehouses = warehouses.filter(warehouse => Number(warehouse.branch_id) === Number(selectedOrder?.branch_id))
@@ -79,7 +80,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       delete pending.current[key]
       setNotice('Perintah berhasil diproses.')
       await load()
-      if (selectedOrderId) await loadReservations(selectedOrderId)
+      if (selectedOrderId && canViewReservations) await loadReservations(selectedOrderId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Perintah gagal diproses.')
     } finally { setBusy(false) }
@@ -130,11 +131,11 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Qty Order</th><th>Reserved</th><th>Delivered</th><th>Sisa dapat direservasi</th><th>Qty reserve</th><th>Aksi</th></tr></thead><tbody>
         {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}{line.variant && <small> · {String((line.variant as Row).sku ?? '')}</small>}</td><td>{qty(line.qty_ordered)}</td><td>{qty(line.qty_reserved)}</td><td>{qty(line.qty_delivered)}</td><td>{qty(remainingToReserve(line))}</td><td><input aria-label={'Kuantitas reserve baris ' + line.id} className="fulfillment-qty" type="number" min="0.000001" max={remainingToReserve(line)} step="0.000001" value={quantities[getKey(line)] ?? ''} onChange={event => setQuantities(value => ({ ...value, [getKey(line)]: event.target.value }))} placeholder={String(remainingToReserve(line))}/></td><td><button className="table-action" type="button" disabled={busy || !canReserve || remainingToReserve(line) <= 0 || !Number(quantities[getKey(line)] || remainingToReserve(line))} onClick={() => void reserveLine(line)}>Reserve</button></td></tr>)}
       </tbody></table></div>
-      <h3>Reservation aktif untuk gudang terpilih</h3>
+      {canViewReservations && <><h3>Reservation aktif untuk gudang terpilih</h3>
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor</th><th>Produk</th><th>Qty reserve</th><th>Fulfilled</th><th>Released</th><th>Sisa aktif</th><th>Aksi</th></tr></thead><tbody>
         {activeReservations.filter(r => Number(r.warehouse_id) === Number(selectedWarehouseId)).map(reservation => { const outstanding = Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0); return <tr key={reservation.id}><td>{String(reservation.reservation_no ?? reservation.id)}</td><td>{String((reservation.product as Row | undefined)?.name ?? reservation.product_id)}</td><td>{qty(reservation.qty_reserved)}</td><td>{qty(reservation.qty_fulfilled)}</td><td>{qty(reservation.qty_released)}</td><td>{qty(outstanding)}</td><td><button className="table-action" type="button" disabled={busy || !canReserve || outstanding <= 0} onClick={() => void releaseReservation(reservation)}>Release</button></td></tr> })}
         {activeReservations.filter(r => Number(r.warehouse_id) === Number(selectedWarehouseId)).length === 0 && <tr><td colSpan={7}>Belum ada reservation aktif untuk gudang ini.</td></tr>}
-      </tbody></table></div>
+      </tbody></table></div></>}
       {canManageDelivery && <div className="do-create-panel"><h3>Buat Delivery Order draft</h3><label>Tanggal pengiriman<input type="date" required value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)}/></label><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Sisa reservation gudang ini</th><th>Qty DO</th></tr></thead><tbody>
         {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}</td><td>{qty(remainingReserved(line))}</td><td><input aria-label={'Kuantitas DO baris ' + line.id} className="fulfillment-qty" type="number" min="0" max={remainingReserved(line)} step="0.000001" value={quantities['do-' + line.id] ?? ''} onChange={event => setQuantities(value => ({ ...value, ['do-' + line.id]: event.target.value }))} placeholder="0"/></td></tr>)}
       </tbody></table></div><button className="primary-button" type="button" disabled={busy} onClick={() => void createDeliveryOrder()}>Simpan DO draft</button></div>}
