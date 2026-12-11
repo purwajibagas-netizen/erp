@@ -1,0 +1,405 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\ApprovalAction;
+use App\Models\ApprovalRequest;
+use App\Models\ApprovalRequestStep;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\WorkflowDefinition;
+use App\Models\WorkflowStep;
+use App\Models\WorkflowVersion;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class WorkflowController extends Controller
+{
+    public function definitions(): JsonResponse
+    {
+        Gate::authorize('workflow.definitions.view');
+
+        return $this->success(WorkflowDefinition::query()
+            ->with(['versions.steps'])
+            ->orderBy('document_type')
+            ->orderBy('code')
+            ->paginate(50));
+    }
+
+    public function storeDefinition(Request $request): JsonResponse
+    {
+        Gate::authorize('workflow.definitions.manage');
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:80', 'alpha_dash', 'unique:workflow_definitions,code'],
+            'name' => ['required', 'string', 'max:150'],
+            'document_type' => ['required', 'string', 'max:100', 'alpha_dash'],
+            'prevent_self_approval' => ['sometimes', 'boolean'],
+            'steps' => ['required', 'array', 'min:1', 'max:50'],
+            'steps.*.step_no' => ['required', 'integer', 'min:1', 'distinct'],
+            'steps.*.name' => ['required', 'string', 'max:120'],
+            'steps.*.approval_mode' => ['required', 'in:serial,parallel'],
+            'steps.*.approver_type' => ['required', 'in:role,user'],
+            'steps.*.approver_role_id' => ['required_if:steps.*.approver_type,role', 'nullable', 'integer', 'exists:roles,id'],
+            'steps.*.approver_user_id' => ['required_if:steps.*.approver_type,user', 'nullable', 'integer', 'exists:users,id'],
+            'steps.*.branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'steps.*.currency_id' => ['nullable', 'integer', 'exists:currencies,id'],
+            'steps.*.min_amount' => ['nullable', 'numeric', 'min:0', 'decimal:0,4'],
+            'steps.*.max_amount' => ['nullable', 'numeric', 'min:0', 'decimal:0,4'],
+            'steps.*.is_required' => ['sometimes', 'boolean'],
+        ]);
+
+        $definition = DB::transaction(function () use ($data, $request): WorkflowDefinition {
+            $definition = WorkflowDefinition::query()->create([
+                'code' => $data['code'],
+                'name' => $data['name'],
+                'document_type' => $data['document_type'],
+                'is_active' => true,
+            ]);
+            $version = $definition->versions()->create([
+                'version_no' => 1,
+                'status' => 'draft',
+                'prevent_self_approval' => $data['prevent_self_approval'] ?? true,
+                'created_by' => $request->user()->id,
+            ]);
+            $this->storeSteps($version, $data['steps']);
+
+            return $definition->load('versions.steps');
+        });
+
+        return $this->success(['workflow_definition' => $definition], 201);
+    }
+
+    public function createVersion(Request $request, WorkflowDefinition $workflowDefinition): JsonResponse
+    {
+        Gate::authorize('workflow.definitions.manage');
+
+        $data = $request->validate([
+            'prevent_self_approval' => ['sometimes', 'boolean'],
+            'steps' => ['required', 'array', 'min:1', 'max:50'],
+            'steps.*.step_no' => ['required', 'integer', 'min:1', 'distinct'],
+            'steps.*.name' => ['required', 'string', 'max:120'],
+            'steps.*.approval_mode' => ['required', 'in:serial,parallel'],
+            'steps.*.approver_type' => ['required', 'in:role,user'],
+            'steps.*.approver_role_id' => ['required_if:steps.*.approver_type,role', 'nullable', 'integer', 'exists:roles,id'],
+            'steps.*.approver_user_id' => ['required_if:steps.*.approver_type,user', 'nullable', 'integer', 'exists:users,id'],
+            'steps.*.branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'steps.*.currency_id' => ['nullable', 'integer', 'exists:currencies,id'],
+            'steps.*.min_amount' => ['nullable', 'numeric', 'min:0', 'decimal:0,4'],
+            'steps.*.max_amount' => ['nullable', 'numeric', 'min:0', 'decimal:0,4'],
+            'steps.*.is_required' => ['sometimes', 'boolean'],
+        ]);
+
+        $version = DB::transaction(function () use ($workflowDefinition, $data, $request): WorkflowVersion {
+            $definition = WorkflowDefinition::query()->lockForUpdate()->findOrFail($workflowDefinition->id);
+            $next = ((int) $definition->versions()->max('version_no')) + 1;
+            $version = $definition->versions()->create([
+                'version_no' => $next,
+                'status' => 'draft',
+                'prevent_self_approval' => $data['prevent_self_approval'] ?? true,
+                'created_by' => $request->user()->id,
+            ]);
+            $this->storeSteps($version, $data['steps']);
+
+            return $version->load('steps');
+        });
+
+        return $this->success(['workflow_version' => $version], 201);
+    }
+
+    public function publishVersion(Request $request, WorkflowVersion $workflowVersion): JsonResponse
+    {
+        Gate::authorize('workflow.definitions.manage');
+
+        $version = DB::transaction(function () use ($request, $workflowVersion): WorkflowVersion {
+            $version = WorkflowVersion::query()->lockForUpdate()->with('steps')->findOrFail($workflowVersion->id);
+            if ($version->status !== 'draft') {
+                abort(409, 'Hanya workflow version berstatus draft yang dapat dipublikasikan.');
+            }
+            if ($version->steps->isEmpty()) {
+                throw ValidationException::withMessages(['steps' => 'Workflow harus memiliki minimal satu step.']);
+            }
+
+            foreach ($version->steps as $step) {
+                if ($step->min_amount !== null && $step->max_amount !== null && (float) $step->min_amount > (float) $step->max_amount) {
+                    throw ValidationException::withMessages(['steps' => "Batas nominal step {$step->step_no} tidak valid."]);
+                }
+            }
+
+            $version->update([
+                'status' => 'published',
+                'published_by' => $request->user()->id,
+                'published_at' => now(),
+            ]);
+
+            return $version->fresh('steps');
+        });
+
+        return $this->success(['workflow_version' => $version]);
+    }
+
+    public function submit(Request $request): JsonResponse
+    {
+        Gate::authorize('workflow.requests.submit');
+
+        $data = $request->validate([
+            'document_type' => ['required', 'string', 'max:100'],
+            'document_id' => ['required', 'string', 'max:100'],
+            'branch_id' => ['required', 'integer', 'exists:branches,id'],
+            'amount' => ['required', 'numeric', 'min:0', 'decimal:0,4'],
+            'currency_id' => ['required', 'integer', 'exists:currencies,id'],
+            'document_hash' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
+        ]);
+
+        abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
+
+        $approval = DB::transaction(function () use ($request, $data): ApprovalRequest {
+            $definition = WorkflowDefinition::query()
+                ->where('document_type', $data['document_type'])
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $definition) {
+                throw ValidationException::withMessages(['document_type' => 'Workflow aktif untuk jenis dokumen ini belum tersedia.']);
+            }
+
+            $existing = ApprovalRequest::query()
+                ->where('document_type', $data['document_type'])
+                ->where('document_id', $data['document_id'])
+                ->whereIn('status', ['pending_approval'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                abort(409, 'Dokumen sudah memiliki approval request yang sedang berjalan.');
+            }
+
+            $version = $definition->versions()->where('status', 'published')->orderByDesc('version_no')->with('steps')->first();
+            if (! $version) {
+                throw ValidationException::withMessages(['workflow' => 'Belum ada workflow version yang dipublikasikan.']);
+            }
+
+            $configuredSteps = $version->steps->filter(function (WorkflowStep $step) use ($data): bool {
+                return ($step->branch_id === null || (int) $step->branch_id === (int) $data['branch_id'])
+                    && ($step->currency_id === null || (int) $step->currency_id === (int) $data['currency_id'])
+                    && ($step->min_amount === null || (float) $data['amount'] >= (float) $step->min_amount)
+                    && ($step->max_amount === null || (float) $data['amount'] <= (float) $step->max_amount);
+            })->sortBy('step_no')->values();
+
+            $resolved = [];
+            foreach ($configuredSteps as $step) {
+                $users = $this->resolveApprovers($step, (int) $data['branch_id']);
+                if ($users->isEmpty()) {
+                    if ($step->is_required) {
+                        throw ValidationException::withMessages(['workflow' => "Approver untuk step {$step->step_no} tidak ditemukan dalam scope cabang."]);
+                    }
+                    continue;
+                }
+
+                $users = $users->reject(fn (User $user): bool => $version->prevent_self_approval && (int) $user->id === (int) $request->user()->id)->values();
+                if ($users->isEmpty() && $step->is_required) {
+                    throw ValidationException::withMessages(['workflow' => "Segregation of duties membuat step {$step->step_no} tidak memiliki approver yang memenuhi syarat."]);
+                }
+                foreach ($users as $index => $user) {
+                    $resolved[] = [
+                        'step_no' => $step->step_no,
+                        'step_name' => $step->name,
+                        'approval_mode' => $step->approval_mode,
+                        'approver_user_id' => $user->id,
+                        'approver_source_type' => $step->approver_type,
+                        'approver_source_id' => $step->approver_type === 'role' ? $step->approver_role_id : $step->approver_user_id,
+                        'sequence' => $index,
+                    ];
+                }
+            }
+
+            if ($resolved === []) {
+                throw ValidationException::withMessages(['workflow' => 'Tidak ada approval step yang cocok dengan cabang, nominal, dan mata uang dokumen.']);
+            }
+
+            $approval = ApprovalRequest::query()->create([
+                'document_type' => $data['document_type'],
+                'document_id' => $data['document_id'],
+                'branch_id' => $data['branch_id'],
+                'amount' => $data['amount'],
+                'currency_id' => $data['currency_id'],
+                'workflow_version_id' => $version->id,
+                'submitted_by' => $request->user()->id,
+                'document_hash' => strtolower($data['document_hash']),
+                'status' => 'pending_approval',
+                'submitted_at' => now(),
+            ]);
+
+            $firstStep = collect($resolved)->min('step_no');
+            $firstSequence = collect($resolved)->where('step_no', $firstStep)->min('sequence');
+            foreach ($resolved as $row) {
+                $approval->steps()->create([
+                    'step_no' => $row['step_no'],
+                    'step_name' => $row['step_name'],
+                    'approval_mode' => $row['approval_mode'],
+                    'approver_user_id' => $row['approver_user_id'],
+                    'approver_source_type' => $row['approver_source_type'],
+                    'approver_source_id' => $row['approver_source_id'],
+                    'status' => $row['step_no'] === $firstStep && ($row['approval_mode'] === 'parallel' || $row['sequence'] === $firstSequence) ? 'pending' : 'waiting',
+                ]);
+            }
+
+            return $approval->load(['steps.approver', 'actions']);
+        }, 3);
+
+        return $this->success(['approval_request' => $approval], 201);
+    }
+
+    public function inbox(Request $request): JsonResponse
+    {
+        Gate::authorize('workflow.requests.inbox');
+
+        $query = ApprovalRequestStep::query()
+            ->with(['approvalRequest.steps', 'approvalRequest.actions'])
+            ->where('approver_user_id', $request->user()->id)
+            ->where('status', 'pending')
+            ->whereHas('approvalRequest', fn ($builder) => $builder->where('status', 'pending_approval'))
+            ->orderBy('created_at');
+
+        return $this->success($query->paginate(50));
+    }
+
+    public function approve(Request $request, ApprovalRequest $approvalRequest): JsonResponse
+    {
+        return $this->decide($request, $approvalRequest, 'approve');
+    }
+
+    public function reject(Request $request, ApprovalRequest $approvalRequest): JsonResponse
+    {
+        return $this->decide($request, $approvalRequest, 'reject');
+    }
+
+    public function requestChanges(Request $request, ApprovalRequest $approvalRequest): JsonResponse
+    {
+        return $this->decide($request, $approvalRequest, 'request_changes');
+    }
+
+    private function decide(Request $request, ApprovalRequest $approvalRequest, string $decision): JsonResponse
+    {
+        Gate::authorize('workflow.requests.decide');
+        $data = $request->validate(['comment' => [$decision === 'approve' ? 'nullable' : 'required', 'string', 'max:4000']]);
+
+        $updated = DB::transaction(function () use ($request, $approvalRequest, $decision, $data): ApprovalRequest {
+            $approval = ApprovalRequest::query()->lockForUpdate()->findOrFail($approvalRequest->id);
+            abort_unless($approval->status === 'pending_approval', 409, 'Approval request tidak lagi menunggu keputusan.');
+
+            $step = ApprovalRequestStep::query()
+                ->where('approval_request_id', $approval->id)
+                ->where('approver_user_id', $request->user()->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($step, 403, 'Tidak ada tugas approval aktif untuk pengguna ini.');
+
+            $step->update(['status' => $decision === 'approve' ? 'approved' : ($decision === 'reject' ? 'rejected' : 'revision_required'), 'acted_at' => now()]);
+            ApprovalAction::query()->create([
+                'approval_request_id' => $approval->id,
+                'approval_request_step_id' => $step->id,
+                'actor_id' => $request->user()->id,
+                'action' => $decision,
+                'comment' => $data['comment'] ?? null,
+                'acted_at' => now(),
+                'metadata' => ['document_hash' => $approval->document_hash],
+            ]);
+
+            if ($decision === 'reject' || $decision === 'request_changes') {
+                $approval->update(['status' => $decision === 'reject' ? 'rejected' : 'revision_required', 'completed_at' => now()]);
+                return $approval->fresh(['steps.approver', 'actions']);
+            }
+
+            $currentStepNo = (int) $step->step_no;
+            $sameStep = $approval->steps()->where('step_no', $currentStepNo);
+            $pendingOrWaiting = (clone $sameStep)->whereIn('status', ['pending', 'waiting'])->count();
+
+            if ($step->approval_mode === 'serial') {
+                $next = (clone $sameStep)->where('status', 'waiting')->orderBy('id')->first();
+                if ($next) {
+                    $next->update(['status' => 'pending']);
+                } elseif ($pendingOrWaiting === 0) {
+                    $this->activateNextStep($approval, $currentStepNo);
+                }
+            } elseif ($pendingOrWaiting === 0) {
+                $this->activateNextStep($approval, $currentStepNo);
+            }
+
+            $approval->refresh();
+            return $approval->load(['steps.approver', 'actions']);
+        }, 3);
+
+        return $this->success(['approval_request' => $updated]);
+    }
+
+    private function activateNextStep(ApprovalRequest $approval, int $currentStepNo): void
+    {
+        $nextStepNo = $approval->steps()->where('step_no', '>', $currentStepNo)->min('step_no');
+        if ($nextStepNo === null) {
+            $approval->update(['status' => 'approved', 'completed_at' => now()]);
+            return;
+        }
+
+        $next = $approval->steps()->where('step_no', $nextStepNo);
+        $mode = (clone $next)->value('approval_mode');
+        if ($mode === 'parallel') {
+            $next->where('status', 'waiting')->update(['status' => 'pending']);
+        } else {
+            $next->where('status', 'waiting')->orderBy('id')->limit(1)->update(['status' => 'pending']);
+        }
+    }
+
+    private function storeSteps(WorkflowVersion $version, array $steps): void
+    {
+        foreach ($steps as $step) {
+            if (($step['min_amount'] ?? null) !== null && ($step['max_amount'] ?? null) !== null && (float) $step['min_amount'] > (float) $step['max_amount']) {
+                throw ValidationException::withMessages(['steps' => 'min_amount tidak boleh lebih besar dari max_amount.']);
+            }
+            $isRole = $step['approver_type'] === 'role';
+            if ($isRole === ! empty($step['approver_user_id']) || (! $isRole && ! empty($step['approver_role_id']))) {
+                throw ValidationException::withMessages(['steps' => 'Isi tepat satu approver sesuai approver_type (role atau user).']);
+            }
+            $version->steps()->create([
+                'step_no' => $step['step_no'],
+                'name' => $step['name'],
+                'approval_mode' => $step['approval_mode'],
+                'approver_type' => $step['approver_type'],
+                'approver_role_id' => $isRole ? $step['approver_role_id'] : null,
+                'approver_user_id' => $isRole ? null : $step['approver_user_id'],
+                'branch_id' => $step['branch_id'] ?? null,
+                'currency_id' => $step['currency_id'] ?? null,
+                'min_amount' => $step['min_amount'] ?? null,
+                'max_amount' => $step['max_amount'] ?? null,
+                'is_required' => $step['is_required'] ?? true,
+            ]);
+        }
+    }
+
+    private function resolveApprovers(WorkflowStep $step, int $branchId)
+    {
+        $query = User::query()->where('is_active', true);
+        if ($step->approver_type === 'role') {
+            $query->whereHas('roles', fn ($roles) => $roles->where('roles.id', $step->approver_role_id));
+        } else {
+            $query->whereKey($step->approver_user_id);
+        }
+
+        return $query->where(function ($users) use ($branchId): void {
+            $users->whereHas('branchAccess', fn ($branches) => $branches->where('branches.id', $branchId))
+                ->orWhereHas('roles', fn ($roles) => $roles->where('is_super_admin', true));
+        })->orderBy('id')->get();
+    }
+
+    private function success(mixed $data, int $status = 200): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $data], $status);
+    }
+}
