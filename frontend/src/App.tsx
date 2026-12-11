@@ -253,7 +253,7 @@ function MasterDataWorkspace({user}:{user:ApiUser}){
  return <section className="workspace-card">
   <div className="workspace-tabs">{(['products','categories','brands','units','conversions','variants','barcodes','batch'] as const).map(k=><button key={k} type="button" className={tab===k?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(k);setPageNumber(1);setForm({});setError('')}}>{({products:'Produk',categories:'Kategori',brands:'Merek',units:'Satuan',conversions:'Konversi satuan',variants:'Varian',barcodes:'Barcode',batch:'Kebijakan batch'} as const)[k]}</button>)}</div>
   <div className="workspace-toolbar"><div><h2>{({products:'Katalog produk',categories:'Kategori produk',brands:'Merek',units:'Satuan ukur',conversions:'Konversi satuan',variants:'Varian produk',barcodes:'Barcode produk',batch:'Konfigurasi batch'} as const)[tab]}</h2><p>Master data terpusat untuk transaksi lintas cabang dan gudang.</p></div><button className="secondary-button" type="button" onClick={()=>void load()}>Muat ulang</button></div>
-  {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
+  {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}{variantsUnavailable&&sales&&<div className="form-notice" role="status">Daftar varian tidak dapat dimuat. Pastikan akun memiliki permission master-data.products.view; transaksi tetap dapat dibuat tanpa memilih varian.</div>}
   {!canView?<div className="empty-table">Akun tidak memiliki izin melihat data ini.</div>:<>
    <div className="data-table-wrap"><table className="data-table"><thead><tr>{columns.map(k=><th key={k}>{labels[k]??k}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}>{columns.map(k=><td key={k}>{value(r,k)}</td>)}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada data.</p>}</div>
    {pagination.last_page>1&&<div className="pagination"><span>Halaman {pagination.current_page} dari {pagination.last_page} · {pagination.total} data</span><div><button type="button" disabled={pageNumber<=1||loading} onClick={()=>setPageNumber(v=>v-1)}>Sebelumnya</button><button type="button" disabled={pageNumber>=pagination.last_page||loading} onClick={()=>setPageNumber(v=>v+1)}>Berikutnya</button></div></div>}
@@ -396,12 +396,14 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
  const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
  const [items,setItems]=useState<OrderLine[]>([emptyLine()])
- const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[variantsUnavailable,setVariantsUnavailable]=useState(false)
  const load=useCallback(async()=>{
   if(!canView)return
   setLoading(true);setError('')
   try{
-   const [orders,b,c,p,v,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),api('/api/v1/master-data/variants'),api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
+   const variantRequest=sales?api('/api/v1/master-data/variants').catch(()=>{setVariantsUnavailable(true);return {data:[] as Row[]}}):Promise.resolve({data:[] as Row[]})
+   const [orders,b,c,p,v,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),variantRequest,api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
+   setVariantsUnavailable(false)
    setRows(Array.isArray(orders.data)?orders.data as Row[]:[])
    setBranches((Array.isArray(b.data)?b.data as Row[]:[]).filter(x=>x.is_active))
    setPartners((Array.isArray(c.data)?c.data as Row[]:[]).filter(x=>x.is_active))
