@@ -135,6 +135,6 @@ class IdempotencyMiddleware
                 ]);
 
             return $response;
-        }, 3);
+        }, 1);
     }
 }
