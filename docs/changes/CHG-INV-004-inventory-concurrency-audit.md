@@ -1,7 +1,7 @@
 # CHG-INV-004 — Inventory Concurrency and Idempotency Audit
 
 ## Status
-Idempotency atomicity fix implemented; independent-process API concurrency tests remain outstanding. No database schema changed.
+Idempotency atomicity fix implemented. Added a MariaDB independent-application-worker concurrency test for Stock Reservation service execution; Goods Receipt, Delivery Order, Stock Transfer, and full HTTP middleware concurrency coverage remain outstanding. No database schema changed.
 
 ## Scope
 Review the current reservation, Goods Receipt, Delivery Order, and Stock Transfer posting paths before adding independent-process API concurrency tests.
@@ -76,3 +76,10 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 ### Process termination verification
 - Added a MariaDB-only independent-worker test that writes the idempotency claim and a representative business outbox row in one uncommitted transaction, then terminates the worker with SIGKILL. The observer connection must find neither row, demonstrating database rollback when the worker connection is lost before commit.
 - This is a database transaction/process-death test. It does not launch two concurrent HTTP requests through Laravel's middleware; that end-to-end application-worker test remains a separate verification item.
+
+
+### Stock Reservation competing-worker verification
+- Added `MariaDbStockReservationConcurrencyTest`. It creates two separate Sales Orders against one shared stock balance (on-hand 5), then starts two independently bootstrapped Laravel worker processes behind a shared start barrier. Each worker invokes `StockReservationService::reserveSalesOrderLine` for 4 units using its own application/database connection.
+- Acceptance: exactly one worker succeeds and one receives a domain validation rejection; final on-hand remains 5, reserved quantity is 4, exactly one reservation exists, combined Sales Order reserved quantity is 4, and no stock ledger movement is created.
+- Scope: this is a real multi-process service-level concurrency test, not an HTTP request through routing, authentication, authorization, and IdempotencyMiddleware. The Goods Receipt competing-worker/API test remains outstanding.
+- SQLite skips this MariaDB-specific process test; CI's MariaDB 10.11 job is the authoritative execution environment.
