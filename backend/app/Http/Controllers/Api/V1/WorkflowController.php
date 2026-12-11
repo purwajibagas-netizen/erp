@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\ApprovalAction;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
+use App\Models\OutboxMessage;
+use App\Support\DecimalAmount;
+use Illuminate\Support\Str;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WorkflowDefinition;
@@ -125,7 +128,7 @@ class WorkflowController extends Controller
             }
 
             foreach ($version->steps as $step) {
-                if ($step->min_amount !== null && $step->max_amount !== null && (float) $step->min_amount > (float) $step->max_amount) {
+                if ($step->min_amount !== null && $step->max_amount !== null && DecimalAmount::compareAmounts($step->min_amount, $step->max_amount) > 0) {
                     throw ValidationException::withMessages(['steps' => "Batas nominal step {$step->step_no} tidak valid."]);
                 }
             }
@@ -187,8 +190,8 @@ class WorkflowController extends Controller
             $configuredSteps = $version->steps->filter(function (WorkflowStep $step) use ($data): bool {
                 return ($step->branch_id === null || (int) $step->branch_id === (int) $data['branch_id'])
                     && ($step->currency_id === null || (int) $step->currency_id === (int) $data['currency_id'])
-                    && ($step->min_amount === null || (float) $data['amount'] >= (float) $step->min_amount)
-                    && ($step->max_amount === null || (float) $data['amount'] <= (float) $step->max_amount);
+                    && ($step->min_amount === null || DecimalAmount::compareAmounts($data['amount'], $step->min_amount) >= 0)
+                    && ($step->max_amount === null || DecimalAmount::compareAmounts($data['amount'], $step->max_amount) <= 0);
             })->sortBy('step_no')->values();
 
             $resolved = [];
@@ -248,6 +251,22 @@ class WorkflowController extends Controller
                     'status' => $row['step_no'] === $firstStep && ($row['approval_mode'] === 'parallel' || $row['sequence'] === $firstSequence) ? 'pending' : 'waiting',
                 ]);
             }
+
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(),
+                'event_type' => 'ApprovalRequestSubmitted',
+                'aggregate_type' => 'approval_request',
+                'aggregate_id' => (string) $approval->id,
+                'payload' => [
+                    'approval_request_id' => $approval->id,
+                    'document_type' => $approval->document_type,
+                    'document_id' => $approval->document_id,
+                    'branch_id' => $approval->branch_id,
+                    'submitted_by' => $approval->submitted_by,
+                ],
+                'occurred_at' => now(),
+                'available_at' => now(),
+            ]);
 
             return $approval->load(['steps.approver', 'actions']);
         }, 3);
@@ -328,6 +347,22 @@ class WorkflowController extends Controller
                 'comment' => $data['comment'] ?? null,
                 'acted_at' => now(),
                 'metadata' => ['document_hash' => $approval->document_hash],
+            ]);
+
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(),
+                'event_type' => 'ApprovalDecisionRecorded',
+                'aggregate_type' => 'approval_request',
+                'aggregate_id' => (string) $approval->id,
+                'payload' => [
+                    'approval_request_id' => $approval->id,
+                    'approval_request_step_id' => $step->id,
+                    'actor_id' => $request->user()->id,
+                    'action' => $decision,
+                    'step_no' => $step->step_no,
+                ],
+                'occurred_at' => now(),
+                'available_at' => now(),
             ]);
 
             if ($decision === 'reject' || $decision === 'request_changes') {
