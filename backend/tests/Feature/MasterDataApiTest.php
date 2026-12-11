@@ -158,6 +158,24 @@ class MasterDataApiTest extends TestCase
         $this->assertDatabaseHas('customers', ['id' => $customer['id'], 'credit_limit' => 1000000]);
     }
 
+    public function test_commercial_master_data_records_and_groups_can_be_updated(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+
+        $customerGroup = $this->postJson('/api/v1/master-data/customer-groups', ['code' => 'CG-OLD', 'name' => 'Old Customer Group'])->assertCreated()->json('data.group');
+        $supplierGroup = $this->postJson('/api/v1/master-data/supplier-groups', ['code' => 'SG-OLD', 'name' => 'Old Supplier Group'])->assertCreated()->json('data.group');
+        $customer = $this->postJson('/api/v1/master-data/customers', ['code' => 'C-OLD', 'name' => 'Old Customer', 'customer_group_id' => $customerGroup['id']])->assertCreated()->json('data.customer');
+        $supplier = $this->postJson('/api/v1/master-data/suppliers', ['code' => 'S-OLD', 'name' => 'Old Supplier', 'supplier_group_id' => $supplierGroup['id']])->assertCreated()->json('data.supplier');
+
+        $this->patchJson('/api/v1/master-data/customer-groups/'.$customerGroup['id'], ['code' => 'CG-NEW', 'name' => 'New Customer Group'])->assertOk()->assertJsonPath('data.group.code', 'CG-NEW');
+        $this->patchJson('/api/v1/master-data/supplier-groups/'.$supplierGroup['id'], ['name' => 'New Supplier Group'])->assertOk()->assertJsonPath('data.group.name', 'New Supplier Group');
+        $this->patchJson('/api/v1/master-data/customers/'.$customer['id'], ['name' => 'Updated Customer', 'email' => 'updated-customer@example.test'])->assertOk()->assertJsonPath('data.customer.name', 'Updated Customer');
+        $this->patchJson('/api/v1/master-data/suppliers/'.$supplier['id'], ['name' => 'Updated Supplier', 'is_active' => false])->assertOk()->assertJsonPath('data.supplier.name', 'Updated Supplier')->assertJsonPath('data.supplier.is_active', false);
+
+        $this->assertDatabaseHas('customers', ['id' => $customer['id'], 'name' => 'Updated Customer']);
+        $this->assertDatabaseHas('suppliers', ['id' => $supplier['id'], 'name' => 'Updated Supplier', 'is_active' => false]);
+    }
+
     public function test_preferred_supplier_is_unique_per_product_not_per_supplier(): void
     {
         $this->actingAs($this->superAdmin(), 'web');
