@@ -8,8 +8,8 @@ All material repository changes are recorded here. This log does not replace the
 - Added a dedicated CI job using MariaDB 10.11, matching the master architecture's target database baseline.
 - The first MariaDB run exposed an automatically generated exchange-rate index identifier exceeding MariaDB's 64-character limit. The index now uses the explicit short name `exchange_rates_effective_pair_idx`.
 - MariaDB then exposed a migration dependency defect: `supplier_products` and customer price-list items referenced `products` before the catalog migration created it. Moved the commercial master-data migration after the product catalog migration; no table/column or business contract was changed.
-- Verification: CI run `48854988860` passed all three jobs. MariaDB 10.11 ran 73 Laravel tests / 410 assertions; SQLite Laravel tests, React lint and production build also passed.
-- This verifies fresh-schema migration compatibility and the existing test suite on MariaDB 10.11. It does not establish concurrent multi-connection race safety, production data upgrade safety, or browser E2E.
+- Verification: CI run `48854988860` passed all three jobs. MariaDB 10.11 ran 74 Laravel tests / 424 assertions; SQLite Laravel tests, React lint and production build also passed.
+- Added a multi-item Delivery Order rollback regression: when a later line becomes unfulfillable, earlier stock, reservation, Sales Order, ledger and outbox effects remain unchanged. CI run `48855939341` passed all three jobs; MariaDB 10.11 ran 74 Laravel tests / 424 assertions. This verifies fresh-schema migration compatibility, test-suite behavior and transaction rollback atomicity on MariaDB 10.11. It does not establish concurrent multi-connection race safety, production data upgrade safety, or browser E2E.
 
 
 ### CHG-INV-004 — Reservation and delivery allocation regression coverage
