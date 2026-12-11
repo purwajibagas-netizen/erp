@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { ApiUser, Row, OrderLine } from '../types/sales-purchasing'
 import { api } from '../../../lib/api/client'
 
-type ApiUser = { id:number; name:string; email:string; roles:string[]; permissions:string[]; branch_ids:number[]; warehouse_ids:number[]; is_super_admin:boolean }
-type Row = Record<string, unknown> & { id?: number }
 
 
-type OrderLine = { product_id:string; variant_id:string; qty_ordered:string; unit_id:string; unit_price:string; discount_rate:string }
 export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pembelian'}){
  const sales=page==='Penjualan'
  const permission=sales?'sales.orders':'purchasing.orders'
