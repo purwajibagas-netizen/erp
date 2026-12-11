@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, IdentityRole, IdentityPermission, IdentityUser } from '../types/identity'
 import { api } from '../../../lib/api/client'
+import '../styles/identity.css'
 import { endpoints } from '../api/identityEndpoints'
 
 
