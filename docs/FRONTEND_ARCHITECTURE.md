@@ -144,3 +144,14 @@ Batch berikutnya memisahkan orkestrasi pemuatan data dari workspace pada tiga fi
 - `features/identity/hooks/useIdentityLoader.ts`
 
 Hook mempertahankan endpoint, parsing response, kondisi permission, pesan error, dan urutan request yang telah ada. Workspace tetap memiliki local UI state dan aksi mutasi/form. Pola ini merupakan tahap transisi; setter state masih diinjeksi dari workspace agar lifecycle dan bentuk data tidak berubah. Pemisahan ke server-state cache/query belum dilakukan karena repository saat ini belum menetapkan library/cache strategy yang terverifikasi.
+
+
+## Batch CHG-FE-006 — data-loading hooks lintas fitur
+
+Pemisahan orkestrasi data diteruskan ke tiga fitur tambahan:
+
+- `features/organization/hooks/useOrganizationLoader.ts`
+- `features/sales-purchasing/hooks/useSalesPurchasingLoader.ts`
+- `features/approval/hooks/useApprovalLoader.ts`
+
+Hook mengelola lifecycle pemuatan dan mempertahankan endpoint, permission gate, request paralel, response mapping, serta pesan error yang sudah digunakan workspace. Workspace tetap bertanggung jawab atas mutasi, form, dan interaksi pengguna. Setter state diinjeksikan dari workspace sebagai langkah migrasi tanpa memperkenalkan state/cache layer baru. Notification Center sudah memiliki pemisahan API dan komponen tersendiri.
