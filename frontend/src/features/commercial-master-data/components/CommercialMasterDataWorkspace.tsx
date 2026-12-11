@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/commercial-master-data'
 import { api } from '../../../lib/api/client'
-import '../styles/commercial-master-data.css'
 import { endpoints } from '../api/commercialMasterDataEndpoints'
 
 
