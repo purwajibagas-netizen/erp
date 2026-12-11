@@ -145,6 +145,111 @@ class DeliveryOrderApiTest extends TestCase
         $this->assertDatabaseCount('stock_ledger', 0);
     }
 
+    public function test_multi_item_delivery_post_rolls_back_all_prior_line_effects_when_a_later_line_fails(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        [$orderId, $firstLineId, $firstReservationId] = $this->createReservedSalesOrder($refs);
+
+        $secondProduct = Product::query()->create([
+            'public_id' => (string) Str::uuid(),
+            'code' => 'DO-ITEM-2',
+            'name' => 'Delivery Item 2',
+            'category_id' => $refs['product']->category_id,
+            'product_type' => 'stock',
+            'base_unit_id' => $refs['unit']->id,
+            'tracking_type' => 'none',
+            'is_stock_item' => true,
+            'is_purchasable' => true,
+            'is_sellable' => true,
+        ]);
+
+        $secondLine = SalesOrderItem::query()->create([
+            'sales_order_id' => $orderId,
+            'line_no' => 2,
+            'product_id' => $secondProduct->id,
+            'qty_ordered' => '2.000000',
+            'qty_reserved' => '0.000000',
+            'qty_delivered' => '0.000000',
+            'qty_invoiced' => '0.000000',
+            'unit_id' => $refs['unit']->id,
+            'unit_price' => '100.0000',
+            'discount_rate' => '0.0000',
+            'line_total' => '200.0000',
+        ]);
+
+        $secondBalance = StockBalance::query()->create([
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $secondProduct->id,
+            'variant_key' => 0,
+            'on_hand' => '2.000000',
+            'reserved_quantity' => '0.000000',
+        ]);
+
+        $secondReservationResponse = $this->withHeader('Idempotency-Key', 'do-reserve-second-line-001')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $secondLine->id,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '2.000000',
+            ])->assertCreated();
+        $secondReservationId = (int) $secondReservationResponse->json('data.reservation.id');
+
+        $created = $this->withHeader('Idempotency-Key', 'do-multi-item-create-001')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'delivery_date' => '2026-12-12',
+                'items' => [
+                    ['sales_order_item_id' => $firstLineId, 'qty' => '2.000000'],
+                    ['sales_order_item_id' => $secondLine->id, 'qty' => '2.000000'],
+                ],
+            ])->assertCreated();
+
+        $deliveryOrderId = (int) $created->json('data.delivery_order.id');
+
+        // Simulate the later line becoming unfulfillable after draft creation.
+        $secondBalance->update(['on_hand' => '0.000000']);
+
+        $this->withHeader('Idempotency-Key', 'do-multi-item-post-rollback-001')
+            ->postJson("/api/v1/sales/delivery-orders/{$deliveryOrderId}/post")
+            ->assertUnprocessable();
+
+        $this->assertDatabaseHas('stock_balances', [
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id,
+            'on_hand' => '8.000000',
+            'reserved_quantity' => '5.000000',
+        ]);
+        $this->assertDatabaseHas('stock_balances', [
+            'id' => $secondBalance->id,
+            'on_hand' => '0.000000',
+            'reserved_quantity' => '2.000000',
+        ]);
+        $this->assertDatabaseHas('sales_order_items', [
+            'id' => $firstLineId,
+            'qty_reserved' => '5.000000',
+            'qty_delivered' => '0.000000',
+        ]);
+        $this->assertDatabaseHas('sales_order_items', [
+            'id' => $secondLine->id,
+            'qty_reserved' => '2.000000',
+            'qty_delivered' => '0.000000',
+        ]);
+        $this->assertDatabaseHas('stock_reservations', [
+            'id' => $firstReservationId,
+            'qty_fulfilled' => '0.000000',
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('stock_reservations', [
+            'id' => $secondReservationId,
+            'qty_fulfilled' => '0.000000',
+            'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('delivery_orders', ['id' => $deliveryOrderId, 'status' => 'draft']);
+        $this->assertDatabaseCount('stock_ledger', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_multiple_draft_delivery_orders_cannot_overallocate_one_reservation(): void
     {
         $refs = $this->setupReferences();
