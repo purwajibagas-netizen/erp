@@ -105,3 +105,11 @@ All material repository changes are recorded here. This log does not replace the
 - Added customer price list item management UI for selecting a price list, viewing existing items, and creating new item prices.
 - Verification: GitHub Actions run `48798924710` passed Laravel 13 tests and React TypeScript checks.
 - Remaining: MariaDB runtime, browser end-to-end, customer/supplier edit UI, and confirmation of price-list duplicate/overlap policy from approved requirements.
+
+
+## CHG-MD-005 — Commercial master data edit workflows
+
+- Added frontend edit actions and PATCH submission for customer groups, customers, supplier groups, and suppliers using the existing protected API routes.
+- Edit forms include active/inactive status selection; switching tabs clears the current edit state.
+- Added feature coverage for updating all four commercial record/group types.
+- Verification: GitHub Actions run 48800589735 passed Laravel 14 tests and React lint/build. MariaDB runtime and browser end-to-end testing remain outstanding.
