@@ -4,6 +4,14 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+### CHG-SP-002 — Branch-scope regression test isolation
+
+- Corrected the multi-item order authorization test to clear cached authentication guards before switching from the order creator to a second, unauthorized user. The controller's branch authorization check was already present; the test had retained the first resolved identity across the two requests.
+- Confirmed order line and subtotal calculations use the `DecimalAmount` helper's string/integer arithmetic and half-up rounding; corrected the stale precision-risk note in the Development Registry.
+- Verification: CI run `48826163514` passed 47 Laravel tests / 250 assertions, React lint and production build.
+- MariaDB runtime and browser end-to-end verification remain outstanding.
+
+
 
 ### CHG-MD-008 — Customer price list item update
 - Added protected `PATCH /api/v1/master-data/price-lists/{priceList}/items/{item}` for product, optional variant, unit, minimum quantity, unit price and discount rate.
