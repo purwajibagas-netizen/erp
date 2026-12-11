@@ -8,6 +8,7 @@ type DeliveryOrder = Row & { items?: Row[]; sales_order?: Row; customer?: Row; w
 type Warehouse = Row & { branch?: Row }
 type Reservation = Row & { product?: Row; variant?: Row; warehouse?: Row }
 
+const TODAY = new Date().toISOString().slice(0, 10)
 const asRows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : []
 const qty = (value: unknown) => Number(value ?? 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 6 })
 const statusLabel = (value: unknown) => ({ draft: 'Draft', posted: 'Posted', active: 'Aktif', fulfilled: 'Terpenuhi', released: 'Released' }[String(value)] ?? String(value ?? '—'))
@@ -24,7 +25,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
-  const [deliveryDate, setDeliveryDate] = useState(new Date().toISOString().slice(0, 10))
+  const [deliveryDate, setDeliveryDate] = useState(TODAY)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -49,7 +50,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   }, [canViewOrders, canViewWarehouses, canViewDelivery])
 
   const loadReservations = useCallback(async (orderId: string) => {
-    if (!orderId) { setReservations([]); return }
+    if (!orderId) return
     try {
       const response = await api('/api/v1/inventory/reservations?sales_order_id=' + encodeURIComponent(orderId))
       setReservations(asRows(response.data) as Reservation[])
@@ -59,7 +60,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   }, [])
 
   useEffect(() => { void load() }, [load])
-  useEffect(() => { void loadReservations(selectedOrderId) }, [loadReservations, selectedOrderId])
+  useEffect(() => { if (selectedOrderId) void loadReservations(selectedOrderId) }, [loadReservations, selectedOrderId])
 
   const selectedOrder = orders.find(order => String(order.id) === selectedOrderId)
   const eligibleWarehouses = warehouses.filter(warehouse => Number(warehouse.branch_id) === Number(selectedOrder?.branch_id))
@@ -121,7 +122,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canViewOrders && <p className="empty-table">Anda tidak memiliki izin melihat Sales Order.</p>}
     {canViewOrders && <div className="fulfillment-controls">
-      <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setQuantities({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
+      <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setReservations([]); setQuantities({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
       <label>Gudang<select value={selectedWarehouseId} onChange={event => setSelectedWarehouseId(event.target.value)} disabled={!selectedOrderId}><option value="">Pilih gudang</option>{eligibleWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
     </div>}
     {selectedOrder && selectedWarehouseId && <div className="fulfillment-section">
