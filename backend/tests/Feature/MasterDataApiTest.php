@@ -259,4 +259,42 @@ class MasterDataApiTest extends TestCase
     }
 
 
+
+    public function test_customer_price_list_item_can_be_updated_and_must_belong_to_the_selected_price_list(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'PLI-CAT', 'name' => 'Price Item Category'])->assertCreated()->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'PLI-PCS', 'name' => 'Pieces', 'unit_type' => 'quantity'])->assertCreated()->json('data.unit');
+        $unitTwo = $this->postJson('/api/v1/master-data/units', ['code' => 'PLI-BOX', 'name' => 'Box', 'unit_type' => 'quantity'])->assertCreated()->json('data.unit');
+        $product = $this->postJson('/api/v1/master-data/products', ['code' => 'PLI-PROD', 'name' => 'Price Item Product', 'category_id' => $category['id'], 'product_type' => 'stock', 'base_unit_id' => $unit['id']])->assertCreated()->json('data.product');
+        $variant = $this->postJson('/api/v1/master-data/products/'.$product['id'].'/variants', ['sku' => 'PLI-PROD-RED', 'variant_name' => 'Red'])->assertCreated()->json('data.variant');
+        $currency = $this->postJson('/api/v1/organization/currencies', ['code' => 'IDR', 'name' => 'Rupiah', 'symbol' => 'Rp'])->assertCreated()->json('data');
+        $priceList = $this->postJson('/api/v1/master-data/price-lists', ['code' => 'PLI-LIST-1', 'name' => 'Price Item List 1', 'currency_id' => $currency['id'], 'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31'])->assertCreated()->json('data.price_list');
+        $otherList = $this->postJson('/api/v1/master-data/price-lists', ['code' => 'PLI-LIST-2', 'name' => 'Price Item List 2', 'currency_id' => $currency['id'], 'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31'])->assertCreated()->json('data.price_list');
+        $item = $this->postJson('/api/v1/master-data/price-lists/'.$priceList['id'].'/items', ['product_id' => $product['id'], 'unit_id' => $unit['id'], 'min_qty' => 1, 'unit_price' => 100, 'discount_rate' => 0.05])->assertCreated()->json('data.item');
+
+        $this->patchJson('/api/v1/master-data/price-lists/'.$priceList['id'].'/items/'.$item['id'], [
+            'variant_id' => $variant['id'], 'unit_id' => $unitTwo['id'], 'min_qty' => 5, 'unit_price' => 125, 'discount_rate' => 0.1,
+        ])->assertOk()
+            ->assertJsonPath('data.item.id', $item['id'])
+            ->assertJsonPath('data.item.variant.id', $variant['id'])
+            ->assertJsonPath('data.item.unit.id', $unitTwo['id'])
+            ->assertJsonPath('data.item.min_qty', '5.000000')
+            ->assertJsonPath('data.item.unit_price', '125.000000')
+            ->assertJsonPath('data.item.discount_rate', '0.100000');
+
+        $this->patchJson('/api/v1/master-data/price-lists/'.$priceList['id'].'/items/'.$item['id'], [
+            'product_id' => $product['id'] + 999, 'variant_id' => $variant['id'],
+        ])->assertUnprocessable()->assertJsonValidationErrors('product_id');
+
+        $this->patchJson('/api/v1/master-data/price-lists/'.$otherList['id'].'/items/'.$item['id'], [
+            'unit_price' => 150,
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('customer_price_list_items', [
+            'id' => $item['id'], 'price_list_id' => $priceList['id'], 'unit_price' => '125.000000',
+        ]);
+    }
+
+
 }
