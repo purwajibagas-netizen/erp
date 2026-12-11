@@ -39,7 +39,7 @@ class ApprovalWorkflowApiTest extends TestCase
         $definition = WorkflowDefinition::create([
             'code' => 'SALES_ORDER_APPROVAL',
             'name' => 'Sales Order Approval',
-            'document_type' => 'sales_order',
+            'document_type' => 'test_sales_order',
             'is_active' => true,
         ]);
         $version = $definition->versions()->create([
@@ -84,7 +84,7 @@ class ApprovalWorkflowApiTest extends TestCase
         $version = $this->workflow($branch, $approverRole);
 
         $payload = [
-            'document_type' => 'sales_order',
+            'document_type' => 'test_sales_order',
             'document_id' => 'SO-1001',
             'branch_id' => $branch->id,
             'amount' => '1250000.0000',
@@ -158,7 +158,7 @@ class ApprovalWorkflowApiTest extends TestCase
         $submitted = $this->actingAs($submitter, 'web')
             ->withHeader('Idempotency-Key', 'approval-parallel-0001')
             ->postJson('/api/v1/workflow/approval-requests', [
-                'document_type' => 'sales_order',
+                'document_type' => 'test_sales_order',
                 'document_id' => 'SO-PAR-1',
                 'branch_id' => $branch->id,
                 'amount' => '900.0000',
@@ -230,7 +230,7 @@ class ApprovalWorkflowApiTest extends TestCase
         $this->workflow($branch, $approverRole);
 
         $payload = [
-            'document_type' => 'sales_order',
+            'document_type' => 'test_sales_order',
             'document_id' => 'SO-REV-1',
             'branch_id' => $branch->id,
             'amount' => '500.0000',
