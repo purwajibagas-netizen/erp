@@ -70,6 +70,7 @@ class MultiItemOrdersApiTest extends TestCase
         ])->assertCreated()->assertJsonCount(2,'data.sales_order.items')->assertJsonPath('data.sales_order.subtotal','335.0000');
         $this->assertDatabaseCount('sales_orders',1);
         $this->assertDatabaseCount('sales_order_items',2);
+        $this->assertDatabaseHas('outbox_messages', ['event_type' => 'SalesOrderDraftCreated', 'aggregate_type' => 'sales_order']);
     }
 
     public function test_purchase_order_persists_multiple_items_atomically(): void
@@ -87,8 +88,46 @@ class MultiItemOrdersApiTest extends TestCase
         ])->assertCreated()->assertJsonCount(2,'data.purchase_order.items')->assertJsonPath('data.purchase_order.subtotal','350.0000');
         $this->assertDatabaseCount('purchase_orders',1);
         $this->assertDatabaseCount('purchase_order_items',2);
+        $this->assertDatabaseHas('outbox_messages', ['event_type' => 'PurchaseOrderDraftCreated', 'aggregate_type' => 'purchase_order']);
     }
 
+
+
+    public function test_sales_order_creation_is_idempotent_and_rejects_key_reuse_with_different_payload(): void
+    {
+        $refs = $this->references();
+        $user = $this->actor(['sales.orders.manage']);
+        $user->branchAccess()->attach($refs['branch']);
+        $payload = [
+            'branch_id' => $refs['branch']->id,
+            'customer_id' => $refs['customer']->id,
+            'order_date' => '2026-12-11',
+            'currency_id' => $refs['currency']->id,
+            'items' => [
+                ['product_id' => $refs['products'][0]->id, 'qty_ordered' => '2', 'unit_id' => $refs['unit']->id, 'unit_price' => '100'],
+            ],
+        ];
+
+        $this->actingAs($user, 'web');
+        $first = $this->withHeader('Idempotency-Key', 'sales-order-create-0001')
+            ->postJson('/api/v1/sales/orders', $payload)
+            ->assertCreated();
+        $replay = $this->withHeader('Idempotency-Key', 'sales-order-create-0001')
+            ->postJson('/api/v1/sales/orders', $payload)
+            ->assertCreated();
+
+        $this->assertSame($first->getContent(), $replay->getContent());
+        $this->assertDatabaseCount('sales_orders', 1);
+        $this->assertDatabaseCount('sales_order_items', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+
+        $changedPayload = $payload;
+        $changedPayload['order_date'] = '2026-12-12';
+        $this->withHeader('Idempotency-Key', 'sales-order-create-0001')
+            ->postJson('/api/v1/sales/orders', $changedPayload)
+            ->assertConflict();
+        $this->assertDatabaseCount('sales_orders', 1);
+    }
 
     public function test_order_line_amounts_use_exact_decimal_arithmetic_and_half_up_rounding(): void
     {
