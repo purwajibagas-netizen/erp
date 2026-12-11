@@ -96,3 +96,12 @@ All material repository changes are recorded here. This log does not replace the
 - Added React workspace tabs for customer groups, customers, supplier groups, suppliers, supplier products and customer price list headers.
 - Preserved source schema terminology for `payment_terms_days` as a string field; no implicit reinterpretation of the source's VARCHAR definition.
 - CI run `48796972975` passed: 37 Laravel tests / 149 assertions; React lint and production build passed. Browser end-to-end and MariaDB compatibility remain unverified.
+
+
+## CHG-MD-004 — Commercial master data hardening and price list items
+
+- Corrected preferred supplier serialization and uniqueness scope to the product, not supplier; added regression coverage.
+- Added a paginated customer price list item read endpoint with product, variant, and unit relationships.
+- Added customer price list item management UI for selecting a price list, viewing existing items, and creating new item prices.
+- Verification: GitHub Actions run `48798924710` passed Laravel 13 tests and React TypeScript checks.
+- Remaining: MariaDB runtime, browser end-to-end, customer/supplier edit UI, and confirmation of price-list duplicate/overlap policy from approved requirements.
