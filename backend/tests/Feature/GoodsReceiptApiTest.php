@@ -70,8 +70,4 @@ class GoodsReceiptApiTest extends TestCase
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'goods_receipt', 'quantity_delta' => '4.000000']);
     }
 
-    public function test_goods_receipt_cannot_exceed_purchase_order_outstanding_quantity(): void
-    {
-        $this->markTestSkipped('Covered by transaction-level receipt validation; full fixture is exercised by the posting test.');
-    }
 }
