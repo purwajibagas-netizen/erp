@@ -64,6 +64,7 @@ class StockTransferApiTest extends TestCase
         $this->assertDatabaseMissing('stock_balances', ['warehouse_id' => $refs['destination']->id, 'product_id' => $refs['product']->id]);
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'transfer_dispatch', 'quantity_delta' => '-5.000000']);
         $this->assertDatabaseCount('outbox_messages', 1);
+        $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'DISPATCH', 'warehouse_id' => $refs['source']->id]);
 
         $this->withHeader('Idempotency-Key', 'transfer-receive-0001')
             ->postJson("/api/v1/inventory/transfers/{$transferId}/receive")
@@ -72,6 +73,8 @@ class StockTransferApiTest extends TestCase
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'transfer_receipt', 'quantity_delta' => '5.000000']);
         $this->assertDatabaseCount('stock_ledger', 2);
         $this->assertDatabaseCount('outbox_messages', 2);
+        $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'RECEIPT', 'warehouse_id' => $refs['destination']->id]);
+        $this->assertDatabaseCount('stock_transfer_legs', 2);
     }
 
     public function test_dispatch_rejects_quantity_that_would_consume_reserved_stock(): void
