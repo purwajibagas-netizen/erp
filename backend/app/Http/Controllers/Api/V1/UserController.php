@@ -109,6 +109,23 @@ class UserController extends Controller
         }
 
         DB::transaction(function () use ($user, $validated, $request): void {
+            $superRoles = Role::query()->where('is_super_admin', true)->lockForUpdate()->get();
+            $targetIsSuperAdmin = $user->roles()->where('is_super_admin', true)->exists();
+            $keepsSuperAdmin = ! array_key_exists('role_ids', $validated)
+                || Role::query()->whereIn('id', $validated['role_ids'])->where('is_super_admin', true)->exists();
+            $deactivates = array_key_exists('is_active', $validated) && ! $validated['is_active'];
+
+            if ($targetIsSuperAdmin && (! $keepsSuperAdmin || $deactivates)) {
+                $activeSuperAdmins = User::query()->where('is_active', true)
+                    ->whereHas('roles', fn ($query) => $query->whereIn('roles.id', $superRoles->modelKeys()))
+                    ->count();
+                if ($activeSuperAdmins <= 1) {
+                    throw ValidationException::withMessages([
+                        'role_ids' => 'Super administrator aktif terakhir tidak dapat diturunkan atau dinonaktifkan.',
+                    ]);
+                }
+            }
+
             $user->update(collect($validated)->only(['name', 'email', 'password', 'is_active'])->all());
             $this->syncAssignments($user, $validated, $request->user()->id);
         });
