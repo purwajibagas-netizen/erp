@@ -1,0 +1,76 @@
+name: Bootstrap ERP Single
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/bootstrap-erp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bootstrap-erp-main
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: ${{ !hashFiles('backend/artisan') || !hashFiles('frontend/package.json') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up PHP
+        if: ${{ !hashFiles('backend/artisan') }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, bcmath, ctype, fileinfo, openssl, pdo, tokenizer, xml, curl, mysql
+          coverage: none
+
+      - name: Create Laravel 12 backend
+        if: ${{ !hashFiles('backend/artisan') }}
+        run: composer create-project laravel/laravel:^12.0 backend --no-interaction --prefer-dist
+
+      - name: Set up Node.js
+        if: ${{ !hashFiles('frontend/package.json') }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: ""
+
+      - name: Create React TypeScript frontend
+        if: ${{ !hashFiles('frontend/package.json') }}
+        run: |
+          npm create vite@latest frontend -- --template react-ts
+          cd frontend
+          npm install
+
+      - name: Add ERP workspace notes
+        run: |
+          mkdir -p docs
+          cat > docs/WORKSPACE.md <<'EOF'
+          # ERP Single workspace
+
+          - Backend: Laravel 12 REST API in `backend/`.
+          - Frontend: React + TypeScript + Vite in `frontend/`.
+          - Database target: MariaDB.
+          - Architecture: modular monolith backend with a separately built frontend.
+          - Follow the project master architecture and UI/UX guideline documents before implementing business modules.
+          EOF
+
+      - name: Commit generated application
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend frontend docs
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: bootstrap Laravel 12 and React ERP workspace"
+            git push origin HEAD:main
+          else
+            echo "No generated files to commit."
+          fi
