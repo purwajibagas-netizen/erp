@@ -75,7 +75,7 @@ class StockTransferApiTest extends TestCase
         $this->assertDatabaseCount('stock_ledger', 2);
         $this->assertDatabaseCount('outbox_messages', 2);
         $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'RECEIPT', 'warehouse_id' => $refs['destination']->id, 'transfer_line_id' => $lineId, 'quantity' => '5.000000']);
-        $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'RECEIPT', 'stock_ledger_id' => \\App\\Models\\StockLedger::query()->where('movement_type', 'transfer_receipt')->value('id')]);
+        $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'RECEIPT', 'stock_ledger_id' => \App\Models\StockLedger::query()->where('movement_type', 'transfer_receipt')->value('id')]);
         $this->assertDatabaseCount('stock_transfer_legs', 2);
     }
 
