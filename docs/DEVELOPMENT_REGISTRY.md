@@ -25,8 +25,17 @@
 | 01 | Foundation — ERP frontend shell | Indonesian shell, responsive navigation, empty states | COMPLETED | N/A | N/A | Implemented | CI run \`48735347966\` passed | Replace module placeholders as features become available |
 | 02 | Core & Organization — initial schema and organization APIs | Company profile, currencies, exchange rates, branches, warehouses, financial years and periods | FOUNDATION COMPLETED | Initial migration and Eloquent models | Protected profile/branch/warehouse/currency/exchange-rate/year/period APIs | Organization/profile, branch, warehouse, currency, exchange-rate, financial-year and period screens; profile update, branch/warehouse/currency edit, reference dropdowns, server pagination | API milestone CI `48738185804`; UI refinement CI `48790829152` passed: Laravel tests, React lint and production build | Browser integration; MariaDB verification; add exchange-rate/financial-year update only after API semantics are designed; add period close/reopen only with audit/posting controls |
 | 02 | Core & Organization — document numbering | Sequence scope, reset behavior, atomic allocation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Define document types, reset scope and locking/concurrency tests |
+| 04 | Master Data — catalog foundation | Product categories, brands, UOM, UOM conversions, products, variants, barcodes, batch policy, costing config | FOUNDATION IN PROGRESS | Additive catalog migration: categories, brands, units, unit conversions, products, variants, barcodes, product UOM conversions, batch config | Protected paginated APIs for category/brand/unit/product CRUD, global UOM conversion creation, variant/barcode creation, product UOM conversion creation, batch config update; product type and tracking validation | React workspace for category, brand, unit, product and global unit-conversion list/create | CI run `48795511805`: 34 Laravel tests / 115 assertions; React lint and production build passed | Complete barcode/variant/batch-config UI; implement customer/supplier/price lists; resolve DEC-001 before product costing configuration; browser and MariaDB verification |
 | 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | COMPLETED | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Login screen and session-aware shell | CI run `48737055739`: Laravel 16 tests / 52 assertions; React lint/build passed | Configure real domain and MariaDB in deployment |
 | 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | ADMINISTRATION FOUNDATION COMPLETED | Existing RBAC/scope pivots reused | Protected user, role, permission-catalog and scope-assignment APIs; protected custom-role CRUD | React administration workspace for users, roles, permissions and branch/warehouse assignments; CI run `48794361247`: 30 Laravel tests / 102 assertions, React lint and production build passed | Browser integration; MariaDB verification; browser integration; MariaDB verification; test production session refresh after role changes |
+
+## Master Data design notes
+
+- Master data phase follows the approved sequence: categories, brands, UOM, conversions, products, variants, tracking policy, then related commercial master data.
+- Product catalog supports stock, service and non-stock types; stock tracking is `none`, `batch`, or `serial`. Non-stock/service products are normalized to no stock tracking.
+- Global UOM conversions require matching unit types and positive factors. Product-specific conversion schema/API requires one side to be the product base UOM.
+- Product category, brand, unit and product records are deactivated rather than physically deleted; foreign keys use restrictive delete behavior.
+- Product costing configuration is not implemented because DEC-001 remains unresolved. Stock ledger, stock balances, reservations, valuation layers and stock posting are not part of this master-data milestone.
 
 ## Identity & Authorization design notes
 
@@ -60,7 +69,7 @@
 
 ## Open decisions
 
-- DEC-001: default product valuation method (FIFO or Moving Weighted Average).
+- DEC-001: default product valuation method (FIFO or Moving Weighted Average). Product costing configuration is deliberately not exposed until Finance + Inventory approve the method and effective-dated change policy.
 - DEC-002: company base currency.
 - DEC-003: tax policy and reporting period.
 - DEC-004: three-way matching tolerance.
