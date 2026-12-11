@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 
@@ -396,6 +396,7 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
  const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
  const [items,setItems]=useState<OrderLine[]>([emptyLine()])
+ const pendingIdempotency=useRef<{signature:string;key:string}|null>(null)
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[variantsUnavailable,setVariantsUnavailable]=useState(false)
  const load=useCallback(async()=>{
   if(!canView)return
@@ -422,7 +423,12 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
   try{
    const payload:Record<string,unknown>={branch_id:Number(form.branch_id),[sales?'customer_id':'supplier_id']:Number(form.partner_id),order_date:form.order_date,currency_id:Number(form.currency_id),exchange_rate:form.exchange_rate,items:items.map(line=>({product_id:Number(line.product_id),...(sales&&line.variant_id?{variant_id:Number(line.variant_id)}:{}),qty_ordered:line.qty_ordered,unit_id:Number(line.unit_id),unit_price:line.unit_price,discount_rate:line.discount_rate}))}
    if(!sales)payload.expected_date=form.expected_date
-   await api(endpoint,{method:'POST',body:JSON.stringify(payload)})
+   const body=JSON.stringify(payload)
+   if(!pendingIdempotency.current||pendingIdempotency.current.signature!==body){
+    pendingIdempotency.current={signature:body,key:crypto.randomUUID()}
+   }
+   await api(endpoint,{method:'POST',body,headers:{'Idempotency-Key':pendingIdempotency.current.key}})
+   pendingIdempotency.current=null
    setItems([emptyLine()]);setNotice('Draft berhasil disimpan. Total akhir dikonfirmasi oleh server.');await load()
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan draft.')}
   finally{setBusy(false)}
