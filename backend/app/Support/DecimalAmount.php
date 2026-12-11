@@ -37,6 +37,11 @@ final class DecimalAmount
         return self::formatScaled(self::addIntegers($a, $b), 4);
     }
 
+    public static function compareAmounts(string|int|float $left, string|int|float $right): int
+    {
+        return self::compare(self::scaledInteger((string) $left, 4), self::scaledInteger((string) $right, 4));
+    }
+
     private static function scaledInteger(string $value, int $scale): string
     {
         $value = trim($value);
