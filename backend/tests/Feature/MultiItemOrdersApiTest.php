@@ -179,7 +179,7 @@ class MultiItemOrdersApiTest extends TestCase
         $refs = $this->references();
         $user = $this->actor(['sales.orders.manage']);
         $user->branchAccess()->attach($refs['branch']);
-        $this->actingAs($user, 'web')->postJson('/api/v1/sales/orders', [
+        $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'sales-order-empty-0001')->postJson('/api/v1/sales/orders', [
             'branch_id'=>$refs['branch']->id,'customer_id'=>$refs['customer']->id,
             'order_date'=>'2026-12-11','currency_id'=>$refs['currency']->id,'items'=>[],
         ])->assertUnprocessable();
