@@ -84,22 +84,36 @@ function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) 
   const load = useCallback(async () => {
     setLoading(true); setError(''); setNotice('')
     try {
-      if (tab==='profile') {
-        const result=await api('/api/v1/organization/profile')
+      if (tab === 'profile') {
+        const result = await api('/api/v1/organization/profile')
         setProfile(((result.data as {profile:Profile}).profile) ?? {})
+        if (allowed('organization.currencies.view')) {
+          const currencyResult = await api('/api/v1/organization/currencies')
+          setCurrencies(Array.isArray(currencyResult.data) ? currencyResult.data as Row[] : [])
+        }
+      } else if (tab === 'periods') {
+        const result = await api('/api/v1/organization/financial-years')
+        setRows(Array.isArray(result.data) ? result.data as Row[] : [])
       } else if (config) {
-        const result=await api(config.endpoint)
-        const data=result.data
-        setRows(Array.isArray(data)?data:[])
-        if(tab==='currencies') setCurrencies(Array.isArray(data)?data:[])
-      } else if (tab==='periods' && selectedYear) {
-        const result=await api(`/api/v1/organization/financial-years/${selectedYear}/periods`)
-        setPeriods((result.data as {periods:Row[]}).periods ?? [])
+        const result = await api(config.endpoint)
+        setRows(Array.isArray(result.data) ? result.data as Row[] : [])
+        if (tab === 'currencies') setCurrencies(Array.isArray(result.data) ? result.data as Row[] : [])
       }
-    } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal memuat data.') }
-    finally { setLoading(false) }
-  },[tab,config,selectedYear])
-  useEffect(()=>{void load()},[load])\n  useEffect(()=>{if(tab==='periods' && selectedYear){api(`/api/v1/organization/financial-years/${selectedYear}/periods`).then(result=>setPeriods((result.data as {periods:Row[]}).periods ?? [])).catch(cause=>setError(cause instanceof Error?cause.message:'Gagal memuat periode.'))}},[tab,selectedYear])
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal memuat data.')
+    } finally {
+      setLoading(false)
+    }
+  }, [tab, config, user])
+  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (tab !== 'periods' || !selectedYear) { setPeriods([]); return }
+    let active = true
+    api(`/api/v1/organization/financial-years/${selectedYear}/periods`)
+      .then(result => { if (active) setPeriods((result.data as {periods:Row[]}).periods ?? []) })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat periode.') })
+    return () => { active = false }
+  }, [tab, selectedYear])
   async function save(event:FormEvent) {
     event.preventDefault(); setBusy(true);setError('');setNotice('')
     try {
