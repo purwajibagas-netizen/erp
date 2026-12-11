@@ -38,6 +38,7 @@ Route::prefix('auth')->name('api.auth.')->group(function (): void {
 
 Route::middleware('auth:sanctum')->prefix('identity')->name('api.identity.')->group(function (): void {
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::get('/scopes', [UserController::class, 'scopes'])->name('scopes.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::get('/users/{user}', [UserController::class, 'show'])->whereNumber('user')->name('users.show');
     Route::patch('/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');
