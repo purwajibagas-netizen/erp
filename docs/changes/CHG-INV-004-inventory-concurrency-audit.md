@@ -1,7 +1,7 @@
 # CHG-INV-004 — Inventory Concurrency and Idempotency Audit
 
 ## Status
-Audit/design record only. No production behavior or database schema is changed by this change record.
+Idempotency atomicity fix implemented; independent-process API concurrency tests remain outstanding. No database schema changed.
 
 ## Scope
 Review the current reservation, Goods Receipt, Delivery Order, and Stock Transfer posting paths before adding independent-process API concurrency tests.
@@ -32,7 +32,7 @@ Review the current reservation, Goods Receipt, Delivery Order, and Stock Transfe
 - The transfer row lock serializes repeated commands against one transfer document. The current receive warehouse lock order is destination then source; opposing transfers may contend in opposite order. Transaction retry is configured, but a stable sorted warehouse lock order should be considered to reduce deadlocks.
 - A real concurrent API test is still required to verify dispatch/receipt state transitions, transit quantity, ledger legs, and outbox counts.
 
-## Idempotency risk requiring a dedicated fix
+## Idempotency risk and implemented mitigation
 
 The current `IdempotencyMiddleware` commits the idempotency-key reservation before invoking the controller. The controller then commits its business transaction. The middleware stores the response after the controller returns.
 
@@ -40,12 +40,17 @@ This creates a crash window: if the business transaction commits but the process
 
 The current middleware also responds with HTTP 409 while an identical key is still marked as processing; it does not wait for the first request to finish and replay its eventual response.
 
-### Required follow-up
-- Make idempotency claim, business database effects, and stored successful response atomic on the same database connection/transaction, or introduce an equivalent durable command-execution record with a recoverable terminal state.
-- Verify nested transaction behavior for all routes using the middleware before changing it.
-- Add failure-injection tests for process interruption around business commit/response persistence.
-- Add same-key concurrent request tests and different-key competing-command tests.
-- Preserve the existing payload-hash conflict behavior and 24-hour key retention policy unless a separate decision changes them.
+### Implemented mitigation
+- Wrapped the idempotency claim, downstream controller execution, and successful response persistence in one outer database transaction.
+- Existing controller transactions now execute as nested transactions on the same Laravel database connection. Their writes cannot commit independently from the idempotency response snapshot.
+- A competing insert for the same unique key waits for the first transaction to commit or roll back; it then replays the completed response or becomes the owner.
+- Kept payload-hash conflict behavior and 24-hour key retention. Legacy incomplete records from the prior middleware can still be reclaimed after five minutes.
+- Set the outer transaction attempt count to one. This avoids automatically invoking downstream controller code again if the outer transaction encounters a deadlock; the client can safely retry with the same idempotency key.
+- Added `IdempotencyMiddlewareAtomicityTest` to verify rollback of both a downstream business write and the key claim when the controller throws, and to verify payload mismatch returns HTTP 409.
+
+### Remaining verification
+- Run MariaDB 10.11 and SQLite suites to verify nested transaction behavior on supported drivers.
+- Add independent-process same-key concurrency and process-termination tests. The current exception test verifies transaction rollback, not an actual OS process kill at the commit boundary.
 
 ## API concurrency test acceptance criteria
 
@@ -53,7 +58,7 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 2. Goods Receipt: two independent requests competing for the same remaining PO quantity; total received never exceeds ordered quantity; balance, ledger, receipts, and outbox agree.
 3. Delivery Order: competing posts against the same DO/reservation; only one posting transition is committed; no duplicate ledger/outbox event.
 4. Stock Transfer: competing dispatch and receive commands; status transitions occur once; source on-hand, source in-transit, destination on-hand, transfer legs, ledger, and outbox remain consistent.
-5. Idempotency: same key + same payload never creates duplicate business effects; same key + different payload returns conflict; simulated process interruption cannot permit a second execution after the first business commit.
+5. Idempotency: same key + same payload never creates duplicate business effects; same key + different payload returns conflict; downstream exception rolls back both business writes and key claim. Independent-process replay and hard process-termination coverage remain required.
 
 ## Test harness constraints
 - Use MariaDB 10.11, independent OS processes and independent PDO/HTTP connections.
