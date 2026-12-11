@@ -39,7 +39,7 @@ class RoleController extends Controller
             'permission_ids.*' => ['integer', 'distinct', 'exists:permissions,id'],
         ]);
 
-        $role = DB::transaction(function () use ($validated): Role {
+        $this->guardPermissionDelegation($request->user(), $validated['permission_ids'] ?? []);\n\n        $role = DB::transaction(function () use ($validated): Role {
             $role = Role::query()->create([
                 'code' => strtoupper($validated['code']),
                 'name' => $validated['name'],
@@ -66,7 +66,7 @@ class RoleController extends Controller
             'permission_ids.*' => ['integer', 'distinct', 'exists:permissions,id'],
         ]);
 
-        DB::transaction(function () use ($role, $validated): void {
+        if (array_key_exists('permission_ids', $validated)) {\n            $this->guardPermissionDelegation($request->user(), $validated['permission_ids']);\n        }\n\n        DB::transaction(function () use ($role, $validated): void {
             $role->update(collect($validated)->only(['code', 'name', 'description'])->all());
             if (array_key_exists('permission_ids', $validated)) {
                 $role->permissions()->sync($validated['permission_ids']);
@@ -74,6 +74,18 @@ class RoleController extends Controller
         });
 
         return $this->success(['role' => $role->fresh()->load('permissions:id,code,name,module')]);
+    }
+
+    private function guardPermissionDelegation(User $actor, array $permissionIds): void
+    {
+        if ($actor->isSuperAdmin() || $permissionIds === []) {
+            return;
+        }
+
+        $actorPermissions = $actor->roles()->with('permissions')->get()
+            ->flatMap(fn (Role $role) => $role->permissions->pluck('id'))->unique();
+        abort_if(collect($permissionIds)->diff($actorPermissions)->isNotEmpty(), 403,
+            'Anda tidak dapat memberikan permission yang tidak dimiliki sendiri.');
     }
 
     private function success(array $data, int $status = 200): JsonResponse
