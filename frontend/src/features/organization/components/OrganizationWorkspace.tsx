@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import type { ApiUser, Row, Profile, Field } from '../types/organization'
 import { useOrganizationLoader } from '../hooks/useOrganizationLoader'
 import { modules } from '../config/organizationModules'
-import { api } from '../../../lib/api/client'
+import { updateOrganizationProfile, saveOrganizationResource, createFinancialPeriod, organizationProfileFromResponse } from '../api/organizationApi'
 
 
 export function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) {
@@ -42,17 +42,17 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
     try{
       if(tab==='profile'){
         const payload={...profile,base_currency_id:profile.base_currency_id?Number(profile.base_currency_id):null}
-        const result=await api('/api/v1/organization/profile',{method:'PUT',body:JSON.stringify(payload)})
-        setProfile((result.data as {profile:Profile}).profile)
+        const result=await updateOrganizationProfile(payload)
+        setProfile(organizationProfileFromResponse(result.data))
       }else if(config){
         const payload:Record<string,unknown>={...form}
         for(const key of ['branch_id','from_currency_id','to_currency_id','decimal_places','is_active'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
         const method=editing!==null?'PATCH':'POST'
         const endpoint=editing!==null?`${config.endpoint}/${editing}`:config.endpoint
-        await api(endpoint,{method,body:JSON.stringify(payload)})
+        await saveOrganizationResource(endpoint,method,payload)
         cancelEdit()
       }else if(tab==='periods'&&selectedYear){
-        await api(`/api/v1/organization/financial-years/${selectedYear}/periods`,{method:'POST',body:JSON.stringify(form)})
+        await createFinancialPeriod(selectedYear,form)
         setForm({})
       }
       setNotice('Perubahan berhasil disimpan.')
