@@ -237,3 +237,12 @@
 - Added inventory stock view/manage permission codes and feature tests for in/out adjustments, negative-stock rejection, and permission/warehouse scope.
 - Batch/serial-tracked products are explicitly rejected by this initial endpoint until batch/serial inventory dimensions are implemented. Cost valuation is not calculated; costing decision DEC-001 remains open.
 - Verification: CI pending for this branch head. MariaDB runtime and concurrency behavior remain unverified.
+
+
+### CHG-SALES-001 — Separate Sales and Purchasing feature boundaries
+
+- Replaced the combined Sales/Purchasing API controller with dedicated SalesOrderController and PurchaseOrderController; API route prefixes and payload contracts remain unchanged.
+- Split frontend workspace, API client, endpoint constant, loader, types and styles into independent `features/sales` and `features/purchasing` directories.
+- Updated App composition to mount SalesWorkspace and PurchasingWorkspace independently. Removed the former combined feature and controller.
+- Preserved shared approval workflow submission through the existing workflow endpoint; shared transport and master-data reference endpoints remain shared services.
+- Verification pending on the latest branch head. No database schema or endpoint contract change is intended.
