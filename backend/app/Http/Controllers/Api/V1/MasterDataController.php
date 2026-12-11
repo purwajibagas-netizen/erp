@@ -1,0 +1,216 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Brand;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductVariant;
+use App\Models\Unit;
+use App\Models\UnitConversion;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class MasterDataController extends Controller
+{
+    public function categories(): JsonResponse
+    {
+        Gate::authorize('master-data.catalog.view');
+        return $this->success(ProductCategory::query()->with('parent:id,code,name')->orderBy('code')->paginate(50));
+    }
+
+    public function storeCategory(Request $request): JsonResponse
+    {
+        Gate::authorize('master-data.catalog.manage');
+        $data = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:product_categories,id'],
+            'code' => ['required', 'string', 'max:64', 'alpha_dash', 'unique:product_categories,code'],
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        return $this->success(['category' => ProductCategory::query()->create($data)], 201);
+    }
+
+    public function updateCategory(Request $request, ProductCategory $category): JsonResponse
+    {
+        Gate::authorize('master-data.catalog.manage');
+        $data = $request->validate([
+            'parent_id' => ['sometimes', 'nullable', 'integer', 'exists:product_categories,id', Rule::notIn([$category->id])],
+            'code' => ['sometimes', 'required', 'string', 'max:64', 'alpha_dash', Rule::unique('product_categories', 'code')->ignore($category->id)],
+            'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'description' => ['sometimes', 'nullable', 'string'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        if (array_key_exists('parent_id', $data) && $data['parent_id'] !== null) {
+            $descendantIds = $category->children()->pluck('id')->all();
+            abort_if(in_array($data['parent_id'], $descendantIds, true), 422, 'Kategori tidak dapat menjadi anak dari turunannya sendiri.');
+        }
+        $category->update($data);
+        return $this->success(['category' => $category->refresh()]);
+    }
+
+    public function brands(): JsonResponse
+    {
+        Gate::authorize('master-data.catalog.view');
+        return $this->success(Brand::query()->orderBy('code')->paginate(50));
+    }
+
+    public function storeBrand(Request $request): JsonResponse
+    {
+        Gate::authorize('master-data.catalog.manage');
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:64', 'alpha_dash', 'unique:brands,code'],
+            'name' => ['required', 'string', 'max:150'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        return $this->success(['brand' => Brand::query()->create($data)], 201);
+    }
+
+    public function updateBrand(Request $request, Brand $brand): JsonResponse
+    {
+        Gate::authorize('master-data.catalog.manage');
+        $data = $request->validate([
+            'code' => ['sometimes', 'required', 'string', 'max:64', 'alpha_dash', Rule::unique('brands', 'code')->ignore($brand->id)],
+            'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $brand->update($data);
+        return $this->success(['brand' => $brand->refresh()]);
+    }
+
+    public function units(): JsonResponse
+    {
+        Gate::authorize('master-data.units.view');
+        return $this->success(Unit::query()->orderBy('code')->paginate(50));
+    }
+
+    public function storeUnit(Request $request): JsonResponse
+    {
+        Gate::authorize('master-data.units.manage');
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:24', 'alpha_dash', 'unique:units,code'],
+            'name' => ['required', 'string', 'max:100'],
+            'unit_type' => ['required', 'string', 'max:40'],
+            'decimal_places' => ['sometimes', 'integer', 'between:0,6'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        return $this->success(['unit' => Unit::query()->create($data)], 201);
+    }
+
+    public function updateUnit(Request $request, Unit $unit): JsonResponse
+    {
+        Gate::authorize('master-data.units.manage');
+        $data = $request->validate([
+            'code' => ['sometimes', 'required', 'string', 'max:24', 'alpha_dash', Rule::unique('units', 'code')->ignore($unit->id)],
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'unit_type' => ['sometimes', 'required', 'string', 'max:40'],
+            'decimal_places' => ['sometimes', 'integer', 'between:0,6'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $unit->update($data);
+        return $this->success(['unit' => $unit->refresh()]);
+    }
+
+    public function conversions(): JsonResponse
+    {
+        Gate::authorize('master-data.units.view');
+        $rows = UnitConversion::query()->with(['fromUnit:id,code,name', 'toUnit:id,code,name'])->orderByDesc('effective_from')->paginate(50);
+        return $this->success($rows);
+    }
+
+    public function storeConversion(Request $request): JsonResponse
+    {
+        Gate::authorize('master-data.units.manage');
+        $data = $request->validate([
+            'from_unit_id' => ['required', 'integer', 'exists:units,id', 'different:to_unit_id'],
+            'to_unit_id' => ['required', 'integer', 'exists:units,id'],
+            'factor' => ['required', 'numeric', 'gt:0', 'decimal:0,10'],
+            'effective_from' => ['required', 'date'],
+            'effective_until' => ['nullable', 'date', 'after_or_equal:effective_from'],
+        ]);
+        $from = Unit::query()->findOrFail($data['from_unit_id']);
+        $to = Unit::query()->findOrFail($data['to_unit_id']);
+        abort_if($from->unit_type !== $to->unit_type, 422, 'Konversi hanya dapat dilakukan antar satuan dengan jenis yang sama.');
+        return $this->success(['conversion' => UnitConversion::query()->create($data)], 201);
+    }
+
+    public function products(): JsonResponse
+    {
+        Gate::authorize('master-data.products.view');
+        $rows = Product::query()->with(['category:id,code,name', 'brand:id,code,name', 'baseUnit:id,code,name'])->orderBy('code')->paginate(50);
+        return $this->success($rows);
+    }
+
+    public function storeProduct(Request $request): JsonResponse
+    {
+        Gate::authorize('master-data.products.manage');
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:64', 'alpha_dash', 'unique:products,code'],
+            'name' => ['required', 'string', 'max:200'],
+            'category_id' => ['required', 'integer', 'exists:product_categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'product_type' => ['required', Rule::in(['stock', 'service', 'non_stock'])],
+            'base_unit_id' => ['required', 'integer', 'exists:units,id'],
+            'tracking_type' => ['sometimes', Rule::in(['none', 'batch', 'serial'])],
+            'is_stock_item' => ['sometimes', 'boolean'],
+            'is_purchasable' => ['sometimes', 'boolean'],
+            'is_sellable' => ['sometimes', 'boolean'],
+            'is_manufactured' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $data['public_id'] = (string) Str::uuid();
+        if (($data['product_type'] ?? null) !== 'stock') {
+            $data['is_stock_item'] = false;
+            $data['tracking_type'] = 'none';
+        }
+        return $this->success(['product' => Product::query()->create($data)], 201);
+    }
+
+    public function updateProduct(Request $request, Product $product): JsonResponse
+    {
+        Gate::authorize('master-data.products.manage');
+        $data = $request->validate([
+            'code' => ['sometimes', 'required', 'string', 'max:64', 'alpha_dash', Rule::unique('products', 'code')->ignore($product->id)],
+            'name' => ['sometimes', 'required', 'string', 'max:200'],
+            'category_id' => ['sometimes', 'required', 'integer', 'exists:product_categories,id'],
+            'brand_id' => ['sometimes', 'nullable', 'integer', 'exists:brands,id'],
+            'product_type' => ['sometimes', 'required', Rule::in(['stock', 'service', 'non_stock'])],
+            'base_unit_id' => ['sometimes', 'required', 'integer', 'exists:units,id'],
+            'tracking_type' => ['sometimes', Rule::in(['none', 'batch', 'serial'])],
+            'is_stock_item' => ['sometimes', 'boolean'],
+            'is_purchasable' => ['sometimes', 'boolean'],
+            'is_sellable' => ['sometimes', 'boolean'],
+            'is_manufactured' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        if (($data['product_type'] ?? $product->product_type) !== 'stock') {
+            $data['is_stock_item'] = false;
+            $data['tracking_type'] = 'none';
+        }
+        $product->update($data);
+        return $this->success(['product' => $product->refresh()]);
+    }
+
+    public function storeVariant(Request $request, Product $product): JsonResponse
+    {
+        Gate::authorize('master-data.products.manage');
+        abort_unless($product->product_type === 'stock', 422, 'Varian hanya tersedia untuk produk stok.');
+        $data = $request->validate([
+            'sku' => ['required', 'string', 'max:100', 'unique:product_variants,sku'],
+            'variant_name' => ['required', 'string', 'max:150'],
+            'attributes' => ['nullable', 'array'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        return $this->success(['variant' => $product->variants()->create($data)], 201);
+    }
+
+    private function success(mixed $data, int $status = 200): JsonResponse
+    {
+        return response()->json(['success' => true, 'data' => $data, 'meta' => ['timestamp' => now()->toISOString()]], $status);
+    }
+}
