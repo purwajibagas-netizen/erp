@@ -10,6 +10,8 @@ use App\Models\OutboxMessage;
 use App\Support\DecimalAmount;
 use Illuminate\Support\Str;
 use App\Models\Role;
+use App\Models\SalesOrder;
+use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Models\WorkflowDefinition;
 use App\Models\WorkflowStep;
@@ -155,12 +157,22 @@ class WorkflowController extends Controller
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
             'amount' => ['required', 'numeric', 'min:0', 'decimal:0,4'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'document_hash' => ['required', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
+            'document_hash' => ['sometimes', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
         ]);
 
         abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true) && empty($data['document_hash'])) {
+            throw ValidationException::withMessages(['document_hash' => 'document_hash wajib untuk dokumen yang belum memiliki source adapter.']);
+        }
 
         $approval = DB::transaction(function () use ($request, $data): ApprovalRequest {
+            $source = $this->lockAndValidateOrderSource($data);
+            $documentHash = $source ? $this->orderSourceHash($source) : strtolower($data['document_hash']);
+            if ($source) {
+                abort_unless((int) $source->branch_id === (int) $data['branch_id'], 422, 'Branch dokumen tidak cocok dengan permintaan approval.');
+                abort_unless((int) $source->currency_id === (int) $data['currency_id'], 422, 'Mata uang dokumen tidak cocok dengan permintaan approval.');
+                abort_unless(DecimalAmount::compareAmounts($source->grand_total, $data['amount']) === 0, 422, 'Nominal dokumen tidak cocok dengan permintaan approval.');
+            }
             $definition = WorkflowDefinition::query()
                 ->where('document_type', $data['document_type'])
                 ->where('is_active', true)
@@ -233,7 +245,7 @@ class WorkflowController extends Controller
                 'currency_id' => $data['currency_id'],
                 'workflow_version_id' => $version->id,
                 'submitted_by' => $request->user()->id,
-                'document_hash' => strtolower($data['document_hash']),
+                'document_hash' => $documentHash,
                 'status' => 'pending_approval',
                 'submitted_at' => now(),
             ]);
@@ -250,6 +262,11 @@ class WorkflowController extends Controller
                     'approver_source_id' => $row['approver_source_id'],
                     'status' => $row['step_no'] === $firstStep && ($row['approval_mode'] === 'parallel' || $row['sequence'] === $firstSequence) ? 'pending' : 'waiting',
                 ]);
+            }
+
+            if ($source) {
+                $source->status = 'pending_approval';
+                $source->save();
             }
 
             OutboxMessage::query()->create([
@@ -325,9 +342,25 @@ class WorkflowController extends Controller
         Gate::authorize('workflow.requests.decide');
         $data = $request->validate(['comment' => [$decision === 'approve' ? 'nullable' : 'required', 'string', 'max:4000']]);
 
-        $updated = DB::transaction(function () use ($request, $approvalRequest, $decision, $data): ApprovalRequest {
+        $updated = DB::transaction(function () use ($request, $approvalRequest, $decision, $data): ?ApprovalRequest {
             $approval = ApprovalRequest::query()->lockForUpdate()->findOrFail($approvalRequest->id);
             abort_unless($approval->status === 'pending_approval', 409, 'Approval request tidak lagi menunggu keputusan.');
+            $source = $this->lockOrderSourceForApproval($approval);
+            if ($source && ! hash_equals($approval->document_hash, $this->orderSourceHash($source))) {
+                $approval->update(['status' => 'invalidated', 'completed_at' => now()]);
+                $source->status = 'approval_invalidated';
+                $source->save();
+                OutboxMessage::query()->create([
+                    'event_id' => (string) Str::uuid(),
+                    'event_type' => 'ApprovalRequestInvalidated',
+                    'aggregate_type' => 'approval_request',
+                    'aggregate_id' => (string) $approval->id,
+                    'payload' => ['approval_request_id' => $approval->id, 'document_type' => $approval->document_type, 'document_id' => $approval->document_id],
+                    'occurred_at' => now(),
+                    'available_at' => now(),
+                ]);
+                return null;
+            }
 
             $step = ApprovalRequestStep::query()
                 ->where('approval_request_id', $approval->id)
@@ -366,7 +399,9 @@ class WorkflowController extends Controller
             ]);
 
             if ($decision === 'reject' || $decision === 'request_changes') {
-                $approval->update(['status' => $decision === 'reject' ? 'rejected' : 'revision_required', 'completed_at' => now()]);
+                $nextStatus = $decision === 'reject' ? 'rejected' : 'revision_required';
+                $approval->update(['status' => $nextStatus, 'completed_at' => now()]);
+                $this->syncOrderSourceStatus($source, $nextStatus);
                 return $approval->fresh(['steps.approver', 'actions']);
             }
 
@@ -386,9 +421,15 @@ class WorkflowController extends Controller
             }
 
             $approval->refresh();
+            if ($approval->status === 'approved') {
+                $this->syncOrderSourceStatus($source, 'approved');
+            }
             return $approval->load(['steps.approver', 'actions']);
         }, 3);
 
+        if ($updated === null) {
+            return response()->json(['success' => false, 'message' => 'Dokumen berubah setelah diajukan; approval request telah diinvalidasi.'], 409);
+        }
         return $this->success(['approval_request' => $updated]);
     }
 
@@ -409,6 +450,75 @@ class WorkflowController extends Controller
         }
     }
 
+    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|null
+    {
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true)) {
+            return null;
+        }
+
+        abort_unless(ctype_digit((string) $data['document_id']), 404, 'Dokumen sumber tidak ditemukan.');
+        $source = $data['document_type'] === 'sales_order'
+            ? SalesOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id'])
+            : PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']);
+
+        abort_unless(in_array($source->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Status dokumen tidak mengizinkan pengajuan approval.');
+        return $source->load('items');
+    }
+
+    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|null
+    {
+        if ($approval->document_type === 'sales_order') {
+            return SalesOrder::query()->lockForUpdate()->with('items')->findOrFail((int) $approval->document_id);
+        }
+        if ($approval->document_type === 'purchase_order') {
+            return PurchaseOrder::query()->lockForUpdate()->with('items')->findOrFail((int) $approval->document_id);
+        }
+        return null;
+    }
+
+    private function orderSourceHash(SalesOrder|PurchaseOrder $order): string
+    {
+        $isSales = $order instanceof SalesOrder;
+        $snapshot = [
+            'document_type' => $isSales ? 'sales_order' : 'purchase_order',
+            'id' => (int) $order->id,
+            'document_no' => $order->document_no,
+            'branch_id' => (int) $order->branch_id,
+            'partner_id' => (int) ($isSales ? $order->customer_id : $order->supplier_id),
+            'order_date' => $order->order_date?->format('Y-m-d'),
+            'expected_date' => $isSales ? null : $order->expected_date?->format('Y-m-d'),
+            'currency_id' => (int) $order->currency_id,
+            'exchange_rate' => (string) $order->getRawOriginal('exchange_rate'),
+            'subtotal' => (string) $order->getRawOriginal('subtotal'),
+            'tax_total' => (string) $order->getRawOriginal('tax_total'),
+            'grand_total' => (string) $order->getRawOriginal('grand_total'),
+            'items' => $order->items->map(fn ($item): array => [
+                'line_no' => (int) $item->line_no,
+                'product_id' => (int) $item->product_id,
+                'variant_id' => $isSales && $item->variant_id !== null ? (int) $item->variant_id : null,
+                'qty_ordered' => (string) $item->getRawOriginal('qty_ordered'),
+                'unit_id' => (int) $item->unit_id,
+                'unit_price' => (string) $item->getRawOriginal('unit_price'),
+                'discount_rate' => (string) $item->getRawOriginal('discount_rate'),
+                'line_total' => (string) $item->getRawOriginal('line_total'),
+            ])->values()->all(),
+        ];
+
+        return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
+    }
+
+    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|null $source, string $status): void
+    {
+        if (! $source) {
+            return;
+        }
+
+        $source->status = $status;
+        if ($status === 'approved') {
+            $source->approved_at = now();
+        }
+        $source->save();
+    }
     private function storeSteps(WorkflowVersion $version, array $steps): void
     {
         foreach ($steps as $step) {
