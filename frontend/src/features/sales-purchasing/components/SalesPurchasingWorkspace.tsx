@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, OrderLine } from '../types/sales-purchasing'
 import { useSalesPurchasingLoader } from '../hooks/useSalesPurchasingLoader'
-import { api } from '../../../lib/api/client'
+import { createSalesPurchasingOrder, submitSalesPurchasingApproval } from '../api/salesPurchasingApi'
 import '../styles/sales-purchasing.css'
 import { endpoints } from '../api/salesPurchasingEndpoints'
 
@@ -34,7 +34,7 @@ export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjual
    if(!pendingIdempotency.current||pendingIdempotency.current.signature!==body){
     pendingIdempotency.current={signature:body,key:crypto.randomUUID()}
    }
-   await api(endpoint,{method:'POST',body,headers:{'Idempotency-Key':pendingIdempotency.current.key}})
+   await createSalesPurchasingOrder(endpoint,body,pendingIdempotency.current.key)
    pendingIdempotency.current=null
    setItems([emptyLine()]);setNotice('Draft berhasil disimpan. Total akhir dikonfirmasi oleh server.');await load()
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan draft.')}
@@ -46,7 +46,7 @@ export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjual
   const body=JSON.stringify(payload);const previous=pendingApprovalKeys.current[id]
   if(!previous||previous.signature!==body)pendingApprovalKeys.current[id]={signature:body,key:crypto.randomUUID()}
   setBusy(true);setError('');setNotice('')
-  try{await api('/api/v1/workflow/approval-requests',{method:'POST',body,headers:{'Idempotency-Key':pendingApprovalKeys.current[id].key}});delete pendingApprovalKeys.current[id];setNotice(`Dokumen ${String(row.document_no??id)} berhasil diajukan untuk approval.`);await load()}
+  try{await submitSalesPurchasingApproval(body,pendingApprovalKeys.current[id].key);delete pendingApprovalKeys.current[id];setNotice(`Dokumen ${String(row.document_no??id)} berhasil diajukan untuk approval.`);await load()}
   catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengajukan approval.')}
   finally{setBusy(false)}
  }
