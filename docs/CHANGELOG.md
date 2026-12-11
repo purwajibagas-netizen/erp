@@ -203,3 +203,12 @@ All material repository changes are recorded here. This log does not replace the
 - Responsive styles follow the existing ERP workspace patterns. Approval controls remain hidden or disabled according to permissions; backend authorization remains authoritative.
 - Added regression coverage proving that a changed Sales Order snapshot invalidates a pending approval before a decision can be recorded.
 - CI run `48833558235` passed: 57 Laravel tests / 312 assertions, React lint and production build. MariaDB runtime and browser end-to-end verification remain outstanding.
+
+### CHG-SS-002 — Approval notification inbox and outbox consumer
+
+- Added durable per-user notifications with a unique `(event_id, recipient_user_id)` key and a separate outbox-consumption receipt to make repeated consumer runs idempotent.
+- Added a notification consumer for `ApprovalRequestSubmitted`, `ApprovalDecisionRecorded`, and `ApprovalRequestInvalidated`. It targets active pending approvers and the submitting user, and emits the next pending approver notification after a decision.
+- Added authenticated notification inbox and mark-as-read endpoints, protected by `notifications.view`; each query is restricted to the authenticated recipient.
+- Scheduled `outbox:publish` and `notifications:consume` every minute with overlap prevention.
+- Added feature coverage for duplicate consumption, inactive approver filtering, submitter updates, and next-approver notification routing.
+- Verification is pending for this milestone. MariaDB concurrency, production scheduler/cron operation, and browser notification UI are not yet verified.
