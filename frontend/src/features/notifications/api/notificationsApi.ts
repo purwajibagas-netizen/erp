@@ -1,8 +1,8 @@
 import { api } from '../../../lib/api/client'
 import type { NotificationInboxResponse, UserNotification } from '../types/notification'
 
-export async function fetchNotifications(): Promise<NotificationInboxResponse> {
-  const result = await api('/api/v1/notifications?per_page=25')
+export async function fetchNotifications(page = 1): Promise<NotificationInboxResponse> {
+  const result = await api(`/api/v1/notifications?per_page=25&page=${page}`)
   return {
     data: Array.isArray(result.data) ? result.data as UserNotification[] : [],
     meta: {
