@@ -120,9 +120,11 @@ class MultiItemOrdersApiTest extends TestCase
             ->assertJsonCount(1, 'data.sales_order.items');
 
         $otherUser = User::create(['name'=>'Other Operator','email'=>'other-orders@example.test','password'=>'StrongPassword!123']);
-        $viewerRole = Role::create(['code'=>'ORDER_VIEWER','name'=>'Order Viewer']);
+        $viewerRole = Role::create(['code'=>'ORDER_VIEWER','name'=>'Order Viewer','is_super_admin'=>false]);
         $viewerRole->permissions()->attach(Permission::where('code', 'sales.orders.view')->first());
         $otherUser->roles()->attach($viewerRole, ['assigned_at'=>now()]);
+        $this->assertFalse($otherUser->isSuperAdmin());
+        $this->assertFalse($otherUser->canAccessBranch((int) $refs['branch']->id));
         $this->actingAs($otherUser, 'web')
             ->getJson('/api/v1/sales/orders/'.$orderId)
             ->assertForbidden();
