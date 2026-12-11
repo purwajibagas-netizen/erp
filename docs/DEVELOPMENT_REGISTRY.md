@@ -310,3 +310,9 @@
 - Existing tests verify the MariaDB row-lock primitive, not competing API requests using independent processes/connections. API-level concurrency tests remain outstanding.
 - Fixed the idempotency crash window by enclosing the key claim, controller execution, and response snapshot in one outer DB transaction; nested controller transactions now share that transaction boundary. Added tests for rollback after downstream failure and payload-hash conflict. Added a MariaDB independent-process test for competing same-key claims and observing the completed response. Added a MariaDB process-termination test: a worker is SIGKILLed after writing the idempotency claim and a business outbox row but before commit; a separate connection must observe both writes rolled back. Full concurrent HTTP middleware requests remain outstanding.
 - Stock Transfer receive currently locks destination then source warehouse; evaluate a stable sorted lock order to reduce deadlock risk.
+
+
+### CHG-INV-004 — Stock Reservation competing-worker test
+- Added a MariaDB-only test that starts two independent Laravel application processes simultaneously against one shared stock balance. Both attempt to reserve 4 units while only 5 units are on hand, using different Sales Orders and separate DB connections.
+- The test asserts exactly one reservation succeeds, one is rejected, reserved quantity is 4, on-hand remains 5, one reservation record exists, Sales Order reserved quantity totals 4, and no ledger movement is created.
+- This verifies service-level concurrency across independent application workers. It does not yet exercise the HTTP middleware/authentication stack. Goods Receipt, Delivery Order, and Stock Transfer competing-command tests remain outstanding.
