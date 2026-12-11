@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\WarehouseController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\MasterDataController;
+use App\Http\Controllers\Api\V1\CommercialMasterDataController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -50,6 +51,23 @@ Route::middleware('auth:sanctum')->prefix('identity')->name('api.identity.')->gr
 });
 
 Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.')->group(function (): void {
+    Route::get('/customer-groups', [CommercialMasterDataController::class, 'customerGroups']);
+    Route::post('/customer-groups', [CommercialMasterDataController::class, 'storeCustomerGroup']);
+    Route::patch('/customer-groups/{group}', [CommercialMasterDataController::class, 'updateCustomerGroup'])->whereNumber('group');
+    Route::get('/customers', [CommercialMasterDataController::class, 'customers']);
+    Route::post('/customers', [CommercialMasterDataController::class, 'storeCustomer']);
+    Route::patch('/customers/{customer}', [CommercialMasterDataController::class, 'updateCustomer'])->whereNumber('customer');
+    Route::get('/supplier-groups', [CommercialMasterDataController::class, 'supplierGroups']);
+    Route::post('/supplier-groups', [CommercialMasterDataController::class, 'storeSupplierGroup']);
+    Route::patch('/supplier-groups/{group}', [CommercialMasterDataController::class, 'updateSupplierGroup'])->whereNumber('group');
+    Route::get('/suppliers', [CommercialMasterDataController::class, 'suppliers']);
+    Route::post('/suppliers', [CommercialMasterDataController::class, 'storeSupplier']);
+    Route::patch('/suppliers/{supplier}', [CommercialMasterDataController::class, 'updateSupplier'])->whereNumber('supplier');
+    Route::get('/supplier-products', [CommercialMasterDataController::class, 'supplierProducts']);
+    Route::post('/supplier-products', [CommercialMasterDataController::class, 'storeSupplierProduct']);
+    Route::get('/price-lists', [CommercialMasterDataController::class, 'priceLists']);
+    Route::post('/price-lists', [CommercialMasterDataController::class, 'storePriceList']);
+    Route::post('/price-lists/{priceList}/items', [CommercialMasterDataController::class, 'storePriceListItem'])->whereNumber('priceList');
     Route::get('/categories', [MasterDataController::class, 'categories']);
     Route::post('/categories', [MasterDataController::class, 'storeCategory']);
     Route::patch('/categories/{category}', [MasterDataController::class, 'updateCategory'])->whereNumber('category');
