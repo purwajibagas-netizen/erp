@@ -11,6 +11,7 @@ const number = (value: unknown) => Number(value ?? 0).toLocaleString('id-ID', { 
 export function InventoryWorkspace({ user }: { user: { permissions: string[]; is_super_admin: boolean } }) {
   const canView = user.is_super_admin || user.permissions.includes('inventory.stock.view')
   const canManage = user.is_super_admin || user.permissions.includes('inventory.stock.manage')
+  const canViewWarehouses = user.is_super_admin || user.permissions.includes('organization.warehouses.view')
   const [balances, setBalances] = useState<Row[]>([])
   const [ledger, setLedger] = useState<Row[]>([])
   const [warehouses, setWarehouses] = useState<Row[]>([])
@@ -35,7 +36,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
       const [balanceResult, ledgerResult, warehouseResult] = await Promise.all([
         api('/api/v1/inventory/balances?page=' + balancePage + suffix),
         api('/api/v1/inventory/ledger?page=' + ledgerPage + suffix),
-        api('/api/v1/organization/warehouses'),
+        canViewWarehouses ? api('/api/v1/organization/warehouses') : Promise.resolve({ data: [] }),
       ])
       setBalances(rows(balanceResult.data))
       setLedger(rows(ledgerResult.data))
@@ -44,7 +45,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
       setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data persediaan.') }
     finally { setLoading(false) }
-  }, [canView, warehouseId, balancePage, ledgerPage])
+  }, [canView, canViewWarehouses, warehouseId, balancePage, ledgerPage])
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
