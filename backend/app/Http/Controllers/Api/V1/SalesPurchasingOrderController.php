@@ -39,7 +39,7 @@ class SalesPurchasingOrderController extends Controller
             'currency_id' => ['required','integer','exists:currencies,id'],
             'exchange_rate' => ['sometimes','numeric','gt:0','decimal:0,8'],
             'items' => ['required','array','min:1','max:500'],
-            'items.*.product_id' => ['required','integer','distinct','exists:products,id'],
+            'items.*.product_id' => ['required','integer','exists:products,id'],
             'items.*.variant_id' => ['nullable','integer','exists:product_variants,id'],
             'items.*.qty_ordered' => ['required','numeric','gt:0','decimal:0,6'],
             'items.*.unit_id' => ['required','integer','exists:units,id'],
