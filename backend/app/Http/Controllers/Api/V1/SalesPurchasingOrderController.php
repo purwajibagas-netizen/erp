@@ -30,6 +30,40 @@ class SalesPurchasingOrderController extends Controller
         return $this->success($query->latest('id')->paginate(50));
     }
 
+
+    public function showSalesOrder(Request $request, SalesOrder $salesOrder): JsonResponse
+    {
+        Gate::authorize('sales.orders.view');
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessBranch((int) $salesOrder->branch_id), 403);
+
+        return $this->success([
+            'sales_order' => $salesOrder->load([
+                'customer:id,code,name',
+                'branch:id,code,name',
+                'currency:id,code',
+                'items.product:id,code,name',
+                'items.variant:id,sku,variant_name',
+                'items.unit:id,code,name',
+            ]),
+        ]);
+    }
+
+    public function showPurchaseOrder(Request $request, PurchaseOrder $purchaseOrder): JsonResponse
+    {
+        Gate::authorize('purchasing.orders.view');
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessBranch((int) $purchaseOrder->branch_id), 403);
+
+        return $this->success([
+            'purchase_order' => $purchaseOrder->load([
+                'supplier:id,code,name',
+                'branch:id,code,name',
+                'currency:id,code',
+                'items.product:id,code,name',
+                'items.unit:id,code,name',
+            ]),
+        ]);
+    }
+
     public function storeSalesOrder(Request $request): JsonResponse
     {
         Gate::authorize('sales.orders.manage');
