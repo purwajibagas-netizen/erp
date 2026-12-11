@@ -78,3 +78,6 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .year-select{max-width:340px;margin:10px 0 15px}.compact-form{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:850px){.data-form{grid-template-columns:repeat(2,minmax(0,1fr))}.compact-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.workspace-card{padding:13px}.workspace-toolbar{align-items:flex-start}.data-form,.compact-form{grid-template-columns:1fr}.data-form h3,.field-hint{grid-column:auto}.primary-button{grid-column:1}.workspace-tabs{margin-left:-2px;margin-right:-2px}}
+
+.table-action{border:1px solid #d5e2ec;background:#f7fafc;color:#245b83;border-radius:4px;padding:5px 9px;font:600 10px var(--font-sans);cursor:pointer}.table-action:hover{background:#eaf2f8}.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;color:#718195;font-size:10px}.pagination>div{display:flex;gap:6px}.pagination button{border:1px solid #dce5ed;background:#fff;border-radius:5px;padding:7px 10px;color:#53697d;font:600 10px var(--font-sans);cursor:pointer}.pagination button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:560px){.pagination{align-items:flex-start;flex-direction:column}}
