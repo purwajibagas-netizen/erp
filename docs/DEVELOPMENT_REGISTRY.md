@@ -133,3 +133,12 @@
 - Approval-to-posting integration is not complete: approved SO/PO records remain approved, not posted, reserved, delivered or received. Department routing is not implemented because the current identity schema has no department model. SLA, escalation, delegation/substitution and hybrid policy remain process-owner decisions.
 - Amount thresholds compare transaction currency amounts; base-currency conversion remains blocked by DEC-002.
 - Rejected requests are terminal; only revision_required requests can be resubmitted as a new request. Notification listeners remain outstanding.
+
+### CHG-SS-002 — Approval notification inbox and outbox consumer
+
+- Added persistent user notifications and unique event-recipient deduplication.
+- Added a scheduled consumer for the three approval outbox event types. The consumer records a receipt per event and runs notification inserts in the same database transaction.
+- Added `GET /api/v1/notifications` and `PATCH /api/v1/notifications/{notification}/read`, restricted to the authenticated user.
+- Added `notifications.view` permission.
+- Automated schedule runs the existing outbox publisher and notification consumer every minute; deployment still needs Laravel scheduler invocation (`schedule:run` via cron or an equivalent long-running scheduler).
+- Feature tests added; CI result pending. The consumer currently handles approval events only; email/push delivery and frontend notification UI remain out of scope.
