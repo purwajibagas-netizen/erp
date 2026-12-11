@@ -146,7 +146,7 @@
 ### CHG-FE-001 — Feature-based Notification UI and frontend folder convention
 
 - Notification center integrated into authenticated topbar and hidden when `notifications.view` is absent (except super administrator).
-- Supports all/unread filter, unread count, refresh, mark-as-read, loading, empty, error and responsive states.
+- Supports all/unread filter, unread count, refresh, mark-as-read, server pagination, loading, empty, error and responsive states.
 - Feature files isolated under `frontend/src/features/notifications/`; shared HTTP transport is `frontend/src/lib/api/client.ts`.
 - `docs/FRONTEND_ARCHITECTURE.md` now makes per-module/per-feature folders mandatory for new work. Existing monolithic workspaces will be extracted incrementally; no mass refactor was performed.
-- CI verification pending. Browser E2E remains outstanding.
+- Initial CI passed before the final pagination refinement; rerun CI for the latest branch head. Browser E2E remains outstanding.
