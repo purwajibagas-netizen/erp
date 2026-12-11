@@ -1,7 +1,7 @@
 # CHG-SALES-002 — Delivery Order posting against reservation
 
 ## Status
-IN PROGRESS
+IMPLEMENTED — CI verified; MariaDB concurrency and browser E2E remain pending
 
 ## Source-aligned scope
 - Delivery Order is created from an existing Sales Order only. The master document marks the direct-Delivery-Order rule as undecided, so direct DO creation is not enabled.
@@ -25,4 +25,4 @@ IN PROGRESS
 - Unreserved, over-reserved, cross-order and cross-warehouse quantities are rejected.
 
 ## Verification boundary
-GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB locking/concurrency behavior and browser E2E are not yet verified.
+GitHub Actions run 48853780269 passed on commit `88687061af031012f1b31a7127f4e0fea8ea4ed2527ce22b0451fbb19a7ed16c`: Laravel test job, React lint and production build all passed. Regression coverage includes cross-draft over-allocation prevention, release guard for draft allocations, partial fulfillment and idempotent posting. MariaDB locking/concurrency behavior and browser E2E remain unverified. MariaDB locking/concurrency behavior and browser E2E are not yet verified.
