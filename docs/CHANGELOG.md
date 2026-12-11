@@ -244,3 +244,10 @@ All material repository changes are recorded here. This log does not replace the
 - Moved Identity and Sales/Purchasing specific styles out of the root stylesheet.
 - Retained shared API transport and shared workspace styles to prevent duplication and regressions.
 - CI run #280 passed: 59 Laravel tests / 322 assertions; frontend lint had 10 warnings and 0 errors; TypeScript and Vite production build passed. Browser E2E, MariaDB, and visual regression checks remain outstanding.
+
+
+### CHG-FE-005 — Feature data-loading hooks
+
+- Added custom data-loading hooks for Master Data, Commercial Master Data, and Identity.
+- Kept mutation/form logic in workspace components and shared HTTP transport in `lib/api/client.ts`.
+- No intended API or business-rule changes. CI verification pending.
