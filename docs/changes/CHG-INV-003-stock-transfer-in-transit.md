@@ -21,4 +21,9 @@ Align stock transfer posting with the inventory physical-schema baseline.
 - Existing legacy header-level leg rows may retain NULL line/quantity/ledger references; new legs populate all three.
 
 ## Verification
-Pending CI execution after this commit. No local MariaDB runtime or browser end-to-end result is claimed.
+- GitHub Actions run `48861574134` passed: MariaDB 10.11 ran 77 tests / 470 assertions; Laravel 13/SQLite tests and React lint/build also passed.
+- The CI suite verifies dispatch/receipt balance movements, per-line legs, ledger linkage, idempotency, and migration execution/rollback.
+- End-to-end concurrent API tests are still outstanding. The existing multi-process test proves the MariaDB row-lock primitive only.
+
+## Reconciliation limitation
+The source baseline describes stock ledger rows with `qty_in`/`qty_out` and stock-dimension balances including `qty_in_transit`. The current repository ledger schema instead stores a signed `quantity_delta` per warehouse/product movement. The transfer workflow maintains transit quantity transactionally and exposes transfer-leg traceability, but a direct ledger-to-all-balance-buckets reconciliation is not yet implemented. Schema alignment must be designed as a separate change; this document does not claim that reconciliation is complete.
