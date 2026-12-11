@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../../../lib/api/client'
+import './inventory.css'
+
+type Row = Record<string, unknown> & { id: number }
+type PageMeta = { pagination?: { current_page: number; last_page: number; total: number; per_page: number } }
+const rows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : []
+const number = (value: unknown) => Number(value ?? 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 6 })
+
+export function InventoryWorkspace({ user }: { user: { permissions: string[]; is_super_admin: boolean } }) {
+  const canView = user.is_super_admin || user.permissions.includes('inventory.stock.view')
+  const canManage = user.is_super_admin || user.permissions.includes('inventory.stock.manage')
+  const [balances, setBalances] = useState<Row[]>([])
+  const [ledger, setLedger] = useState<Row[]>([])
+  const [warehouses, setWarehouses] = useState<Row[]>([])
+  const [warehouseId, setWarehouseId] = useState('')
+  const [balancePage, setBalancePage] = useState(1)
+  const [ledgerPage, setLedgerPage] = useState(1)
+  const [balanceMeta, setBalanceMeta] = useState<PageMeta>({})
+  const [ledgerMeta, setLedgerMeta] = useState<PageMeta>({})
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [adjustment, setAdjustment] = useState({ warehouse_id: '', product_id: '', variant_id: '', direction: 'in', quantity: '', reason: '' })
+  const [products, setProducts] = useState<Row[]>([])
+  const [variants, setVariants] = useState<Row[]>([])
+
+  const load = useCallback(async () => {
+    if (!canView) return
+    setLoading(true); setError('')
+    try {
+      const suffix = warehouseId ? '&warehouse_id=' + encodeURIComponent(warehouseId) : ''
+      const [balanceResult, ledgerResult, warehouseResult] = await Promise.all([
+        api('/api/v1/inventory/balances?page=' + balancePage + suffix),
+        api('/api/v1/inventory/ledger?page=' + ledgerPage + suffix),
+        api('/api/v1/organization/warehouses'),
+      ])
+      setBalances(rows(balanceResult.data))
+      setLedger(rows(ledgerResult.data))
+      setBalanceMeta((balanceResult.meta ?? {}) as PageMeta)
+      setLedgerMeta((ledgerResult.meta ?? {}) as PageMeta)
+      setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data persediaan.') }
+    finally { setLoading(false) }
+  }, [canView, warehouseId, balancePage, ledgerPage])
+
+  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (!canManage) return
+    Promise.all([api('/api/v1/master-data/products'), api('/api/v1/master-data/variants')])
+      .then(([p, v]) => { setProducts(rows(p.data).filter(row => row.is_active && row.is_stock_item)); setVariants(rows(v.data)) })
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat referensi adjustment.'))
+  }, [canManage])
+
+  const onProductChange = (productId: string) => setAdjustment(value => ({ ...value, product_id: productId, variant_id: '' }))
+  async function submitAdjustment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('')
+    try {
+      await api('/api/v1/inventory/adjustments', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({
+          warehouse_id: Number(adjustment.warehouse_id), product_id: Number(adjustment.product_id),
+          ...(adjustment.variant_id ? { variant_id: Number(adjustment.variant_id) } : {}),
+          direction: adjustment.direction, quantity: adjustment.quantity, reason: adjustment.reason,
+        }),
+      })
+      setAdjustment(value => ({ ...value, quantity: '', reason: '' }))
+      setNotice('Penyesuaian stok berhasil dicatat pada Stock Ledger.')
+      await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan penyesuaian stok.') }
+    finally { setBusy(false) }
+  }
+
+  const selectedProduct = products.find(product => String(product.id) === adjustment.product_id)
+  const balanceTotal = balances.reduce((sum, row) => sum + Number(row.on_hand ?? 0), 0)
+  const reservedTotal = balances.reduce((sum, row) => sum + Number(row.reserved_quantity ?? 0), 0)
+  const availableTotal = balances.reduce((sum, row) => sum + Number(row.available_quantity ?? 0), 0)
+
+  return <section className="workspace-card inventory-workspace">
+    <div className="workspace-toolbar"><div><h2>Persediaan</h2><p>Pantau saldo fisik, reservation aktif, ketersediaan, dan histori pergerakan stok.</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button></div>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    {notice && <div className="form-notice" role="status">{notice}</div>}
+    {!canView ? <p className="empty-table">Akun tidak memiliki izin melihat persediaan.</p> : <>
+      <div className="inventory-toolbar"><label>Filter gudang<select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setBalancePage(1); setLedgerPage(1) }}><option value="">Semua gudang yang dapat diakses</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label><span className="inventory-count">Saldo dan ledger dipaginasi oleh server (50 baris per halaman).</span></div>
+      <div className="inventory-kpis"><article><span>On-hand · halaman ini</span><strong>{number(balanceTotal)}</strong></article><article><span>Reserved · halaman ini</span><strong>{number(reservedTotal)}</strong></article><article><span>Available · halaman ini</span><strong>{number(availableTotal)}</strong></article></div>
+      <div className="inventory-section"><h3>Saldo Persediaan</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Varian</th><th>On-hand</th><th>Reserved</th><th>Available</th></tr></thead><tbody>
+        {balances.map(row => <tr key={row.id}><td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td><td>{String(((row.product as Row | undefined)?.code ?? '—'))} — {String(((row.product as Row | undefined)?.name ?? ''))}</td><td>{String(((row.variant as Row | undefined)?.sku ?? '—'))}</td><td>{number(row.on_hand)}</td><td>{number(row.reserved_quantity)}</td><td><strong>{number(row.available_quantity)}</strong></td></tr>)}
+        {!balances.length && !loading && <tr><td colSpan={6}>Belum ada saldo persediaan untuk filter ini.</td></tr>}
+      </tbody></table></div><div className="inventory-pagination"><span>{balanceMeta.pagination?.total ?? 0} saldo</span><button className="secondary-button" disabled={balancePage <= 1 || loading} onClick={() => setBalancePage(page => page - 1)}>Sebelumnya</button><span>Halaman {balanceMeta.pagination?.current_page ?? 1} / {balanceMeta.pagination?.last_page ?? 1}</span><button className="secondary-button" disabled={balancePage >= (balanceMeta.pagination?.last_page ?? 1) || loading} onClick={() => setBalancePage(page => page + 1)}>Berikutnya</button></div></div>
+      {canManage && <form className="inventory-adjustment" onSubmit={submitAdjustment}><div><h3>Penyesuaian Stok Manual</h3><p>Pengeluaran manual hanya dapat menggunakan kuantitas available; reservation aktif tetap terlindungi.</p></div>
+        <label>Gudang<select required value={adjustment.warehouse_id} onChange={event => setAdjustment(value => ({ ...value, warehouse_id: event.target.value }))}><option value="">Pilih gudang</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
+        <label>Produk<select required value={adjustment.product_id} onChange={event => onProductChange(event.target.value)}><option value="">Pilih produk stok</option>{products.map(product => <option key={product.id} value={product.id}>{String(product.code)} — {String(product.name)}</option>)}</select></label>
+        <label>Varian<select value={adjustment.variant_id} onChange={event => setAdjustment(value => ({ ...value, variant_id: event.target.value }))}><option value="">Tanpa varian</option>{variants.filter(variant => Number(variant.product_id) === Number(adjustment.product_id) && variant.is_active).map(variant => <option key={variant.id} value={variant.id}>{String(variant.sku)} — {String(variant.variant_name)}</option>)}</select></label>
+        <label>Arah<select value={adjustment.direction} onChange={event => setAdjustment(value => ({ ...value, direction: event.target.value }))}><option value="in">Masuk</option><option value="out">Keluar</option></select></label>
+        <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={adjustment.quantity} onChange={event => setAdjustment(value => ({ ...value, quantity: event.target.value }))}/></label>
+        <label className="inventory-reason">Alasan<input required minLength={3} maxLength={500} value={adjustment.reason} onChange={event => setAdjustment(value => ({ ...value, reason: event.target.value }))}/></label>
+        <button className="primary-button" disabled={busy}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
+        {selectedProduct && selectedProduct.tracking_type !== 'none' && <p className="form-error">Produk dengan batch/serial tracking belum didukung oleh endpoint penyesuaian ini.</p>}
+      </form>}
+      <div className="inventory-section"><h3>Stock Ledger</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Waktu</th><th>Gudang</th><th>Produk</th><th>Jenis</th><th>Perubahan</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>
+        {ledger.map(row => <tr key={row.id}><td>{String(row.occurred_at ?? '—')}</td><td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td><td>{String(((row.product as Row | undefined)?.code ?? '—'))}</td><td>{String(row.movement_type ?? '—')}</td><td>{number(row.quantity_delta)}</td><td>{String(row.source_reference ?? row.source_type ?? '—')}</td><td>{String(row.reason ?? '—')}</td></tr>)}
+        {!ledger.length && !loading && <tr><td colSpan={7}>Belum ada pergerakan stok.</td></tr>}
+      </tbody></table></div><div className="inventory-pagination"><span>{ledgerMeta.pagination?.total ?? 0} pergerakan</span><button className="secondary-button" disabled={ledgerPage <= 1 || loading} onClick={() => setLedgerPage(page => page - 1)}>Sebelumnya</button><span>Halaman {ledgerMeta.pagination?.current_page ?? 1} / {ledgerMeta.pagination?.last_page ?? 1}</span><button className="secondary-button" disabled={ledgerPage >= (ledgerMeta.pagination?.last_page ?? 1) || loading} onClick={() => setLedgerPage(page => page + 1)}>Berikutnya</button></div></div>
+    </>}
+    {loading && <p className="loading-note">Memuat saldo dan Stock Ledger...</p>}
+  </section>
+}
