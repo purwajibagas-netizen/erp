@@ -135,6 +135,9 @@ class MultiItemOrdersApiTest extends TestCase
         $this->assertSame('0.0100', DecimalAmount::lineTotal('0.100000', '0.1000', '0'));
         $this->assertSame('0.0088', DecimalAmount::lineTotal('0.100000', '0.1000', '12.3456'));
         $this->assertSame('0.0200', DecimalAmount::add('0.0100', '0.0100'));
+        $this->assertSame('0.750001', DecimalAmount::subtractQuantities('1.000001', '0.250000'));
+        $this->assertSame(0, DecimalAmount::compareQuantities('1.000000', '1.000000'));
+        $this->assertSame(1, DecimalAmount::compareQuantities('1.000001', '1.000000'));
     }
 
 
