@@ -42,6 +42,35 @@ final class DecimalAmount
         return self::compare(self::scaledInteger((string) $left, 4), self::scaledInteger((string) $right, 4));
     }
 
+    public static function compareQuantities(string|int|float $left, string|int|float $right): int
+    {
+        return self::compare(self::scaledInteger((string) $left, 6), self::scaledInteger((string) $right, 6));
+    }
+
+    public static function subtractQuantities(string|int|float $left, string|int|float $right): string
+    {
+        $a = self::scaledInteger((string) $left, 6);
+        $b = self::scaledInteger((string) $right, 6);
+        if (self::compare($a, $b) < 0) {
+            throw new InvalidArgumentException('Quantity subtraction cannot produce a negative result.');
+        }
+        return self::formatScaled(self::subtractIntegers($a, $b), 6);
+    }
+
+    private static function subtractIntegers(string $left, string $right): string
+    {
+        $i = strlen($left) - 1;
+        $j = strlen($right) - 1;
+        $borrow = 0;
+        $result = '';
+        while ($i >= 0) {
+            $digit = (int) $left[$i--] - $borrow - ($j >= 0 ? (int) $right[$j--] : 0);
+            $borrow = $digit < 0 ? 1 : 0;
+            $result = (($digit + ($borrow * 10)) % 10) . $result;
+        }
+        return self::normalizeInteger($result);
+    }
+
     private static function scaledInteger(string $value, int $scale): string
     {
         $value = trim($value);
