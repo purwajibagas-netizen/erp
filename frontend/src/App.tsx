@@ -128,15 +128,97 @@ function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) 
     if(value && typeof value==='object') return String((value as Row).name ?? (value as Row).code ?? '—')
     return value===null||value===undefined||value===''?'—':String(value)
   }
-  return <section className="workspace-card">
-    <div className="workspace-tabs" role="tablist">{tabs.map(([key,label])=><button key={key} className={tab===key?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(key);setForm({});setError('')}} type="button">{label}</button>)}</div>
-    <div className="workspace-toolbar"><div><h2>{tab==='profile'?'Profil perusahaan':config?.title ?? 'Periode buku'}</h2><p>Data ditampilkan dari API sesuai hak akses akun.</p></div><button className="secondary-button" onClick={()=>void load()} type="button">Muat ulang</button></div>
-    {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
-    {tab==='profile' ? <form className="data-form" onSubmit={save}>{profileFields.map(field=><label key={field.key}>{field.label}<input type={field.type??'text'} required={field.required} value={String(profile[field.key]??'')} onChange={e=>setProfile(old=>({...old,[field.key]:e.target.value}))} disabled={!canManage}/></label>)}<label>Mata uang dasar <select value={String(profile.base_currency_id??'')} onChange={e=>setProfile(old=>({...old,base_currency_id:e.target.value?Number(e.target.value):null}))} disabled={!canManage}><option value="">Belum ditentukan</option>{currencies.map(c=><option key={String(c.id)} value={String(c.id)}>{String(c.code)} — {String(c.name)}</option>)}</select></label>{canManage&&<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan profil'}</button>}<p className="field-hint">Mata uang dasar belum ditentukan dalam keputusan DEC-002; kolom ini boleh tetap kosong.</p></form>
-    : tab==='periods' ? <><label className="year-select">Pilih tahun buku<select value={selectedYear??''} onChange={e=>setSelectedYear(e.target.value?Number(e.target.value):null)}><option value="">Pilih tahun buku</option>{(modules.years?rows:[]).map(y=><option key={String(y.id)} value={String(y.id)}>{String(y.name)}</option>)}</select></label>{selectedYear&&<><div className="data-table-wrap"><table className="data-table"><thead><tr>{['Kode periode','Mulai','Selesai','Status'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{periods.map(p=><tr key={String(p.id)}><td>{displayValue(p,'period_code')}</td><td>{displayValue(p,'start_date')}</td><td>{displayValue(p,'end_date')}</td><td>{displayValue(p,'status')}</td></tr>)}</tbody></table>{!loading&&periods.length===0&&<p className="empty-table">Belum ada periode buku.</p>}</div>{canManage&&<form className="data-form compact-form" onSubmit={save}><label>Kode periode<input required value={form.period_code??''} onChange={e=>setForm(v=>({...v,period_code:e.target.value}))}/></label><label>Tanggal mulai<input type="date" required value={form.start_date??''} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/></label><label>Tanggal selesai<input type="date" required value={form.end_date??''} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))}/></label><button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Tambah periode'}</button></form>}</>:<p className="field-hint">Pilih tahun buku untuk melihat dan mengelola periodenya.</p>}</>
-    : <>{config&&<><div className="data-table-wrap"><table className="data-table"><thead><tr>{config.columns.map(key=><th key={key}>{config.labels[key]??key}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{config.columns.map(key=><td key={key}>{displayValue(row,key)}</td>)}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada data.</p>}</div>{canManage&&<form className="data-form" onSubmit={save}><h3>Tambah {config.title.toLowerCase()}</h3>{config.fields.map(field=><label key={field.key}>{field.label}<input type={field.type??'text'} required={field.required} value={form[field.key]??''} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/></label>)}<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan data'}</button></form>}</>}</>}
-    {loading&&<p className="loading-note">Memuat data...</p>}
-  </section>
+  return (
+    <section className="workspace-card">
+      <div className="workspace-tabs" role="tablist">
+        {tabs.map(([key,label]) => (
+          <button key={key} className={tab===key?'workspace-tab selected':'workspace-tab'}
+            onClick={()=>{setTab(key);setForm({});setError('')}} type="button">{label}</button>
+        ))}
+      </div>
+      <div className="workspace-toolbar">
+        <div><h2>{tab==='profile'?'Profil perusahaan':config?.title ?? 'Periode buku'}</h2>
+          <p>Data ditampilkan dari API sesuai hak akses akun.</p></div>
+        <button className="secondary-button" onClick={()=>void load()} type="button">Muat ulang</button>
+      </div>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      {notice && <div className="form-notice" role="status">{notice}</div>}
+      {tab === 'profile' && (
+        <form className="data-form" onSubmit={save}>
+          {profileFields.map(field => (
+            <label key={field.key}>{field.label}
+              <input type={field.type??'text'} required={field.required}
+                value={String(profile[field.key]??'')}
+                onChange={e=>setProfile(old=>({...old,[field.key]:e.target.value}))}
+                disabled={!canManage}/>
+            </label>
+          ))}
+          <label>Mata uang dasar
+            <select value={String(profile.base_currency_id??'')}
+              onChange={e=>setProfile(old=>({...old,base_currency_id:e.target.value?Number(e.target.value):null}))}
+              disabled={!canManage}>
+              <option value="">Belum ditentukan</option>
+              {currencies.map(currency => <option key={String(currency.id)} value={String(currency.id)}>{String(currency.code)} — {String(currency.name)}</option>)}
+            </select>
+          </label>
+          {canManage && <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan profil'}</button>}
+          <p className="field-hint">Mata uang dasar belum ditentukan dalam keputusan DEC-002; kolom ini boleh tetap kosong.</p>
+        </form>
+      )}
+      {tab === 'periods' && (
+        <>
+          <label className="year-select">Pilih tahun buku
+            <select value={selectedYear??''} onChange={e=>setSelectedYear(e.target.value?Number(e.target.value):null)}>
+              <option value="">Pilih tahun buku</option>
+              {rows.map(year => <option key={String(year.id)} value={String(year.id)}>{String(year.name)}</option>)}
+            </select>
+          </label>
+          {selectedYear && (
+            <>
+              <div className="data-table-wrap">
+                <table className="data-table"><thead><tr>{['Kode periode','Mulai','Selesai','Status'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+                  <tbody>{periods.map(period=><tr key={String(period.id)}>
+                    <td>{displayValue(period,'period_code')}</td><td>{displayValue(period,'start_date')}</td>
+                    <td>{displayValue(period,'end_date')}</td><td>{displayValue(period,'status')}</td>
+                  </tr>)}</tbody>
+                </table>
+                {!loading && periods.length===0 && <p className="empty-table">Belum ada periode buku.</p>}
+              </div>
+              {canManage && <form className="data-form compact-form" onSubmit={save}>
+                <label>Kode periode<input required value={form.period_code??''} onChange={e=>setForm(v=>({...v,period_code:e.target.value}))}/></label>
+                <label>Tanggal mulai<input type="date" required value={form.start_date??''} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/></label>
+                <label>Tanggal selesai<input type="date" required value={form.end_date??''} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))}/></label>
+                <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Tambah periode'}</button>
+              </form>}
+            </>
+          )}
+          {!selectedYear && <p className="field-hint">Pilih tahun buku untuk melihat dan mengelola periodenya.</p>}
+        </>
+      )}
+      {config && (
+        <>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead><tr>{config.columns.map(key=><th key={key}>{config.labels[key]??key}</th>)}</tr></thead>
+              <tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>
+                {config.columns.map(key=><td key={key}>{displayValue(row,key)}</td>)}
+              </tr>)}</tbody>
+            </table>
+            {!loading && rows.length===0 && <p className="empty-table">Belum ada data.</p>}
+          </div>
+          {canManage && <form className="data-form" onSubmit={save}>
+            <h3>Tambah {config.title.toLowerCase()}</h3>
+            {config.fields.map(field=><label key={field.key}>{field.label}
+              <input type={field.type??'text'} required={field.required} value={form[field.key]??''}
+                onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/>
+            </label>)}
+            <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan data'}</button>
+          </form>}
+        </>
+      )}
+      {loading && <p className="loading-note">Memuat data...</p>}
+    </section>
+  )
 }
 function App() {
   const [page,setPage]=useState('Ringkasan');const [user,setUser]=useState<ApiUser|null>(null)
