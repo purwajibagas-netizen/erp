@@ -125,6 +125,11 @@ class MultiItemOrdersApiTest extends TestCase
         $otherUser->roles()->attach($viewerRole, ['assigned_at'=>now()]);
         $this->assertFalse($otherUser->isSuperAdmin());
         $this->assertFalse($otherUser->canAccessBranch((int) $refs['branch']->id));
+
+        // Reset cached guards so the next request is authenticated as the second user,
+        // rather than reusing the first user's already-resolved Sanctum guard identity.
+        $this->app['auth']->forgetGuards();
+
         $this->actingAs($otherUser, 'web')
             ->getJson('/api/v1/sales/orders/'.$orderId)
             ->assertForbidden();
