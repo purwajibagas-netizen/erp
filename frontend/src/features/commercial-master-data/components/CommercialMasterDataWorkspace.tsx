@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/commercial-master-data'
 import { api } from '../../../lib/api/client'
 import { endpoints } from '../api/commercialMasterDataEndpoints'
-import { endpoints } from '../api/commercialMasterDataEndpoints'
 import { useCommercialMasterDataLoader } from '../hooks/useCommercialMasterDataLoader'
 
 
