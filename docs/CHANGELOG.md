@@ -4,6 +4,14 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+### CHG-DB-001 — MariaDB 10.11 integration CI and migration compatibility
+- Added a dedicated CI job using MariaDB 10.11, matching the master architecture's target database baseline.
+- The first MariaDB run exposed an automatically generated exchange-rate index identifier exceeding MariaDB's 64-character limit. The index now uses the explicit short name `exchange_rates_effective_pair_idx`.
+- MariaDB then exposed a migration dependency defect: `supplier_products` and customer price-list items referenced `products` before the catalog migration created it. Moved the commercial master-data migration after the product catalog migration; no table/column or business contract was changed.
+- Verification: CI run `48854988860` passed all three jobs. MariaDB 10.11 ran 73 Laravel tests / 410 assertions; SQLite Laravel tests, React lint and production build also passed.
+- This verifies fresh-schema migration compatibility and the existing test suite on MariaDB 10.11. It does not establish concurrent multi-connection race safety, production data upgrade safety, or browser E2E.
+
+
 ### CHG-INV-004 — Reservation and delivery allocation regression coverage
 - Added regression tests proving that multiple draft Delivery Orders cannot allocate more than the active reservation and that reservation release cannot invalidate quantities already allocated to draft Delivery Orders.
 - Confirmed CI run `48853780269` passed on commit `8868706`: Laravel test job, React lint and production build succeeded.
