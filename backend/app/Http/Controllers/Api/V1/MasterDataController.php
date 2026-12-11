@@ -210,6 +210,60 @@ class MasterDataController extends Controller
         return $this->success(['variant' => $product->variants()->create($data)], 201);
     }
 
+    public function storeProductBarcode(Request $request, Product $product): JsonResponse
+    {
+        Gate::authorize('master-data.products.manage');
+        $data = $request->validate([
+            'variant_id' => ['nullable', 'integer', Rule::exists('product_variants', 'id')->where('product_id', $product->id)],
+            'unit_id' => ['required', 'integer', 'exists:units,id'],
+            'barcode' => ['required', 'string', 'max:128', 'unique:product_barcodes,barcode'],
+            'is_primary' => ['sometimes', 'boolean'],
+        ]);
+        if (! empty($data['is_primary'])) {
+            ProductBarcode::query()->where('product_id', $product->id)->update(['is_primary' => false]);
+        }
+        return $this->success(['barcode' => ProductBarcode::query()->create($data + ['product_id' => $product->id])], 201);
+    }
+
+    public function storeProductConversion(Request $request, Product $product): JsonResponse
+    {
+        Gate::authorize('master-data.products.manage');
+        $data = $request->validate([
+            'from_unit_id' => ['required', 'integer', 'exists:units,id', 'different:to_unit_id'],
+            'to_unit_id' => ['required', 'integer', 'exists:units,id'],
+            'factor' => ['required', 'numeric', 'gt:0', 'decimal:0,10'],
+            'effective_from' => ['required', 'date'],
+            'effective_until' => ['nullable', 'date', 'after_or_equal:effective_from'],
+        ]);
+        $from = Unit::query()->findOrFail($data['from_unit_id']);
+        $to = Unit::query()->findOrFail($data['to_unit_id']);
+        abort_if($from->unit_type !== $to->unit_type, 422, 'Konversi hanya dapat dilakukan antar satuan dengan jenis yang sama.');
+        abort_if(! in_array($product->base_unit_id, [$from->id, $to->id], true), 422, 'Salah satu satuan konversi harus merupakan satuan dasar produk.');
+        $overlap = $product->uomConversions()->where('from_unit_id', $from->id)->where('to_unit_id', $to->id)
+            ->where(function ($query) use ($data): void {
+                $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $data['effective_from']);
+            })->where(function ($query) use ($data): void {
+                if (! empty($data['effective_until'])) {
+                    $query->whereDate('effective_from', '<=', $data['effective_until']);
+                }
+            })->exists();
+        abort_if($overlap, 422, 'Periode konversi bertumpang tindih.');
+        return $this->success(['conversion' => $product->uomConversions()->create($data)], 201);
+    }
+
+    public function updateBatchConfig(Request $request, Product $product): JsonResponse
+    {
+        Gate::authorize('master-data.products.manage');
+        abort_unless($product->tracking_type === 'batch', 422, 'Konfigurasi batch hanya berlaku untuk produk dengan pelacakan batch.');
+        $data = $request->validate([
+            'require_batch' => ['sometimes', 'boolean'],
+            'expiry_required' => ['sometimes', 'boolean'],
+            'batch_policy' => ['sometimes', 'nullable', 'string', 'max:40'],
+        ]);
+        $config = $product->batchConfig()->updateOrCreate(['product_id' => $product->id], $data);
+        return $this->success(['batch_config' => $config]);
+    }
+
     private function success(mixed $data, int $status = 200): JsonResponse
     {
         $meta = ['timestamp' => now()->toISOString()];\n        if ($data instanceof LengthAwarePaginator) {\n            $meta['pagination'] = ['current_page' => $data->currentPage(), 'per_page' => $data->perPage(), 'last_page' => $data->lastPage(), 'total' => $data->total()];\n            $data = $data->items();\n        }\n        return response()->json(['success' => true, 'data' => $data, 'meta' => $meta], $status);
