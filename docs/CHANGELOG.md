@@ -20,3 +20,11 @@ All material repository changes are recorded here. This log does not replace the
 ### Next
 - Add CI verification for Laravel tests and frontend lint/build.
 - Complete Foundation Initial Audit before beginning Core & Organization.
+
+### CHG-FOUNDATION-003 — Continuous integration baseline
+- Added `.github/workflows/ci.yml` for Laravel tests and React lint/build on relevant pushes, pull requests and manual dispatch.
+- CI run: `48734758489` — completed successfully.
+- Backend: `php artisan test` — 2 tests passed, 2 assertions.
+- Frontend: `npm run lint` and `npm run build` — both passed.
+- The earlier overlapping run `48734734892` was cancelled by the configured concurrency policy; the final run `48734758489` completed successfully.
+- Foundation project skeleton acceptance is recorded as COMPLETED. API conventions, logging/error handling and ERP modules remain open.
