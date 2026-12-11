@@ -33,6 +33,7 @@ async function api(path: string, init: RequestInit = {}): Promise<ApiResult> {
   })
   const body = await response.json().catch(() => ({})) as ApiResult
   if (!response.ok) {
+    if (response.status === 401) throw new Error('HTTP 401')
     const validation = body.errors ? Object.values(body.errors).flat()[0] : undefined
     throw new Error(validation ?? body.message ?? `Permintaan gagal (HTTP ${response.status}).`)
   }
@@ -155,6 +156,7 @@ function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) 
     finally{setBusy(false)}
   }
   const tabs=[['profile','Profil perusahaan'],['branches','Cabang'],['warehouses','Gudang'],['currencies','Mata uang'],['rates','Kurs'],['years','Tahun buku'],['periods','Periode buku']] as const
+  const visibleTabs=tabs.filter(([key])=>key==='profile'?allowed('organization.profile.view'):key==='periods'||key==='years'?allowed('organization.financial-periods.view'):allowed(modules[key]?.permission??''))
   const profileFields:Field[]=[{key:'legal_name',label:'Nama legal',required:true},{key:'trade_name',label:'Nama dagang'},{key:'tax_number',label:'NPWP'},{key:'address',label:'Alamat'},{key:'phone',label:'Telepon'},{key:'email',label:'Email',type:'email'},{key:'timezone',label:'Zona waktu',required:true},{key:'fiscal_year_start_month',label:'Bulan awal tahun buku',type:'number'}]
   const displayValue=(row:Row,key:string)=>{
     const value=row[key]
@@ -172,11 +174,11 @@ function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) 
     return <input type={field.type??'text'} required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/>
   }
   return <section className="workspace-card">
-    <div className="workspace-tabs" role="tablist">{tabs.map(([key,label])=><button key={key} className={tab===key?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(key);setPageNumber(1);cancelEdit();setError('')}} type="button">{label}</button>)}</div>
+    <div className="workspace-tabs" role="tablist">{visibleTabs.map(([key,label])=><button key={key} className={tab===key?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(key);setPageNumber(1);cancelEdit();setError('')}} type="button">{label}</button>)}</div>
     <div className="workspace-toolbar"><div><h2>{tab==='profile'?'Profil perusahaan':config?.title??'Periode buku'}</h2><p>Data ditampilkan dari API sesuai hak akses akun.</p></div><button className="secondary-button" onClick={()=>void load()} type="button">Muat ulang</button></div>
     {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
     {tab==='profile'&&<form className="data-form" onSubmit={save}>{profileFields.map(field=><label key={field.key}>{field.label}<input type={field.type??'text'} required={field.required} value={String(profile[field.key]??'')} onChange={e=>setProfile(v=>({...v,[field.key]:e.target.value}))} disabled={!canManage}/></label>)}<label>Mata uang dasar<select value={String(profile.base_currency_id??'')} onChange={e=>setProfile(v=>({...v,base_currency_id:e.target.value?Number(e.target.value):null}))} disabled={!canManage}><option value="">Belum ditentukan</option>{currencies.map(currency=><option key={String(currency.id)} value={String(currency.id)}>{String(currency.code)} — {String(currency.name)}</option>)}</select></label>{canManage&&<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan profil'}</button>}<p className="field-hint">Mata uang dasar tetap opsional sampai DEC-002 diputuskan.</p></form>}
-    {config&&<><div className="data-table-wrap"><table className="data-table"><thead><tr>{config.columns.map(key=><th key={key}>{config.labels[key]??key}</th>)}{canManage&&config.editable&&<th>Aksi</th>}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{config.columns.map(key=><td key={key}>{displayValue(row,key)}</td>)}{canManage&&config.editable&&<td><button className="table-action" type="button" onClick={()=>beginEdit(row)}>Ubah</button></td>}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada data.</p>}</div>
+    {config&&tab!=='years'&&tab!=='periods'&&<><div className="data-table-wrap"><table className="data-table"><thead><tr>{config.columns.map(key=><th key={key}>{config.labels[key]??key}</th>)}{canManage&&config.editable&&<th>Aksi</th>}</tr></thead><tbody>{rows.map((row,i)=><tr key={String(row.id??i)}>{config.columns.map(key=><td key={key}>{displayValue(row,key)}</td>)}{canManage&&config.editable&&<td><button className="table-action" type="button" onClick={()=>beginEdit(row)}>Ubah</button></td>}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada data.</p>}</div>
       {pagination.last_page>1&&<div className="pagination"><span>Halaman {pagination.current_page} dari {pagination.last_page} · {pagination.total} data</span><div><button type="button" disabled={pageNumber<=1||loading} onClick={()=>setPageNumber(v=>Math.max(1,v-1))}>Sebelumnya</button><button type="button" disabled={pageNumber>=pagination.last_page||loading} onClick={()=>setPageNumber(v=>v+1)}>Berikutnya</button></div></div>}
       {canManage&&<form className="data-form" onSubmit={save}><h3>{editing!==null?'Ubah':'Tambah'} {config.title.toLowerCase()}</h3>{config.fields.map(field=><label key={field.key}>{field.label}{renderField(field)}</label>)}<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':editing!==null?'Simpan perubahan':'Simpan data'}</button>{editing!==null&&<button className="secondary-button" type="button" onClick={cancelEdit}>Batal</button>}</form>}
     </>}
