@@ -152,7 +152,7 @@ class StockReservationApiTest extends TestCase
         $refs = $this->setupReferences();
         $this->actingAs($refs['user'], 'web');
         $orderId = $this->createSalesOrder($refs);
-        $lineId = (int) \\App\\Models\\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
         $balance = StockBalance::query()->create([
             'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
             'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
@@ -169,7 +169,7 @@ class StockReservationApiTest extends TestCase
             'warehouse_id' => $foreignWarehouse->id, 'product_id' => $refs['product']->id,
             'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '1.000000',
         ]);
-        \\App\\Models\\StockReservation::query()->create([
+        \App\Models\StockReservation::query()->create([
             'reservation_no' => 'RSV-FOREIGN-001', 'branch_id' => $foreignBranch->id,
             'warehouse_id' => $foreignWarehouse->id, 'source_type' => 'sales_order',
             'source_id' => $orderId, 'source_line_id' => $lineId, 'stock_balance_id' => $foreignBalance->id,
