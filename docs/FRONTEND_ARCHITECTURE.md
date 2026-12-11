@@ -163,3 +163,14 @@ Hook mengelola lifecycle pemuatan dan mempertahankan endpoint, permission gate, 
 - Visibilitas daftar periode Organization diturunkan dari tab dan tahun terpilih; effect tidak lagi melakukan state reset sinkron.
 - Pemuatan referensi cabang, mata uang, dan periode dipindahkan ke `features/organization/hooks/useOrganizationLoader.ts`, termasuk cleanup guard untuk mencegah update state dari request yang sudah tidak relevan.
 - Seluruh pemuatan data Organization kini berada pada feature hook; komponen tetap mengelola form, mutasi, dan presentasi.
+
+
+## Feature API service extraction
+
+Feature-specific HTTP operations belong in each feature's `api/` directory and should call the shared transport from `lib/api/client.ts`. The workspace component should coordinate UI state and invoke feature service functions rather than construct feature endpoint requests inline. Current service boundaries include:
+
+- Organization: profile update, generic configured resource save, and financial-period creation in `features/organization/api/organizationApi.ts`.
+- Sales/Purchasing: order draft creation and approval submission in `features/sales-purchasing/api/salesPurchasingApi.ts`.
+- Approval: decision recording, workflow version publishing, and definition/version creation in `features/approval/api/approvalApi.ts`.
+
+Keep request payloads, HTTP methods, headers (including idempotency keys), and response handling consistent with the existing API contract when moving operations. The shared `api()` client remains the only HTTP transport.
