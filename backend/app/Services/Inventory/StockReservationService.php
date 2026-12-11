@@ -89,15 +89,15 @@ class StockReservationService
                     'created_by' => $actorId,
                 ]);
             } else {
-                $reservation->qty_reserved = DecimalAmount::add((string) $reservation->qty_reserved, $quantity);
+                $reservation->qty_reserved = DecimalAmount::addQuantities((string) $reservation->qty_reserved, $quantity);
                 $reservation->status = 'active';
                 $reservation->save();
             }
 
-            $balance->reserved_quantity = DecimalAmount::add((string) $balance->reserved_quantity, $quantity);
+            $balance->reserved_quantity = DecimalAmount::addQuantities((string) $balance->reserved_quantity, $quantity);
             $balance->save();
 
-            $line->qty_reserved = DecimalAmount::add((string) $line->qty_reserved, $quantity);
+            $line->qty_reserved = DecimalAmount::addQuantities((string) $line->qty_reserved, $quantity);
             $line->save();
 
             return $reservation->fresh(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name']);
@@ -132,7 +132,7 @@ class StockReservationService
             $line->qty_reserved = DecimalAmount::subtractQuantities((string) $line->qty_reserved, $releaseQty);
             $line->save();
 
-            $reservation->qty_released = DecimalAmount::add((string) $reservation->qty_released, $releaseQty);
+            $reservation->qty_released = DecimalAmount::addQuantities((string) $reservation->qty_released, $releaseQty);
             $remaining = DecimalAmount::subtractQuantities($outstanding, $releaseQty);
             $reservation->status = DecimalAmount::compareQuantities($remaining, '0') === 0
                 ? (DecimalAmount::compareQuantities((string) $reservation->qty_fulfilled, '0') > 0 ? 'fulfilled' : 'released')
