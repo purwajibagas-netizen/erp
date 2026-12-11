@@ -9,6 +9,9 @@ const label = (value: unknown) => String(value ?? '—')
 export function StockTransferPanel({ user }: { user: { permissions: string[]; is_super_admin: boolean } }) {
   const canView = user.is_super_admin || user.permissions.includes('inventory.transfers.view')
   const canManage = user.is_super_admin || user.permissions.includes('inventory.transfers.manage')
+  const canLoadWarehouses = user.is_super_admin || user.permissions.includes('organization.warehouses.view')
+  const canLoadProducts = user.is_super_admin || user.permissions.includes('master-data.products.view')
+  const canCreate = canManage && canLoadWarehouses && canLoadProducts
   const [transfers, setTransfers] = useState<Row[]>([])
   const [warehouses, setWarehouses] = useState<Row[]>([])
   const [products, setProducts] = useState<Row[]>([])
@@ -27,15 +30,15 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
     try {
       const [transferResult, warehouseResult, productResult] = await Promise.all([
         api('/api/v1/inventory/transfers'),
-        api('/api/v1/organization/warehouses'),
-        api('/api/v1/master-data/products'),
+        canLoadWarehouses ? api('/api/v1/organization/warehouses') : Promise.resolve({ data: [] }),
+        canLoadProducts ? api('/api/v1/master-data/products') : Promise.resolve({ data: [] }),
       ])
       setTransfers(rows(transferResult.data))
       setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
       setProducts(rows(productResult.data).filter(row => row.is_active && row.is_stock_item && row.tracking_type === 'none'))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat transfer stok.') }
     finally { setLoading(false) }
-  }, [canView])
+  }, [canView, canLoadWarehouses, canLoadProducts])
 
   useEffect(() => { void load() }, [load])
 
@@ -70,7 +73,7 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
     <div className="workspace-toolbar"><div><h3>Stock Transfer Antar-Gudang</h3><p>Dispatch mengurangi stok asal; Receipt menambah stok tujuan. Di antara keduanya, kuantitas tercatat sebagai in-transit pada dokumen transfer.</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button></div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
-    {canManage && <form className="inventory-adjustment" onSubmit={createDraft}>
+    {canCreate && <form className="inventory-adjustment" onSubmit={createDraft}>
       <div><h3>Buat Draft Transfer</h3><p>Hanya produk stok aktif tanpa batch/serial tracking pada tahap ini.</p></div>
       <label>Gudang asal<select required value={source} onChange={event => setSource(event.target.value)}><option value="">Pilih gudang asal</option>{warehouses.map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
       <label>Gudang tujuan<select required value={destination} onChange={event => setDestination(event.target.value)}><option value="">Pilih gudang tujuan</option>{warehouses.filter(row => String(row.id) !== source).map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
@@ -78,6 +81,7 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
       <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={quantity} onChange={event => setQuantity(event.target.value)}/></label>
       <button className="primary-button" disabled={busy || !source || !destination || source === destination}>{busy ? 'Memproses...' : 'Simpan Draft Transfer'}</button>
     </form>}
+    {canManage && !canCreate && <p className="form-error">Untuk membuat transfer, akun memerlukan izin melihat gudang dan produk selain izin mengelola transfer.</p>}
     <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Dokumen</th><th>Asal</th><th>Tujuan</th><th>Item</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
       {transfers.map(row => {
         const items = rows(row.items)
