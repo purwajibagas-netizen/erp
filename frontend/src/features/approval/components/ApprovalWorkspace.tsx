@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, type ApiResult } from '../../lib/api/client'
-import './approval.css'
+import { api, type ApiResult } from '../../../lib/api/client'
+import '../styles/approval.css'
 
 type ApiUser = { permissions: string[]; is_super_admin: boolean }
 type Row = Record<string, unknown> & { id?: number }
