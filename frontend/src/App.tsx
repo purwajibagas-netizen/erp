@@ -401,9 +401,9 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
   if(!canView)return
   setLoading(true);setError('')
   try{
+   setVariantsUnavailable(false)
    const variantRequest=sales?api('/api/v1/master-data/variants').catch(()=>{setVariantsUnavailable(true);return {data:[] as Row[]}}):Promise.resolve({data:[] as Row[]})
    const [orders,b,c,p,v,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),variantRequest,api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
-   setVariantsUnavailable(false)
    setRows(Array.isArray(orders.data)?orders.data as Row[]:[])
    setBranches((Array.isArray(b.data)?b.data as Row[]:[]).filter(x=>x.is_active))
    setPartners((Array.isArray(c.data)?c.data as Row[]:[]).filter(x=>x.is_active))
