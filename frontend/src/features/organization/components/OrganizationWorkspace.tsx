@@ -15,7 +15,7 @@ const modules: Record<string, ModuleConfig> = {
   rates: { title:'Kurs mata uang', endpoint:'/api/v1/organization/exchange-rates', permission:'organization.exchange-rates.view', manage:'organization.exchange-rates.manage', editable:false, fields:[{key:'from_currency_id',label:'Mata uang asal',type:'currency',required:true},{key:'to_currency_id',label:'Mata uang tujuan',type:'currency',required:true},{key:'effective_date',label:'Tanggal berlaku',type:'date',required:true},{key:'rate',label:'Nilai kurs',type:'number',required:true},{key:'source',label:'Sumber'}], columns:['from_currency','to_currency','effective_date','rate','source'], labels:{from_currency:'Dari',to_currency:'Ke',effective_date:'Tanggal',rate:'Kurs',source:'Sumber'} },
   years: { title:'Tahun buku', endpoint:'/api/v1/organization/financial-years', permission:'organization.financial-periods.view', manage:'organization.financial-periods.manage', editable:false, fields:[{key:'name',label:'Nama tahun buku',required:true},{key:'start_date',label:'Tanggal mulai',type:'date',required:true},{key:'end_date',label:'Tanggal selesai',type:'date',required:true}], columns:['name','start_date','end_date','periods_count'], labels:{name:'Tahun buku',start_date:'Mulai',end_date:'Selesai',periods_count:'Jumlah periode'} },
 }
-function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) {
+export function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) {
   const [tab,setTab]=useState(page==='Organisasi'?'profile':'branches')
   const [profile,setProfile]=useState<Profile>({})
   const [rows,setRows]=useState<Row[]>([])
