@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BranchController;
+use App\Http\Controllers\Api\V1\CurrencyController;
+use App\Http\Controllers\Api\V1\ExchangeRateController;
+use App\Http\Controllers\Api\V1\FinancialYearController;
 use App\Http\Controllers\Api\V1\CompanyProfileController;
 use App\Http\Controllers\Api\V1\WarehouseController;
 use Illuminate\Support\Facades\Route;
@@ -44,4 +47,16 @@ Route::middleware('auth:sanctum')->prefix('organization')->name('api.organizatio
     Route::post('/warehouses', [WarehouseController::class, 'store'])->name('warehouses.store');
     Route::get('/warehouses/{warehouse}', [WarehouseController::class, 'show'])->whereNumber('warehouse')->name('warehouses.show');
     Route::patch('/warehouses/{warehouse}', [WarehouseController::class, 'update'])->whereNumber('warehouse')->name('warehouses.update');
+
+    Route::get('/currencies', [CurrencyController::class, 'index'])->name('currencies.index');
+    Route::post('/currencies', [CurrencyController::class, 'store'])->name('currencies.store');
+    Route::patch('/currencies/{currency}', [CurrencyController::class, 'update'])->whereNumber('currency')->name('currencies.update');
+
+    Route::get('/exchange-rates', [ExchangeRateController::class, 'index'])->name('exchange-rates.index');
+    Route::post('/exchange-rates', [ExchangeRateController::class, 'store'])->name('exchange-rates.store');
+
+    Route::get('/financial-years', [FinancialYearController::class, 'index'])->name('financial-years.index');
+    Route::post('/financial-years', [FinancialYearController::class, 'store'])->name('financial-years.store');
+    Route::get('/financial-years/{financialYear}/periods', [FinancialYearController::class, 'periods'])->whereNumber('financialYear')->name('financial-years.periods.index');
+    Route::post('/financial-years/{financialYear}/periods', [FinancialYearController::class, 'storePeriod'])->whereNumber('financialYear')->name('financial-years.periods.store');
 });

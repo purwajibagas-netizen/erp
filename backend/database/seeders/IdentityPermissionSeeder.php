@@ -24,6 +24,8 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'organization.currencies.manage', 'name' => 'Mengelola mata uang', 'module' => 'organization'],
             ['code' => 'organization.financial-periods.view', 'name' => 'Melihat periode keuangan', 'module' => 'organization'],
             ['code' => 'organization.financial-periods.manage', 'name' => 'Mengelola periode keuangan', 'module' => 'organization'],
+            ['code' => 'organization.exchange-rates.view', 'name' => 'Melihat kurs mata uang', 'module' => 'organization'],
+            ['code' => 'organization.exchange-rates.manage', 'name' => 'Mengelola kurs mata uang', 'module' => 'organization'],
         ];
 
         foreach ($permissions as $permission) {
