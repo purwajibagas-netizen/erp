@@ -19,7 +19,7 @@
 
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
-| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | TESTING | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions `48734383070` passed; app tests/build not yet run | Add repeatable CI checks; verify test/build |
+| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions `48734383070` passed; CI `48734758489` passed: Laravel 2 tests / 2 assertions, frontend lint and production build | Continue API conventions, logging and error handling Initial Audit |
 | 01 | Foundation — API conventions, logging, error handling | API base path, response/error contract, correlation ID, logging | NOT_STARTED | N/A | NOT_STARTED | NOT_STARTED | None | Inspect Laravel 13 bootstrap and agree API/auth decisions |
 | 02 | Core & Organization | Company profile, branches, warehouses, currencies, periods, numbering | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Initial Audit after Foundation |
 | 03 | Identity & Authorization | Users, roles, permissions, branch/warehouse access, audit | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Core & Organization |
