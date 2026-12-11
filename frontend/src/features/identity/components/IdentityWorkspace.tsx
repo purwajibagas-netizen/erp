@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, IdentityRole, IdentityPermission, IdentityUser } from '../types/identity'
 import { api } from '../../../lib/api/client'
+import { endpoints } from '../api/identityEndpoints'
 
 
 export function IdentityWorkspace({user}:{user:ApiUser}){
@@ -25,9 +26,9 @@ export function IdentityWorkspace({user}:{user:ApiUser}){
     setLoading(true);setError('')
     try{
       const tasks:Promise<void>[]=[]
-      if(canViewUsers)tasks.push(api('/api/v1/identity/users').then(r=>setUsers((r.data as IdentityUser[])??[])))
-      if(canViewRoles)tasks.push(Promise.all([api('/api/v1/identity/roles'),api('/api/v1/identity/permissions')]).then(([a,b])=>{setRoles(((a.data as {roles:IdentityRole[]}).roles)??[]);setPermissions(((b.data as {permissions:IdentityPermission[]}).permissions)??[])}))
-      if(canManageUsers)tasks.push(api('/api/v1/identity/scopes').then(r=>{const d=r.data as {branches:Row[];warehouses:Row[]};setBranches(d.branches??[]);setWarehouses(d.warehouses??[])}))
+      if(canViewUsers)tasks.push(api(endpoints.users).then(r=>setUsers((r.data as IdentityUser[])??[])))
+      if(canViewRoles)tasks.push(Promise.all([api(endpoints.roles),api(endpoints.permissions)]).then(([a,b])=>{setRoles(((a.data as {roles:IdentityRole[]}).roles)??[]);setPermissions(((b.data as {permissions:IdentityPermission[]}).permissions)??[])}))
+      if(canManageUsers)tasks.push(api(endpoints.scopes).then(r=>{const d=r.data as {branches:Row[];warehouses:Row[]};setBranches(d.branches??[]);setWarehouses(d.warehouses??[])}))
       await Promise.all(tasks)
     }catch(e){setError(e instanceof Error?e.message:'Gagal memuat administrasi akses.')}
     finally{setLoading(false)}
@@ -36,8 +37,8 @@ export function IdentityWorkspace({user}:{user:ApiUser}){
   function resetUser(){setEditing(null);setName('');setEmail('');setPassword('');setRoleIds([]);setBranchIds([]);setWarehouseIds([]);setActive(true)}
   function editUser(row:IdentityUser){setEditing(row.id);setName(row.name);setEmail(row.email);setPassword('');setRoleIds(row.roles.map(x=>x.id));setBranchIds(row.branches.map(x=>Number(x.id)));setWarehouseIds(row.warehouses.map(x=>Number(x.id)));setActive(row.is_active)}
   function editRole(row:IdentityRole){setEditingRole(row.id);setRoleCode(row.code);setRoleName(row.name);setDescription('');setPermissionIds(row.permissions.map(x=>x.id))}
-  async function saveUser(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{const payload={name,email,...(password?{password}:{}),is_active:active,role_ids:roleIds,branch_ids:branchIds,warehouse_ids:warehouseIds};await api(editing?'/api/v1/identity/users/'+editing:'/api/v1/identity/users',{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});resetUser();setNotice('Data pengguna berhasil disimpan.');await load()}catch(x){setError(x instanceof Error?x.message:'Gagal menyimpan pengguna.')}finally{setBusy(false)}}
-  async function saveRole(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{const payload={code:roleCode,name:roleName,description,permission_ids:permissionIds};await api(editingRole?'/api/v1/identity/roles/'+editingRole:'/api/v1/identity/roles',{method:editingRole?'PATCH':'POST',body:JSON.stringify(payload)});setEditingRole(null);setRoleCode('');setRoleName('');setDescription('');setPermissionIds([]);setNotice('Role berhasil disimpan.');await load()}catch(x){setError(x instanceof Error?x.message:'Gagal menyimpan role.')}finally{setBusy(false)}}
+  async function saveUser(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{const payload={name,email,...(password?{password}:{}),is_active:active,role_ids:roleIds,branch_ids:branchIds,warehouse_ids:warehouseIds};await api(editing?'/api/v1/identity/users/'+editing:endpoints.users,{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});resetUser();setNotice('Data pengguna berhasil disimpan.');await load()}catch(x){setError(x instanceof Error?x.message:'Gagal menyimpan pengguna.')}finally{setBusy(false)}}
+  async function saveRole(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{const payload={code:roleCode,name:roleName,description,permission_ids:permissionIds};await api(editingRole?'/api/v1/identity/roles/'+editingRole:endpoints.roles,{method:editingRole?'PATCH':'POST',body:JSON.stringify(payload)});setEditingRole(null);setRoleCode('');setRoleName('');setDescription('');setPermissionIds([]);setNotice('Role berhasil disimpan.');await load()}catch(x){setError(x instanceof Error?x.message:'Gagal menyimpan role.')}finally{setBusy(false)}}
   const toggle=(values:number[],id:number,set:(v:number[])=>void)=>set(values.includes(id)?values.filter(x=>x!==id):[...values,id])
   const delegableRoles=roles.filter(role=>user.is_super_admin||( !role.is_super_admin && role.permissions.every(permission=>user.permissions.includes(permission.code))))
   const delegablePermissions=permissions.filter(permission=>user.is_super_admin||user.permissions.includes(permission.code))
