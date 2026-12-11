@@ -308,5 +308,5 @@
 
 - Audited transaction/row-lock paths for Reservation, Goods Receipt, Delivery Order, and Stock Transfer. Findings and acceptance criteria are recorded in `docs/changes/CHG-INV-004-inventory-concurrency-audit.md`.
 - Existing tests verify the MariaDB row-lock primitive, not competing API requests using independent processes/connections. API-level concurrency tests remain outstanding.
-- Identified an idempotency crash window: the middleware commits the key claim before the business transaction and stores the response afterward. If the process exits after business commit but before response persistence, a stale-key retry after five minutes can execute the command again. Fix and failure-injection tests are required before treating idempotency as crash-safe.
+- Fixed the idempotency crash window by enclosing the key claim, controller execution, and response snapshot in one outer DB transaction; nested controller transactions now share that transaction boundary. Added tests for rollback after downstream failure and payload-hash conflict. Independent-process same-key concurrency and hard process-termination tests remain outstanding.
 - Stock Transfer receive currently locks destination then source warehouse; evaluate a stable sorted lock order to reduce deadlock risk.
