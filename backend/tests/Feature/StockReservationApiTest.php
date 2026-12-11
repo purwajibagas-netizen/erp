@@ -189,7 +189,7 @@ class StockReservationApiTest extends TestCase
             'name' => 'No Inventory View', 'email' => 'no-inventory-view@example.test',
             'password' => 'StrongPassword!123',
         ]);
-        $this->actingAs($unauthorized, 'web')
+        $this->actingAs($unauthorized, 'sanctum')
             ->getJson('/api/v1/inventory/reservations')
             ->assertForbidden();
     }
