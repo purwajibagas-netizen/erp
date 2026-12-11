@@ -67,3 +67,9 @@ All material repository changes are recorded here. This log does not replace the
 - Protected system roles from API mutation; only super administrators can grant super-admin role; the last active super administrator cannot be demoted or deactivated.
 - Restricted company-wide branch creation to super administrators after authorization audit identified an escalation path for branch-scoped managers.
 - CI run `48793896161` passed: 29 Laravel tests / 100 assertions, React lint, and production build. Browser end-to-end and MariaDB verification remain pending.
+
+### CHG-ID-002 — Privilege delegation hardening
+- Prevented identity administrators from assigning roles or custom-role permissions that exceed their own effective permission set.
+- Updated the UI to show only roles and permissions the current administrator may delegate.
+- Aligned branch creation controls in the UI with the super-administrator-only backend policy.
+- CI run `48794361247` passed: 30 Laravel tests / 102 assertions, React lint, and production build.
