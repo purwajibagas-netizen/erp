@@ -227,3 +227,11 @@ All material repository changes are recorded here. This log does not replace the
 - Moved Approval-specific styles into `frontend/src/features/approval/styles/approval.css` and added `features/approval/index.ts` as the feature boundary.
 - Updated `App.tsx` to compose the feature via import and removed Approval-specific styles from `App.css`.
 - Preserved the existing API endpoints, permission checks, action flows, confirmation prompts and payload structures. CI verification for the latest branch head is pending.
+
+
+### CHG-FE-003 — Parallel workspace extraction
+
+- Moved Organization, Master Data, Commercial Master Data, Identity & Access, and Sales/Purchasing workspaces into independent feature folders.
+- Added feature entrypoints and updated `App.tsx` to compose the extracted modules.
+- Kept shared API transport centralized and retained shared workspace styles in `App.css` to avoid breaking reused selectors.
+- No endpoint, payload, permission, or business-rule changes were intended. Latest branch head still requires CI build/lint and browser verification.
