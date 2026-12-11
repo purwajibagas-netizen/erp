@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductBarcode;
 use App\Models\ProductVariant;
 use App\Models\Unit;
 use App\Models\UnitConversion;
