@@ -202,4 +202,4 @@ All material repository changes are recorded here. This log does not replace the
 - Added `Ajukan approval` actions to draft Sales/Purchase Order lists. Submission sends source ID, branch, transaction amount and currency; the backend source adapter computes the authoritative document hash.
 - Responsive styles follow the existing ERP workspace patterns. Approval controls remain hidden or disabled according to permissions; backend authorization remains authoritative.
 - Added regression coverage proving that a changed Sales Order snapshot invalidates a pending approval before a decision can be recorded.
-- CI run `48833293963` passed: 57 Laravel tests / 312 assertions, React lint and production build. MariaDB runtime and browser end-to-end verification remain outstanding.
+- CI run `48833558235` passed: 57 Laravel tests / 312 assertions, React lint and production build. MariaDB runtime and browser end-to-end verification remain outstanding.
