@@ -184,3 +184,12 @@ All material repository changes are recorded here. This log does not replace the
 - Added a dedicated paginated variant-list request to the transaction workspace; the UI filters variants by selected product rather than relying on product-list embedding. The endpoint requires `master-data.products.view`, so transaction roles must include this read permission while the UI uses this reference-loading design.
 - CI run `48817043791` passed: Laravel test job, React lint and production build. The CI result validates the committed code on SQLite/CI runtime, not MariaDB compatibility or browser end-to-end behavior.
 - Follow-up audit: transaction and reference lists currently display only the first 50 records; add server pagination/search. Draft detail/update is not implemented. The controller currently converts decimal strings to PHP floats for line calculations; replace this with exact decimal arithmetic and add precision regression tests before financial production use.
+
+
+## CHG-WF-002 — Sales and Purchase Order approval source integration
+
+- Bound workflow submission for `sales_order` and `purchase_order` to existing source records. The adapter locks the source row, validates branch, currency, amount and source status, and computes a SHA-256 hash from the persisted header and ordered detail lines; caller-provided hashes are not trusted for these document types.
+- Synchronized order lifecycle with approval: submission sets `pending_approval`; approval, rejection and request-changes update the source to `approved`, `rejected` or `revision_required`. Resubmission recomputes a new source snapshot.
+- Before each decision, the source is re-locked and re-hashed. A changed source invalidates the request and records `ApprovalRequestInvalidated` in the outbox instead of allowing a stale approval.
+- Added feature coverage for Sales Order submission/approval and Purchase Order amount mismatch rejection. Existing generic workflow tests now use a non-order document type so reserved Sales/Purchase Order adapters cannot be bypassed with synthetic document IDs.
+- CI verification pending. MariaDB runtime and browser end-to-end remain unverified. Approval does not post orders or reserve stock; notification listeners and approval UI remain outstanding.
