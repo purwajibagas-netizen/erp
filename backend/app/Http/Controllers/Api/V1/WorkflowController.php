@@ -412,7 +412,7 @@ class WorkflowController extends Controller
     private function storeSteps(WorkflowVersion $version, array $steps): void
     {
         foreach ($steps as $step) {
-            if (($step['min_amount'] ?? null) !== null && ($step['max_amount'] ?? null) !== null && (float) $step['min_amount'] > (float) $step['max_amount']) {
+            if (($step['min_amount'] ?? null) !== null && ($step['max_amount'] ?? null) !== null && DecimalAmount::compareAmounts($step['min_amount'], $step['max_amount']) > 0) {
                 throw ValidationException::withMessages(['steps' => 'min_amount tidak boleh lebih besar dari max_amount.']);
             }
             $isRole = $step['approver_type'] === 'role';
