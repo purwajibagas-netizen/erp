@@ -343,9 +343,11 @@ class WorkflowController extends Controller
         $data = $request->validate(['comment' => [$decision === 'approve' ? 'nullable' : 'required', 'string', 'max:4000']]);
 
         $updated = DB::transaction(function () use ($request, $approvalRequest, $decision, $data): ?ApprovalRequest {
+            // Lock source first to keep the lock order consistent with submission (source -> approval request).
+            $approvalReference = ApprovalRequest::query()->findOrFail($approvalRequest->id);
+            $source = $this->lockOrderSourceForApproval($approvalReference);
             $approval = ApprovalRequest::query()->lockForUpdate()->findOrFail($approvalRequest->id);
             abort_unless($approval->status === 'pending_approval', 409, 'Approval request tidak lagi menunggu keputusan.');
-            $source = $this->lockOrderSourceForApproval($approval);
             if ($source && ! hash_equals($approval->document_hash, $this->orderSourceHash($source))) {
                 $approval->update(['status' => 'invalidated', 'completed_at' => now()]);
                 $source->status = 'approval_invalidated';
