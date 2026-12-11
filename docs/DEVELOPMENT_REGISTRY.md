@@ -316,3 +316,10 @@
 - Added a MariaDB-only test that starts two independent Laravel application processes simultaneously against one shared stock balance. Both attempt to reserve 4 units while only 5 units are on hand, using different Sales Orders and separate DB connections.
 - The test asserts exactly one reservation succeeds, one is rejected, reserved quantity is 4, on-hand remains 5, one reservation record exists, Sales Order reserved quantity totals 4, and no ledger movement is created.
 - This verifies service-level concurrency across independent application workers. It does not yet exercise the HTTP middleware/authentication stack. Goods Receipt, Delivery Order, and Stock Transfer competing-command tests remain outstanding.
+
+
+### CHG-INV-004 — Goods Receipt competing-worker test
+- Added `MariaDbGoodsReceiptConcurrencyTest`: two independently bootstrapped Laravel processes start together and invoke `GoodsReceiptController::store` for the same approved PO line. Each requests 7 units from a 10-unit outstanding quantity.
+- Assertions require one successful post and one domain rejection; received quantity 7; PO status `partially_received`; one GR header/detail, one stock ledger movement, one outbox event, and one 7-unit stock balance update.
+- This is a controller-level multi-process test with independent DB connections and authenticated actors. It does not yet exercise HTTP routing or IdempotencyMiddleware. MariaDB CI verification is pending.
+- Remaining concurrency coverage: Delivery Order posting, Stock Transfer dispatch/receive, and full concurrent HTTP requests through idempotency middleware.
