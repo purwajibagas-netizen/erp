@@ -42,10 +42,10 @@ class SalesPurchasingOrderController extends Controller
             'items' => ['required','array','min:1','max:500'],
             'items.*.product_id' => ['required','integer','exists:products,id'],
             'items.*.variant_id' => ['nullable','integer','exists:product_variants,id'],
-            'items.*.qty_ordered' => ['required','numeric','gt:0','decimal:0,6'],
+            'items.*.qty_ordered' => ['required','string','numeric','gt:0','decimal:0,6'],
             'items.*.unit_id' => ['required','integer','exists:units,id'],
-            'items.*.unit_price' => ['required','numeric','min:0','decimal:0,4'],
-            'items.*.discount_rate' => ['sometimes','numeric','between:0,100','decimal:0,4'],
+            'items.*.unit_price' => ['required','string','numeric','min:0','decimal:0,4'],
+            'items.*.discount_rate' => ['sometimes','string','numeric','between:0,100','decimal:0,4'],
         ]);
         abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
         $order = DB::transaction(function () use ($data, $request): SalesOrder {
