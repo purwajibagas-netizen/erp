@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockBalance extends Model
 {
-    protected $fillable = ['warehouse_id', 'product_id', 'variant_id', 'variant_key', 'on_hand', 'reserved_quantity'];
+    protected $fillable = ['warehouse_id', 'product_id', 'variant_id', 'variant_key', 'on_hand', 'qty_in_transit', 'reserved_quantity'];
 
     protected $appends = ['available_quantity'];
 
@@ -19,6 +19,7 @@ class StockBalance extends Model
             'variant_id' => 'integer',
             'variant_key' => 'integer',
             'on_hand' => 'decimal:6',
+            'qty_in_transit' => 'decimal:6',
             'reserved_quantity' => 'decimal:6',
         ];
     }
