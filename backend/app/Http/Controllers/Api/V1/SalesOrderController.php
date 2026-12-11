@@ -68,7 +68,7 @@ class SalesOrderController extends Controller
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
             $customer = \App\Models\Customer::query()->findOrFail($data['customer_id']);
             abort_if(!$branch->is_active || !$customer->is_active, 422, 'Cabang dan pelanggan harus aktif.');
-            $lines = $this->validatedLines($data['items'], false);
+            $lines = $this->validatedLines($data['items']);
             $subtotal = '0.0000';
             foreach ($lines as $line) {
                 $subtotal = DecimalAmount::add($subtotal, $line['line_total']);
@@ -102,7 +102,7 @@ class SalesOrderController extends Controller
         }, 3);
         return $this->success(['sales_order' => $order], 201);
     }
-    private function validatedLines(array $items, bool $purchasing): array
+    private function validatedLines(array $items): array
     {
         $lines = [];
         foreach ($items as $index => $item) {
