@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, type ApiResult } from '../../../lib/api/client'
+import { api } from '../../../lib/api/client'
+import { useApprovalLoader } from '../hooks/useApprovalLoader'
 import '../styles/approval.css'
 
 type ApiUser = { permissions: string[]; is_super_admin: boolean }
@@ -17,21 +18,7 @@ export function ApprovalWorkspace({user}:{user:ApiUser}){
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [versionFor,setVersionFor]=useState<number|null>(null)
  const [form,setForm]=useState({code:'',name:'',document_type:'sales_order',role_id:'',branch_id:'',approval_mode:'serial',prevent_self_approval:true})
- const load=useCallback(async()=>{
-  setLoading(true);setError('');
-  try{
-   const requests:Promise<ApiResult>[]=[]
-   if(canInbox)requests.push(api('/api/v1/workflow/approval-inbox'))
-   if(canViewDefinitions)requests.push(api('/api/v1/workflow/definitions'))
-   if(canManageDefinitions&&canSeeRoles)requests.push(api('/api/v1/identity/roles'))
-   const results=await Promise.all(requests);let index=0
-   if(canInbox){const result=results[index++];const page=result.data as {data?:Row[]}|undefined;setTasks(Array.isArray(page?.data)?page.data:[])}else setTasks([])
-   if(canViewDefinitions){const result=results[index++];const page=result.data as {data?:Row[]}|undefined;setDefinitions(Array.isArray(page?.data)?page.data:[])}else setDefinitions([])
-   if(canManageDefinitions&&canSeeRoles){const result=results[index++];const data=result.data as {roles?:Row[]}|undefined;setRoles(Array.isArray(data?.roles)?data.roles:[])}else setRoles([])
-  }catch(cause){setError(cause instanceof Error?cause.message:'Gagal memuat data approval.')}
-  finally{setLoading(false)}
- },[canInbox,canViewDefinitions,canManageDefinitions,canSeeRoles])
- useEffect(()=>{void load()},[load])
+ const load=useApprovalLoader({canInbox,canViewDefinitions,canManageDefinitions,canSeeRoles,setTasks,setDefinitions,setRoles,setLoading,setError})
  async function decide(task:Row,action:'approve'|'reject'|'request-changes'){
   const request=task.approval_request as Row|undefined;const id=Number(request?.id);if(!id)return
   const comment=comments[String(task.id)]??''
