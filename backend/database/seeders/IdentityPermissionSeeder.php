@@ -51,7 +51,7 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'workflow.requests.decide', 'name' => 'Memberikan keputusan approval', 'module' => 'workflow'],
             ['code' => 'inventory.stock.view', 'name' => 'Melihat saldo dan mutasi stok', 'module' => 'inventory'],
             ['code' => 'inventory.stock.manage', 'name' => 'Mencatat penyesuaian stok', 'module' => 'inventory'],
-            ['code' => 'inventory.stock.reserve', 'name' => 'Mengelola reservasi stok', 'module' => 'inventory'],
+            ['code' => 'inventory.stock.reserve', 'name' => 'Mengelola reservasi stok', 'module' => 'inventory'],\n            ['code' => 'inventory.transfers.view', 'name' => 'Melihat transfer stok', 'module' => 'inventory'],\n            ['code' => 'inventory.transfers.manage', 'name' => 'Mengelola transfer stok', 'module' => 'inventory'],
             ['code' => 'notifications.view', 'name' => 'Melihat notifikasi pribadi', 'module' => 'shared-services'],
         ];
 
