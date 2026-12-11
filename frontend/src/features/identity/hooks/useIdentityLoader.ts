@@ -19,7 +19,5 @@ export function useIdentityLoader(args:Args){
     finally{setLoading(false)}
   },[canViewUsers,canViewRoles,canManageUsers])
   useEffect(()=>{void load()},[load])
-
- useEffect(()=>{void load()},[load])
  return load
 }
