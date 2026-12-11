@@ -186,3 +186,11 @@
 - Workspace retains local form/UI state and mutation handlers; hooks receive stable React state setters to minimize lifecycle changes.
 - No new query/cache dependency introduced. Shared cache/invalidation strategy remains a separate design decision.
 - Verification: GitHub Actions run #286 passed on commit `77c96b0c7458364d9de5dad08f80d25c61debdf8f9470f5b77c9e676c369a4dc`: 59 Laravel tests / 322 assertions passed; frontend lint completed with 10 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+
+### CHG-FE-006 — Extract loaders for Organization, Sales/Purchasing, and Approval
+
+- Extracted data-loading orchestration into feature-local hooks for Organization, Sales/Purchasing, and Approval.
+- Preserved existing endpoints, permission gates, parallel request composition, response mapping, and error messages; workspace mutation and form handlers remain in components.
+- No API contract, database, or business-rule changes intended.
+- Verification: GitHub Actions run #291 passed on commit `57b557c012275759cd3f2eb753e3db505707c91be8f41af541774e567ae44e74`: 59 Laravel tests / 322 assertions; frontend lint and TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
