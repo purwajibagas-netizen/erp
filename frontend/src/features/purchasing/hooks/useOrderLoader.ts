@@ -20,7 +20,8 @@ type LoaderArgs = {
 export function useOrderLoader(args: LoaderArgs) {
   const { endpoint, canView, setRows, setBranches, setPartners, setProducts, setVariants, setUnits, setCurrencies, setLoading, setError, setVariantsUnavailable } = args
 
-  const sales = false\n  const load = useCallback(async () => {
+  const sales = false
+  const load = useCallback(async () => {
     if (!canView) return
     setLoading(true)
     setError('')
