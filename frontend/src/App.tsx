@@ -234,11 +234,11 @@ function MasterDataWorkspace({user}:{user:ApiUser}){
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('')
  const permission=tab==='products'||tab==='variants'||tab==='barcodes'||tab==='batch'?'master-data.products':tab==='units'||tab==='conversions'?'master-data.units':'master-data.catalog'
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view');const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
- const endpoints={products:'/api/v1/master-data/products',categories:'/api/v1/master-data/categories',brands:'/api/v1/master-data/brands',units:'/api/v1/master-data/units',conversions:'/api/v1/master-data/unit-conversions'}
+ const endpoints={products:'/api/v1/master-data/products',categories:'/api/v1/master-data/categories',brands:'/api/v1/master-data/brands',units:'/api/v1/master-data/units',conversions:'/api/v1/master-data/unit-conversions',variants:'/api/v1/master-data/variants',barcodes:'/api/v1/master-data/barcodes',batch:'/api/v1/master-data/batch-configs'}
  const load=useCallback(async()=>{
   setLoading(true);setError('')
   try{const result=await api(endpoints[tab]+'?page='+pageNumber);setRows(Array.isArray(result.data)?result.data as Row[]:[]);setPagination(result.meta?.pagination??{current_page:1,last_page:1,total:0})
-   if(tab==='products'||tab==='categories'||tab==='variants'||tab==='barcodes'||tab==='batch'){const r=await api('/api/v1/master-data/categories');setCategories(Array.isArray(r.data)?r.data as Row[]:[])}
+   if(tab==='products'||tab==='categories'){const r=await api('/api/v1/master-data/categories');setCategories(Array.isArray(r.data)?r.data as Row[]:[])}
    if(['products','variants','barcodes','batch'].includes(tab)){const [b,u]=await Promise.all([api('/api/v1/master-data/brands'),api('/api/v1/master-data/units')]);setBrands(Array.isArray(b.data)?b.data as Row[]:[]);setUnits(Array.isArray(u.data)?u.data as Row[]:[])}
    if(tab==='conversions'){const r=await api('/api/v1/master-data/units');setUnits(Array.isArray(r.data)?r.data as Row[]:[])}
   }catch(e){setError(e instanceof Error?e.message:'Gagal memuat master data.')}finally{setLoading(false)}
@@ -246,7 +246,7 @@ function MasterDataWorkspace({user}:{user:ApiUser}){
  useEffect(()=>{void load()},[load])
  function set(key:string,value:string){setForm(v=>({...v,[key]:value}))}
  async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('')
-  try{const payload:Record<string,unknown>={...form};for(const key of ['category_id','brand_id','base_unit_id','from_unit_id','to_unit_id','decimal_places'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
+  try{const payload:Record<string,unknown>={...form};if(tab==='variants'&&typeof payload.attributes==='string'){try{payload.attributes=JSON.parse(payload.attributes as string)}catch{throw new Error('Atribut varian harus berupa JSON yang valid.')}}for(const key of ['category_id','brand_id','base_unit_id','from_unit_id','to_unit_id','decimal_places','product_id','unit_id'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
    const endpoint=tab==='conversions'?endpoints.conversions:endpoints[tab]
    await api(endpoint,{method:'POST',body:JSON.stringify(payload)});setForm({});setNotice('Data berhasil disimpan.');await load()
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan data.')}finally{setBusy(false)}
