@@ -19,12 +19,12 @@ class WorkflowVersion extends Model
     {
         static::updating(function (self $version): void {
             if ($version->getOriginal('status') === 'published') {
-                throw new \\LogicException('Published workflow versions are immutable. Create a new version instead.');
+                throw new \LogicException('Published workflow versions are immutable. Create a new version instead.');
             }
         });
         static::deleting(function (self $version): void {
             if ($version->status === 'published') {
-                throw new \\LogicException('Published workflow versions cannot be deleted.');
+                throw new \LogicException('Published workflow versions cannot be deleted.');
             }
         });
     }
