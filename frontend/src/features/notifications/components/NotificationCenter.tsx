@@ -44,10 +44,6 @@ export function NotificationCenter({ canView }: Props) {
   }
 
   useEffect(() => {
-    if (canView) void load()
-  }, [canView])
-
-  useEffect(() => {
     if (!open) return
     function handlePointerDown(event: PointerEvent) {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false)
