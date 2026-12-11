@@ -462,16 +462,21 @@ class WorkflowController extends Controller
             : PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']);
 
         abort_unless(in_array($source->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Status dokumen tidak mengizinkan pengajuan approval.');
-        return $source->load('items');
+        $source->setRelation('items', $source->items()->lockForUpdate()->get());
+        return $source;
     }
 
     private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|null
     {
         if ($approval->document_type === 'sales_order') {
-            return SalesOrder::query()->lockForUpdate()->with('items')->findOrFail((int) $approval->document_id);
+            $source = SalesOrder::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
+            $source->setRelation('items', $source->items()->lockForUpdate()->get());
+            return $source;
         }
         if ($approval->document_type === 'purchase_order') {
-            return PurchaseOrder::query()->lockForUpdate()->with('items')->findOrFail((int) $approval->document_id);
+            $source = PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
+            $source->setRelation('items', $source->items()->lockForUpdate()->get());
+            return $source;
         }
         return null;
     }
