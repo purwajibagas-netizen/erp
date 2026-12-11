@@ -1,7 +1,8 @@
- const load=useMasterDataLoader({tab,pageNumber,setRows,setProductOptions,setCategories,setBrands,setUnits,setPagination,setLoading,setError})
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/master-data'
+import { api } from '../../../lib/api/client'
+import { endpoints } from '../api/masterDataEndpoints'
 import { useMasterDataLoader } from '../hooks/useMasterDataLoader'
 
 
@@ -12,6 +13,7 @@ export function MasterDataWorkspace({user}:{user:ApiUser}){
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('')
  const permission=tab==='products'||tab==='variants'||tab==='barcodes'||tab==='batch'?'master-data.products':tab==='units'||tab==='conversions'?'master-data.units':'master-data.catalog'
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view');const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
+ const load=useMasterDataLoader({tab,pageNumber,setRows,setProductOptions,setCategories,setBrands,setUnits,setPagination,setLoading,setError})
  function set(key:string,value:string){setForm(v=>({...v,[key]:value}))}
  async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('')
   try{const payload:Record<string,unknown>={...form};if(tab==='variants'&&typeof payload.attributes==='string'){try{payload.attributes=JSON.parse(payload.attributes as string)}catch{throw new Error('Atribut varian harus berupa JSON yang valid.')}}for(const key of ['category_id','brand_id','base_unit_id','from_unit_id','to_unit_id','decimal_places','product_id','unit_id'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
