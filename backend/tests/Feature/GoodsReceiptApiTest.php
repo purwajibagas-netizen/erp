@@ -70,4 +70,49 @@ class GoodsReceiptApiTest extends TestCase
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'goods_receipt', 'quantity_delta' => '4.000000']);
     }
 
+    public function test_goods_receipt_rejects_quantity_above_purchase_order_outstanding(): void
+    {
+        $user = User::create(['name' => 'Receiver', 'email' => 'over-receiver@example.test', 'password' => 'StrongPassword!123']);
+        $role = Role::create(['code' => 'OVER_RECEIVING_OPERATOR', 'name' => 'Over Receiving Operator']);
+        foreach (['purchasing.receipts.view', 'purchasing.receipts.manage'] as $code) {
+            $role->permissions()->attach(Permission::create(['code' => $code, 'name' => $code, 'module' => 'purchasing']));
+        }
+        $user->roles()->attach($role, ['assigned_at' => now()]);
+        $branch = Branch::create(['code' => 'SBY', 'name' => 'Surabaya']);
+        $warehouse = Warehouse::create(['branch_id' => $branch->id, 'code' => 'MAIN', 'name' => 'Gudang Utama']);
+        $user->branchAccess()->attach($branch);
+        $user->warehouseAccess()->attach($warehouse);
+        $currency = Currency::create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
+        $unit = Unit::create(['code' => 'PCS', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0]);
+        $category = ProductCategory::create(['code' => 'GENERAL', 'name' => 'General']);
+        $product = Product::create([
+            'public_id' => (string) Str::uuid(), 'code' => 'ITEM-OVER', 'name' => 'Over Receipt Item',
+            'category_id' => $category->id, 'product_type' => 'stock', 'base_unit_id' => $unit->id,
+            'tracking_type' => 'none', 'is_stock_item' => true, 'is_purchasable' => true, 'is_sellable' => true,
+        ]);
+        $supplierGroup = SupplierGroup::create(['code' => 'LOCAL', 'name' => 'Local']);
+        $supplier = Supplier::create(['code' => 'SUP-OVER', 'name' => 'Supplier', 'supplier_group_id' => $supplierGroup->id]);
+        $order = PurchaseOrder::create([
+            'document_no' => 'PO-OVER-001', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+            'order_date' => '2026-12-11', 'expected_date' => '2026-12-12', 'currency_id' => $currency->id,
+            'exchange_rate' => 1, 'status' => 'approved', 'subtotal' => 10, 'tax_total' => 0,
+            'grand_total' => 10, 'created_by' => $user->id,
+        ]);
+        $line = PurchaseOrderItem::create([
+            'purchase_order_id' => $order->id, 'line_no' => 1, 'product_id' => $product->id,
+            'qty_ordered' => '1.000000', 'qty_received' => '0.000000', 'qty_invoiced' => '0.000000',
+            'unit_id' => $unit->id, 'unit_price' => '10.0000', 'discount_rate' => '0.0000', 'line_total' => '10.0000',
+        ]);
+
+        $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'goods-receipt-over-0001')
+            ->postJson('/api/v1/purchasing/goods-receipts', [
+                'purchase_order_id' => $order->id, 'warehouse_id' => $warehouse->id, 'received_at' => '2026-12-12',
+                'items' => [['purchase_order_item_id' => $line->id, 'qty_received' => '1.000001']],
+            ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('stock_ledger', 0);
+        $this->assertDatabaseHas('purchase_order_items', ['id' => $line->id, 'qty_received' => '0.000000']);
+    }
+
 }
