@@ -155,3 +155,11 @@ Pemisahan orkestrasi data diteruskan ke tiga fitur tambahan:
 - `features/approval/hooks/useApprovalLoader.ts`
 
 Hook mengelola lifecycle pemuatan dan mempertahankan endpoint, permission gate, request paralel, response mapping, serta pesan error yang sudah digunakan workspace. Workspace tetap bertanggung jawab atas mutasi, form, dan interaksi pengguna. Setter state diinjeksikan dari workspace sebagai langkah migrasi tanpa memperkenalkan state/cache layer baru. Notification Center sudah memiliki pemisahan API dan komponen tersendiri.
+
+
+### Penyelesaian lint dan Organization reference loader
+
+- Tahun footer di `App.tsx` dihitung pada module initialization, bukan saat render.
+- Visibilitas daftar periode Organization diturunkan dari tab dan tahun terpilih; effect tidak lagi melakukan state reset sinkron.
+- Pemuatan referensi cabang, mata uang, dan periode dipindahkan ke `features/organization/hooks/useOrganizationLoader.ts`, termasuk cleanup guard untuk mencegah update state dari request yang sudah tidak relevan.
+- Seluruh pemuatan data Organization kini berada pada feature hook; komponen tetap mengelola form, mutasi, dan presentasi.
