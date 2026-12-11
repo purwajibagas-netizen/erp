@@ -54,7 +54,7 @@ class CommercialMasterDataController extends Controller
             Product::query()->lockForUpdate()->findOrFail($supplierProduct->product_id);
             $link=SupplierProduct::query()->lockForUpdate()->findOrFail($supplierProduct->id);
             if(!empty($d['is_preferred'])) {
-                SupplierProduct::query()->where('product_id',$link->product_id)->whereKeyNot($link->id)->update(['is_preferred'=>false]);
+                SupplierProduct::query()->where('product_id',$link->product_id)->where('id','!=',$link->id)->update(['is_preferred'=>false]);
             }
             $link->update($d);
             return $link->refresh()->load(['supplier:id,code,name','product:id,code,name']);
