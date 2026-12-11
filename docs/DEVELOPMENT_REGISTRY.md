@@ -263,7 +263,7 @@
 - Added explicit, idempotent reserve and release API commands linked to Sales Order lines and a warehouse in the same branch. Reservation uses warehouse-row serialization and exact six-decimal quantity arithmetic; it does not change physical on_hand or append stock ledger movements.
 - Added the inventory.stock.reserve permission. Manual stock issue now checks on_hand >= reserved_quantity + issue_quantity, protecting quantities already allocated to Sales Orders.
 - No automatic expiry or backorder is implemented. Release is explicit and supports partial quantity release.
-- Fulfillment is not yet exposed: the current repository has no Delivery Order posting flow to own the physical stock decrement. It must be integrated there to avoid double posting.
+- Fulfillment is executed only through Sales Order-linked Delivery Order posting under CHG-SALES-002; no standalone fulfillment endpoint exists.
 - Feature tests added for reserve/release invariants, insufficient availability, invalid Sales Order line ownership, and manual issue protection. Verification pending; MariaDB concurrency and runtime behavior remain unverified.
 
 
