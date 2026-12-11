@@ -119,7 +119,10 @@ class MultiItemOrdersApiTest extends TestCase
             ->assertJsonPath('data.sales_order.id', $orderId)
             ->assertJsonCount(1, 'data.sales_order.items');
 
-        $otherUser = $this->actor(['sales.orders.view']);
+        $otherUser = User::create(['name'=>'Other Operator','email'=>'other-orders@example.test','password'=>'StrongPassword!123']);
+        $viewerRole = Role::create(['code'=>'ORDER_VIEWER','name'=>'Order Viewer']);
+        $viewerRole->permissions()->attach(Permission::where('code', 'sales.orders.view')->first());
+        $otherUser->roles()->attach($viewerRole, ['assigned_at'=>now()]);
         $this->actingAs($otherUser, 'web')
             ->getJson('/api/v1/sales/orders/'.$orderId)
             ->assertForbidden();
