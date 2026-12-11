@@ -40,6 +40,8 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'sales.orders.manage', 'name' => 'Mengelola Sales Order', 'module' => 'sales'],
             ['code' => 'purchasing.orders.view', 'name' => 'Melihat Purchase Order', 'module' => 'purchasing'],
             ['code' => 'purchasing.orders.manage', 'name' => 'Mengelola Purchase Order', 'module' => 'purchasing'],
+            ['code' => 'purchasing.receipts.view', 'name' => 'Melihat Goods Receipt', 'module' => 'purchasing'],
+            ['code' => 'purchasing.receipts.manage', 'name' => 'Mencatat Goods Receipt', 'module' => 'purchasing'],
             ['code' => 'workflow.definitions.view', 'name' => 'Melihat konfigurasi workflow', 'module' => 'workflow'],
             ['code' => 'workflow.definitions.manage', 'name' => 'Mengelola versi workflow', 'module' => 'workflow'],
             ['code' => 'workflow.requests.submit', 'name' => 'Mengajukan approval', 'module' => 'workflow'],
