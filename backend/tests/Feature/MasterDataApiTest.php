@@ -229,4 +229,34 @@ class MasterDataApiTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.product.tracking_type', 'none')
             ->assertJsonPath('data.product.is_stock_item', false);
     }
+
+    public function test_customer_price_list_header_can_be_updated_without_changing_its_identity(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $currency = $this->postJson('/api/v1/organization/currencies', ['code' => 'IDR', 'name' => 'Rupiah', 'symbol' => 'Rp'])->assertCreated()->json('data');
+        $priceList = $this->postJson('/api/v1/master-data/price-lists', [
+            'code' => 'RETAIL-EDIT', 'name' => 'Retail Lama', 'currency_id' => $currency['id'],
+            'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31',
+        ])->assertCreated()->json('data.price_list');
+
+        $this->patchJson('/api/v1/master-data/price-lists/'.$priceList['id'], [
+            'name' => 'Retail Revisi', 'valid_from' => '2026-02-01', 'is_active' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.price_list.id', $priceList['id'])
+            ->assertJsonPath('data.price_list.code', 'RETAIL-EDIT')
+            ->assertJsonPath('data.price_list.name', 'Retail Revisi')
+            ->assertJsonPath('data.price_list.valid_from', '2026-02-01')
+            ->assertJsonPath('data.price_list.valid_until', '2026-12-31')
+            ->assertJsonPath('data.price_list.is_active', false);
+
+        $this->patchJson('/api/v1/master-data/price-lists/'.$priceList['id'], [
+            'valid_from' => '2027-01-01',
+        ])->assertUnprocessable()->assertJsonValidationErrors('valid_until');
+
+        $this->assertDatabaseHas('customer_price_lists', [
+            'id' => $priceList['id'], 'name' => 'Retail Revisi', 'valid_from' => '2026-02-01',
+        ]);
+    }
+
+
 }
