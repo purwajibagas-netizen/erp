@@ -139,6 +139,7 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->
     Route::get('/balances', [InventoryController::class, 'balances'])->name('balances.index');
     Route::get('/ledger', [InventoryController::class, 'ledger'])->name('ledger.index');
     Route::post('/adjustments', [InventoryController::class, 'adjust'])->middleware('idempotency')->name('adjustments.store');
+    Route::get('/reservations', [StockReservationController::class, 'index'])->name('reservations.index');
     Route::post('/reservations', [StockReservationController::class, 'store'])->middleware('idempotency')->name('reservations.store');
     Route::post('/reservations/{reservation}/release', [StockReservationController::class, 'release'])->whereNumber('reservation')->middleware('idempotency')->name('reservations.release');
 });
