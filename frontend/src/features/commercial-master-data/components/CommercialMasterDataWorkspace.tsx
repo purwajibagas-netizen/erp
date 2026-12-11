@@ -1,7 +1,8 @@
- const load=useCommercialMasterDataLoader({tab,pageNumber,setRows,setGroups,setSuppliers,setProducts,setCurrencies,setPagination,setLoading,setError})
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/commercial-master-data'
+import { api } from '../../../lib/api/client'
+import { endpoints } from '../api/commercialMasterDataEndpoints'
 import { useCommercialMasterDataLoader } from '../hooks/useCommercialMasterDataLoader'
 
 
@@ -13,6 +14,7 @@ export function CommercialMasterDataWorkspace({user}:{user:ApiUser}){
  const [selectedPriceList,setSelectedPriceList]=useState('');const [priceItems,setPriceItems]=useState<Row[]>([]);const [priceProducts,setPriceProducts]=useState<Row[]>([]);const [priceVariants,setPriceVariants]=useState<Row[]>([]);const [priceUnits,setPriceUnits]=useState<Row[]>([]);const [itemForm,setItemForm]=useState({product_id:'',variant_id:'',unit_id:'',min_qty:'1',unit_price:'0',discount_rate:'0'});const [itemEditingId,setItemEditingId]=useState<number|null>(null);const [itemLoading,setItemLoading]=useState(false)
  const customerTabs=['customerGroups','customers','priceLists'];const permission=customerTabs.includes(tab)?'master-data.customers':'master-data.suppliers'
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view');const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
+ const load=useCommercialMasterDataLoader({tab,pageNumber,setRows,setGroups,setSuppliers,setProducts,setCurrencies,setPagination,setLoading,setError})
  async function loadPriceItems(priceListId:string){setSelectedPriceList(priceListId);if(!priceListId){setPriceItems([]);return}setItemLoading(true);setError('');try{const [i,p,v,u]=await Promise.all([api('/api/v1/master-data/price-lists/'+priceListId+'/items'),api('/api/v1/master-data/products'),api('/api/v1/master-data/variants'),api('/api/v1/master-data/units')]);setPriceItems(Array.isArray(i.data)?i.data as Row[]:[]);setPriceProducts(Array.isArray(p.data)?p.data as Row[]:[]);setPriceVariants(Array.isArray(v.data)?v.data as Row[]:[]);setPriceUnits(Array.isArray(u.data)?u.data as Row[]:[])}catch(e){setError(e instanceof Error?e.message:'Gagal memuat item price list.')}finally{setItemLoading(false)}}
  function editPriceItem(row:Row){setItemEditingId(Number(row.id));setItemForm({product_id:String(row.product_id??''),variant_id:row.variant_id?String(row.variant_id):'',unit_id:String(row.unit_id??''),min_qty:row.min_qty===null?'':String(row.min_qty??''),unit_price:row.unit_price===null?'':String(row.unit_price??''),discount_rate:row.discount_rate===null?'':String(row.discount_rate??'')});setError('');setNotice('')}
  function cancelPriceItemEdit(){setItemEditingId(null);setItemForm({product_id:'',variant_id:'',unit_id:'',min_qty:'1',unit_price:'0',discount_rate:'0'})}
