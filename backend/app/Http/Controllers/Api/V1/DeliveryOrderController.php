@@ -188,6 +188,11 @@ class DeliveryOrderController extends Controller
             foreach ($items as $item) {
                 $line = SalesOrderItem::query()->whereKey($item->sales_order_item_id)
                     ->where('sales_order_id', $order->id)->lockForUpdate()->firstOrFail();
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->firstOrFail();
+                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none'
+                    || (int) $line->product_id !== (int) $product->id || (int) $line->variant_id !== (int) $item->variant_id) {
+                    throw ValidationException::withMessages(['items' => 'Produk atau varian DO tidak lagi valid untuk posting.']);
+                }
 
                 $reservation = StockReservation::query()
                     ->where('source_type', 'sales_order')
