@@ -401,3 +401,13 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB-only multi-process regression test for two simultaneous Goods Receipt posts against the same 10-unit PO line. Each worker attempts to receive 7 units.
 - The test checks that PO locking prevents over-receipt: one post succeeds, one is rejected, and PO received quantity, PO status, GR header/detail, stock balance, stock ledger, and transactional outbox reflect only the committed 7-unit receipt.
 - Workers boot independent Laravel applications and database connections, and invoke the actual Goods Receipt controller with authenticated actors. HTTP routing and IdempotencyMiddleware concurrency remain separate pending coverage.
+
+
+### CHG-DOC-001 — Master ERP scope traceability correction
+
+- Audited `docs/DEVELOPMENT_REGISTRY.md` and `docs/CHANGELOG.md` against Dokumen Induk ERP Single Company v1.2 and Pedoman Design UI/UX Frontend v1.0.
+- Added a domain-level traceability matrix for Core & Organization, Identity, Master Data, Sales, Purchasing, Inventory & Warehouse, Finance & Accounting, Tax, Manufacturing, HR/Attendance/Payroll, Fixed Assets, Workflow/Notifications/Audit/Files/Integration, Reporting/Dashboard, and Settings.
+- Recorded the full submodule scope from the source documents as requirements to track, while distinguishing source schema baseline from implemented database/application features. The source's 190-table dictionary is not treated as a mandate to create 190 migrations immediately.
+- Corrected Inventory roadmap wording: Stock Transfer and Goods Receipt are already implemented in their documented limited scopes; remaining work concerns acceptance, concurrency, dimensions, valuation, reconciliation and warehouse operations.
+- Explicitly mapped open DEC-001 through DEC-010 to affected domains and clarified that UI/UX module recommendations are not implementation evidence.
+- Documentation-only change. No application code, schema, API contract, or business rule changed. Verification is repository content review; CI will run because docs are included in workflow path filters.
