@@ -144,4 +144,59 @@ class DeliveryOrderApiTest extends TestCase
         $this->assertDatabaseCount('delivery_orders', 0);
         $this->assertDatabaseCount('stock_ledger', 0);
     }
+
+    public function test_multiple_draft_delivery_orders_cannot_overallocate_one_reservation(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        [$orderId, $lineId] = $this->createReservedSalesOrder($refs);
+
+        $this->withHeader('Idempotency-Key', 'do-draft-first-001')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'delivery_date' => '2026-12-12',
+                'items' => [['sales_order_item_id' => $lineId, 'qty' => '3.000000']],
+            ])->assertCreated();
+
+        $this->withHeader('Idempotency-Key', 'do-draft-second-001')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'delivery_date' => '2026-12-12',
+                'items' => [['sales_order_item_id' => $lineId, 'qty' => '3.000000']],
+            ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('delivery_orders', 1);
+        $this->assertDatabaseCount('delivery_order_items', 1);
+        $this->assertDatabaseCount('stock_ledger', 0);
+    }
+
+    public function test_reservation_cannot_be_released_below_existing_draft_delivery_allocations(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        [$orderId, $lineId, $reservationId] = $this->createReservedSalesOrder($refs);
+
+        $this->withHeader('Idempotency-Key', 'do-draft-release-guard-001')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'delivery_date' => '2026-12-12',
+                'items' => [['sales_order_item_id' => $lineId, 'qty' => '3.000000']],
+            ])->assertCreated();
+
+        $this->withHeader('Idempotency-Key', 'do-release-conflict-001')
+            ->postJson("/api/v1/inventory/reservations/{$reservationId}/release", ['quantity' => '3.000000'])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseHas('stock_reservations', [
+            'id' => $reservationId, 'qty_reserved' => '5.000000', 'qty_released' => '0.000000', 'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('stock_balances', [
+            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+            'on_hand' => '8.000000', 'reserved_quantity' => '5.000000',
+        ]);
+    }
+
 }
