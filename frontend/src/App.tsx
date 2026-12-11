@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
+import { api, API_BASE_URL } from './lib/api/client'
+import { NotificationCenter } from './features/notifications'
 
 type ApiUser = {
   id: number; name: string; email: string; roles: string[]; permissions: string[]
@@ -8,9 +10,6 @@ type ApiUser = {
 }
 type Row = Record<string, unknown> & { id?: number }
 type Profile = Row & { legal_name?: string; base_currency_id?: number | null }
-type ApiResult = { data?: unknown; message?: string; errors?: Record<string, string[]>; meta?: { pagination?: { current_page: number; last_page: number; total: number } } }
-
-const API = import.meta.env.VITE_API_BASE_URL ?? ''
 const nav = [
   { label: 'Ringkasan', icon: '▦', section: 'Umum' },
   { label: 'Organisasi', icon: '⌂', section: 'Pengaturan' },
@@ -22,24 +21,6 @@ const nav = [
   { label: 'Approval', icon: '✓', section: 'Operasional' },
   { label: 'Keuangan', icon: '◎', section: 'Operasional' },
 ]
-function xsrf() {
-  const value = document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='))
-  return value ? decodeURIComponent(value.slice(11)) : ''
-}
-async function api(path: string, init: RequestInit = {}): Promise<ApiResult> {
-  const method = (init.method ?? 'GET').toUpperCase()
-  const response = await fetch(API + path, {
-    ...init, credentials: 'include',
-    headers: { Accept: 'application/json', ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf() } : {}), ...init.headers },
-  })
-  const body = await response.json().catch(() => ({})) as ApiResult
-  if (!response.ok) {
-    if (response.status === 401) throw new Error('HTTP 401')
-    const validation = body.errors ? Object.values(body.errors).flat()[0] : undefined
-    throw new Error(validation ?? body.message ?? `Permintaan gagal (HTTP ${response.status}).`)
-  }
-  return body
-}
 async function currentUser(): Promise<ApiUser | null> {
   try { const result = await api('/api/v1/auth/me'); return (result.data as { user: ApiUser }).user }
   catch (error) { if (error instanceof Error && error.message.includes('HTTP 401')) return null; throw error }
@@ -50,7 +31,7 @@ function Login({ onLogin }: { onLogin: (user: ApiUser) => void }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
     try {
-      const csrf = await fetch(API + '/sanctum/csrf-cookie', { credentials: 'include', headers: { Accept: 'application/json' } })
+      const csrf = await fetch(API_BASE_URL + '/sanctum/csrf-cookie', { credentials: 'include', headers: { Accept: 'application/json' } })
       if (!csrf.ok) throw new Error('Gagal menyiapkan keamanan sesi.')
       const result = await api('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email, password, remember }) })
       onLogin((result.data as { user: ApiUser }).user)
@@ -494,7 +475,7 @@ function ApprovalWorkspace({user}:{user:ApiUser}){
  const load=useCallback(async()=>{
   setLoading(true);setError('');
   try{
-   const requests:Promise<ApiResult>[]=[]
+   const requests:Promise<import('./lib/api/client').ApiResult>[]=[]
    if(canInbox)requests.push(api('/api/v1/workflow/approval-inbox'))
    if(canViewDefinitions)requests.push(api('/api/v1/workflow/definitions'))
    if(canManageDefinitions&&canSeeRoles)requests.push(api('/api/v1/identity/roles'))
@@ -579,7 +560,7 @@ function App() {
   if(!user)return sessionError?<main className="auth-loading"><h1>Koneksi API belum tersedia</h1><p>{sessionError}</p><button className="back-button" onClick={()=>location.reload()}>Coba lagi</button></main>:<Login onLogin={setUser}/>
   const isOrg=page==='Organisasi'||page==='Master Data'||page==='Keuangan'
   return <div className="app-shell"><aside className="sidebar"><Brand/><div className="workspace-label">WORKSPACE</div><nav aria-label="Navigasi utama">{sections.map(section=><div className="nav-section" key={section}><div className="nav-heading">{section}</div>{nav.filter(item=>item.section===section).map(item=><button className={page===item.label?'nav-item active':'nav-item'} key={item.label} onClick={()=>setPage(item.label)} type="button"><span className="nav-icon">{item.icon}</span>{item.label}</button>)}</div>)}</nav><div className="sidebar-footer"><span className="status-dot"/>Sesi terautentikasi<span className="version">v1</span></div></aside>
-    <main className="main-panel"><header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-separator">/</span><strong>{page}</strong></div><div className="user-context"><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
+    <main className="main-panel"><header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-separator">/</span><strong>{page}</strong></div><div className="user-context"><NotificationCenter canView={user.is_super_admin||user.permissions.includes('notifications.view')}/><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
     <div className="page-content"><div className="page-heading"><div><div className="eyebrow">ERP SINGLE COMPANY</div><h1>{page}</h1><p>{page==='Ringkasan'?'Pusat kendali operasional perusahaan.':'Konfigurasi organisasi dan master data perusahaan.'}</p></div><span className="environment-badge">Lingkungan pengembangan</span></div>
       {page==='Master Data'?<><MasterDataWorkspace user={user}/><CommercialMasterDataWorkspace user={user}/></>:page==='Penjualan'||page==='Pembelian'?<SalesPurchasingWorkspace user={user} page={page}/>:page==='Approval'?<ApprovalWorkspace user={user}/>:isOrg?<OrganizationWorkspace key={page} page={page} user={user}/>:page==='Pengguna & Akses'?<IdentityWorkspace user={user}/>:page==='Ringkasan'?<><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Fondasi ERP sedang disiapkan.</h2><p>Konfigurasi organisasi dan master data kini dapat dikelola melalui menu terkait. Modul transaksi akan diaktifkan mengikuti dependensi bisnis.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Area kerja</h2><p>Pilih modul untuk melanjutkan konfigurasi.</p></div></div><section className="module-grid">{nav.slice(1).map(item=><button className="module-card" key={item.label} onClick={()=>setPage(item.label)}><span className="module-icon">{item.icon}</span><span className="module-name">{item.label}</span><span className="module-status">{['Organisasi','Master Data','Keuangan'].includes(item.label)?'Konfigurasi tersedia':'Belum diimplementasikan'}</span><span className="module-arrow">↗</span></button>)}</section></>:<section className="empty-module"><span className="empty-icon">◫</span><h2>{page} belum tersedia</h2><p>Modul ini belum memiliki proses bisnis atau data produksi. Implementasi mengikuti urutan dependensi pada Development Registry.</p><button className="back-button" onClick={()=>setPage('Ringkasan')}>Kembali ke ringkasan</button></section>}
       <footer className="page-footer"><span>ERP Single Company</span><span>Platform internal · {new Date().getFullYear()}</span></footer>
