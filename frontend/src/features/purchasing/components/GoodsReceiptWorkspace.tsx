@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import { api } from '../../../lib/api/client'
 
 type Row = Record<string, unknown> & { id?: number }
 type ReceiptLine = { purchase_order_item_id: string; product_name: string; remaining: string; qty_received: string }
 
-export function GoodsReceiptWorkspace() {
+export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
   const [orders, setOrders] = useState<Row[]>([])
   const [warehouses, setWarehouses] = useState<Row[]>([])
   const [receipts, setReceipts] = useState<Row[]>([])
@@ -55,7 +56,7 @@ export function GoodsReceiptWorkspace() {
     }).filter(line => Number(line.remaining) > 0))
   }
 
-  async function postReceipt(event: React.FormEvent<HTMLFormElement>) {
+  async function postReceipt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedOrder || lines.length === 0) return
     setBusy(true)
@@ -93,7 +94,7 @@ export function GoodsReceiptWorkspace() {
     </div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
-    <form className="order-form" onSubmit={postReceipt}>
+    {canManage && <form className="order-form" onSubmit={postReceipt}>
       <label>Purchase Order
         <select required value={orderId} onChange={event => selectOrder(event.target.value)}>
           <option value="">Pilih PO yang sudah disetujui</option>
@@ -118,7 +119,7 @@ export function GoodsReceiptWorkspace() {
         </div>)}
       </div>
       <button className="primary-button" disabled={busy || loading || !orderId || !warehouseId || lines.length === 0}>{busy ? 'Memposting...' : 'Posting Goods Receipt'}</button>
-    </form>
+    </form>}
     <div className="data-table-wrap">
       <h3>Riwayat penerimaan</h3>
       <table className="data-table"><thead><tr><th>Nomor GR</th><th>Purchase Order</th><th>Gudang</th><th>Tanggal</th><th>Status</th></tr></thead>
