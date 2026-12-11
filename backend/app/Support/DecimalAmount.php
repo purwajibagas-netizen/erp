@@ -1,0 +1,118 @@
+<?php
+
+namespace App\\Support;
+
+use InvalidArgumentException;
+
+final class DecimalAmount
+{
+    /**
+     * Calculate quantity × unit price × (1 - discount / 100), rounded
+     * half-up to four decimal places without binary floating-point math.
+     */
+    public static function lineTotal(string|int|float $quantity, string|int|float $unitPrice, string|int|float $discountRate = '0'): string
+    {
+        $quantityScaled = self::scaledInteger((string) $quantity, 6);
+        $priceScaled = self::scaledInteger((string) $unitPrice, 4);
+        $discountScaled = self::scaledInteger((string) $discountRate, 4);
+
+        if (self::compare($discountScaled, '1000000') > 0) {
+            throw new InvalidArgumentException('Discount rate cannot exceed 100 percent.');
+        }
+
+        $discountFactor = (string) (1000000 - (int) $discountScaled);
+        $product = self::multiply(self::multiply($quantityScaled, $priceScaled), $discountFactor);
+
+        // qty(6) × price(4) × discount factor(6); result is stored at scale 4.
+        $rounded = self::dividePowerOfTenRounded($product, 12);
+
+        return self::formatScaled($rounded, 4);
+    }
+
+    /** Add non-negative decimal amounts represented at scale 4. */
+    public static function add(string $left, string $right): string
+    {
+        $a = self::scaledInteger($left, 4);
+        $b = self::scaledInteger($right, 4);
+        return self::formatScaled(self::addIntegers($a, $b), 4);
+    }
+
+    private static function scaledInteger(string $value, int $scale): string
+    {
+        $value = trim($value);
+        if (!preg_match('/^\\+?\\d+(?:\\.\\d{1,' . $scale . '})?$/', $value)) {
+            throw new InvalidArgumentException('Invalid decimal value.');
+        }
+
+        $value = ltrim($value, '+');
+        [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '');
+        return self::normalizeInteger($whole . str_pad($fraction, $scale, '0'));
+    }
+
+    private static function normalizeInteger(string $value): string
+    {
+        $value = ltrim($value, '0');
+        return $value === '' ? '0' : $value;
+    }
+
+    private static function compare(string $left, string $right): int
+    {
+        $left = self::normalizeInteger($left);
+        $right = self::normalizeInteger($right);
+        return strlen($left) <=> strlen($right) ?: strcmp($left, $right);
+    }
+
+    private static function addIntegers(string $left, string $right): string
+    {
+        $i = strlen($left) - 1;
+        $j = strlen($right) - 1;
+        $carry = 0;
+        $result = '';
+        while ($i >= 0 || $j >= 0 || $carry > 0) {
+            $sum = ($i >= 0 ? (int) $left[$i--] : 0)
+                + ($j >= 0 ? (int) $right[$j--] : 0) + $carry;
+            $result = ($sum % 10) . $result;
+            $carry = intdiv($sum, 10);
+        }
+        return self::normalizeInteger($result);
+    }
+
+    private static function multiply(string $left, string $right): string
+    {
+        if ($left === '0' || $right === '0') {
+            return '0';
+        }
+        $a = array_reverse(array_map('intval', str_split($left)));
+        $b = array_reverse(array_map('intval', str_split($right)));
+        $digits = array_fill(0, count($a) + count($b), 0);
+
+        foreach ($a as $i => $digitA) {
+            foreach ($b as $j => $digitB) {
+                $digits[$i + $j] += $digitA * $digitB;
+            }
+        }
+        for ($i = 0, $length = count($digits) - 1; $i < $length; $i++) {
+            $digits[$i + 1] += intdiv($digits[$i], 10);
+            $digits[$i] %= 10;
+        }
+        return self::normalizeInteger(implode('', array_reverse($digits)));
+    }
+
+    private static function dividePowerOfTenRounded(string $value, int $power): string
+    {
+        $value = str_pad($value, $power + 1, '0', STR_PAD_LEFT);
+        $cut = strlen($value) - $power;
+        $quotient = substr($value, 0, $cut);
+        $firstDiscardedDigit = (int) $value[$cut];
+        if ($firstDiscardedDigit >= 5) {
+            $quotient = self::addIntegers($quotient, '1');
+        }
+        return self::normalizeInteger($quotient);
+    }
+
+    private static function formatScaled(string $value, int $scale): string
+    {
+        $value = str_pad(self::normalizeInteger($value), $scale + 1, '0', STR_PAD_LEFT);
+        return substr($value, 0, -$scale) . '.' . substr($value, -$scale);
+    }
+}
