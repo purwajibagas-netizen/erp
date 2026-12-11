@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { api } from '../../../lib/api/client'
 import './inventory.css'
 
@@ -54,7 +55,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
   }, [canManage])
 
   const onProductChange = (productId: string) => setAdjustment(value => ({ ...value, product_id: productId, variant_id: '' }))
-  async function submitAdjustment(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
       await api('/api/v1/inventory/adjustments', {
