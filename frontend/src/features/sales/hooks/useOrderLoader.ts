@@ -1,5 +1,5 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react'
-import type { Row } from '../types/sales-purchasing'
+import type { Row } from '../types/order'
 import { api } from '../../../lib/api/client'
 
 type LoaderArgs = {
