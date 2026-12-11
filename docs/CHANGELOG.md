@@ -4,6 +4,17 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+### CHG-SS-001 — Idempotency and transactional outbox foundation
+
+- Added additive `idempotency_keys` and `outbox_messages` tables.
+- Added `IdempotencyMiddleware` to Sales Order and Purchase Order creation. The endpoints require an `Idempotency-Key`; successful responses are replayed for the same authenticated user, route and request payload, while payload mismatch returns HTTP 409. A five-minute processing lease permits recovery from abandoned in-progress requests.
+- Added transactional outbox records for `SalesOrderDraftCreated` and `PurchaseOrderDraftCreated`; the rows are inserted in the same database transaction as their order header and lines.
+- Added `php artisan outbox:publish` with claim leasing, event dispatch, failure recording and exponential retry. Delivery is at-least-once; consumers must deduplicate using `event_id`.
+- Added feature coverage for idempotent replay, payload mismatch, order/outbox atomic persistence and outbox dispatch.
+- Verification: CI run `48827542121` passed 49 Laravel tests / 264 assertions; React lint and production build passed.
+- MariaDB runtime, production queue/worker scheduling, notification delivery, workflow/approval, and private attachment authorization remain outstanding.
+
+
 ### CHG-SP-002 — Branch-scope regression test isolation
 
 - Corrected the multi-item order authorization test to clear cached authentication guards before switching from the order creator to a second, unauthorized user. The controller's branch authorization check was already present; the test had retained the first resolved identity across the two requests.
