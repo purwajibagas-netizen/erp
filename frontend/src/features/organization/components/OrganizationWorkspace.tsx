@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, Profile, Field } from '../types/organization'
+import { useOrganizationLoader } from '../hooks/useOrganizationLoader'
 import { modules } from '../config/organizationModules'
 import { api } from '../../../lib/api/client'
 
@@ -24,25 +25,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
   const allowed=(permission:string)=>user.is_super_admin||user.permissions.includes(permission)
   const config=modules[tab]
   const canManage=config?allowed(config.manage):allowed('organization.profile.manage')
-  const load=useCallback(async()=>{
-    setLoading(true);setError('');setNotice('')
-    try{
-      if(tab==='profile'){
-        const result=await api('/api/v1/organization/profile')
-        setProfile(((result.data as {profile:Profile}).profile)??{})
-      }else if(tab==='periods'||tab==='years'){
-        const result=await api(`/api/v1/organization/financial-years?page=${pageNumber}`)
-        setRows(Array.isArray(result.data)?result.data as Row[]:[])
-        setPagination(result.meta?.pagination??{current_page:1,last_page:1,total:0})
-      }else if(config){
-        const result=await api(`${config.endpoint}?page=${pageNumber}`)
-        setRows(Array.isArray(result.data)?result.data as Row[]:[])
-        setPagination(result.meta?.pagination??{current_page:1,last_page:1,total:0})
-      }
-    }catch(cause){setError(cause instanceof Error?cause.message:'Gagal memuat data.')}
-    finally{setLoading(false)}
-  },[tab,config,pageNumber])
-  useEffect(()=>{void load()},[load])
+  const load=useOrganizationLoader({tab,pageNumber,config,setProfile,setRows,setPagination,setLoading,setError,setNotice})
   useEffect(()=>{
     if(!['warehouses','rates','profile'].includes(tab))return
     let active=true
