@@ -73,3 +73,11 @@ All material repository changes are recorded here. This log does not replace the
 - Updated the UI to show only roles and permissions the current administrator may delegate.
 - Aligned branch creation controls in the UI with the super-administrator-only backend policy.
 - CI run `48794361247` passed: 30 Laravel tests / 102 assertions, React lint, and production build.
+
+### CHG-MD-001 — Master Data catalog foundation
+- Added additive schema for hierarchical product categories, brands, units, effective-dated global unit conversions, products, variants, barcodes, product-specific UOM conversions, and batch tracking configuration.
+- Added protected paginated APIs for category/brand/unit/product reads and creation/update; global UOM conversion creation; product variant/barcode and product UOM conversion creation; batch configuration update.
+- Added validation for unique master codes/SKUs/barcodes, positive conversion factors, compatible unit types, product type/tracking compatibility, and product-base-unit conversion relationships.
+- Added React Master Data workspace for product/category/brand/unit/global UOM conversion listing and creation.
+- Costing configuration remains intentionally deferred pending DEC-001 (Finance + Inventory decision). No stock ledger, balance, reservation, valuation or posting API is claimed in this milestone.
+- CI run `48795511805` passed: 34 Laravel tests / 115 assertions; React lint and production build passed. Browser end-to-end and MariaDB compatibility remain unverified.
