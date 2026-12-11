@@ -142,3 +142,11 @@
 - Added `notifications.view` permission.
 - Automated schedule runs the existing outbox publisher and notification consumer every minute; deployment still needs Laravel scheduler invocation (`schedule:run` via cron or an equivalent long-running scheduler).
 - Feature tests added; CI result pending. The consumer currently handles approval events only; email/push delivery and frontend notification UI remain out of scope.
+
+### CHG-FE-001 — Feature-based Notification UI and frontend folder convention
+
+- Notification center integrated into authenticated topbar and hidden when `notifications.view` is absent (except super administrator).
+- Supports all/unread filter, unread count, refresh, mark-as-read, loading, empty, error and responsive states.
+- Feature files isolated under `frontend/src/features/notifications/`; shared HTTP transport is `frontend/src/lib/api/client.ts`.
+- `docs/FRONTEND_ARCHITECTURE.md` now makes per-module/per-feature folders mandatory for new work. Existing monolithic workspaces will be extracted incrementally; no mass refactor was performed.
+- CI verification pending. Browser E2E remains outstanding.
