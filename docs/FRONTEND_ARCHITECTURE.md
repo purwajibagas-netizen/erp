@@ -133,3 +133,14 @@ Setelah workspace dipisahkan, setiap fitur inti mulai memiliki batas internal ya
 - `components/` untuk komposisi UI fitur.
 
 Pada batch ini, Organization, Master Data, Commercial Master Data, Identity, dan Sales/Purchasing sudah memiliki pemisahan tipe; Master Data, Commercial Master Data, Identity, dan Sales/Purchasing memiliki endpoint map terpisah; konfigurasi modul Organization dipindahkan ke `config/`; style Identity dan Sales/Purchasing dipindahkan ke folder masing-masing. Hook extraction akan dilakukan ketika state/data-loading dapat dipisah tanpa mengubah lifecycle dan request ordering.
+
+
+## Custom hooks untuk server-state loading
+
+Batch berikutnya memisahkan orkestrasi pemuatan data dari workspace pada tiga fitur:
+
+- `features/master-data/hooks/useMasterDataLoader.ts`
+- `features/commercial-master-data/hooks/useCommercialMasterDataLoader.ts`
+- `features/identity/hooks/useIdentityLoader.ts`
+
+Hook mempertahankan endpoint, parsing response, kondisi permission, pesan error, dan urutan request yang telah ada. Workspace tetap memiliki local UI state dan aksi mutasi/form. Pola ini merupakan tahap transisi; setter state masih diinjeksi dari workspace agar lifecycle dan bentuk data tidak berubah. Pemisahan ke server-state cache/query belum dilakukan karena repository saat ini belum menetapkan library/cache strategy yang terverifikasi.
