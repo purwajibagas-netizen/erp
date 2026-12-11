@@ -176,6 +176,26 @@ class MasterDataApiTest extends TestCase
         $this->assertDatabaseHas('suppliers', ['id' => $supplier['id'], 'name' => 'Updated Supplier', 'is_active' => false]);
     }
 
+    public function test_supplier_product_attributes_can_be_updated_and_preferred_status_is_scoped_to_product(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $group = $this->postJson('/api/v1/master-data/supplier-groups', ['code' => 'UPD-GRP', 'name' => 'Update Group'])->assertCreated()->json('data.group');
+        $supplierOne = $this->postJson('/api/v1/master-data/suppliers', ['code' => 'UPD-SUP-1', 'name' => 'Supplier One', 'supplier_group_id' => $group['id']])->assertCreated()->json('data.supplier');
+        $supplierTwo = $this->postJson('/api/v1/master-data/suppliers', ['code' => 'UPD-SUP-2', 'name' => 'Supplier Two', 'supplier_group_id' => $group['id']])->assertCreated()->json('data.supplier');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'UPD-CAT', 'name' => 'Update Category'])->assertCreated()->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'UPD-PCS', 'name' => 'Pieces', 'unit_type' => 'quantity'])->assertCreated()->json('data.unit');
+        $product = $this->postJson('/api/v1/master-data/products', ['code' => 'UPD-PROD', 'name' => 'Update Product', 'category_id' => $category['id'], 'product_type' => 'stock', 'base_unit_id' => $unit['id']])->assertCreated()->json('data.product');
+
+        $first = $this->postJson('/api/v1/master-data/supplier-products', ['supplier_id' => $supplierOne['id'], 'product_id' => $product['id'], 'supplier_sku' => 'SKU-1', 'last_price' => 10, 'lead_time_days' => 2, 'min_order_qty' => 1, 'is_preferred' => true])->assertCreated()->json('data.supplier_product');
+        $second = $this->postJson('/api/v1/master-data/supplier-products', ['supplier_id' => $supplierTwo['id'], 'product_id' => $product['id'], 'supplier_sku' => 'SKU-2', 'last_price' => 12, 'lead_time_days' => 3, 'min_order_qty' => 2])->assertCreated()->json('data.supplier_product');
+
+        $this->patchJson('/api/v1/master-data/supplier-products/'.$second['id'], ['supplier_sku' => 'SKU-2-UPDATED', 'last_price' => 11.5, 'is_preferred' => true])
+            ->assertOk()->assertJsonPath('data.supplier_product.supplier_sku', 'SKU-2-UPDATED')
+            ->assertJsonPath('data.supplier_product.is_preferred', true);
+        $this->assertDatabaseHas('supplier_products', ['id' => $first['id'], 'is_preferred' => false]);
+        $this->assertDatabaseHas('supplier_products', ['id' => $second['id'], 'supplier_sku' => 'SKU-2-UPDATED', 'is_preferred' => true]);
+    }
+
     public function test_preferred_supplier_is_unique_per_product_not_per_supplier(): void
     {
         $this->actingAs($this->superAdmin(), 'web');
