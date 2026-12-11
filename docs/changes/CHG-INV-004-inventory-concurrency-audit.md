@@ -49,8 +49,10 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 - Added `IdempotencyMiddlewareAtomicityTest` to verify rollback of both a downstream business write and the key claim when the controller throws, and to verify payload mismatch returns HTTP 409.
 
 ### Remaining verification
-- Run MariaDB 10.11 and SQLite suites to verify nested transaction behavior on supported drivers.
-- Add independent-process same-key concurrency and process-termination tests. The current exception test verifies transaction rollback, not an actual OS process kill at the commit boundary.
+- MariaDB 10.11 and SQLite suites have passed on CI for the current middleware and test changes.
+- Added `MariaDbIdempotencyClaimConcurrencyTest`: two independent PHP processes/connections contend for the same unique idempotency key; the second connection must observe the first transaction's completed response after commit.
+- This test exercises the database unique-key/transaction serialization primitive, not a full HTTP middleware request from two application worker processes.
+- Hard process-termination testing at the commit boundary remains outstanding.
 
 ## API concurrency test acceptance criteria
 
