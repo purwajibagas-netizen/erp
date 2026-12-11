@@ -112,6 +112,49 @@ class MasterDataApiTest extends TestCase
         $this->postJson('/api/v1/master-data/products/'.$product['id'].'/uom-conversions', $payload)->assertUnprocessable();
     }
 
+    public function test_customer_supplier_and_commercial_master_data_workflows(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $customerGroup = $this->postJson('/api/v1/master-data/customer-groups', ['code' => 'RETAIL', 'name' => 'Retail'])->assertCreated()->json('data.group');
+        $supplierGroup = $this->postJson('/api/v1/master-data/supplier-groups', ['code' => 'LOCAL', 'name' => 'Supplier Lokal'])->assertCreated()->json('data.group');
+        $customer = $this->postJson('/api/v1/master-data/customers', [
+            'code' => 'CUST-001', 'name' => 'Pelanggan Satu', 'customer_group_id' => $customerGroup['id'],
+            'credit_limit' => 1000000, 'payment_terms_days' => '30',
+        ])->assertCreated()->json('data.customer');
+        $supplier = $this->postJson('/api/v1/master-data/suppliers', [
+            'code' => 'SUP-001', 'name' => 'Supplier Satu', 'supplier_group_id' => $supplierGroup['id'],
+            'payment_terms_days' => '14',
+        ])->assertCreated()->json('data.supplier');
+
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'SALEABLE', 'name' => 'Barang Jual'])->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'PCS4', 'name' => 'Pieces', 'unit_type' => 'quantity'])->json('data.unit');
+        $product = $this->postJson('/api/v1/master-data/products', [
+            'code' => 'SALE-01', 'name' => 'Produk Jual', 'category_id' => $category['id'],
+            'product_type' => 'stock', 'base_unit_id' => $unit['id'],
+        ])->json('data.product');
+
+        $this->postJson('/api/v1/master-data/supplier-products', [
+            'supplier_id' => $supplier['id'], 'product_id' => $product['id'], 'supplier_sku' => 'SUP-SALE-01',
+            'last_price' => 125.5, 'lead_time_days' => 5, 'min_order_qty' => 10, 'is_preferred' => true,
+        ])->assertCreated()->assertJsonPath('data.supplier_product.is_preferred', true);
+
+        $currency = $this->postJson('/api/v1/organization/currencies', ['code' => 'IDR', 'name' => 'Rupiah', 'symbol' => 'Rp'])->assertCreated()->json('data');
+        $priceList = $this->postJson('/api/v1/master-data/price-lists', [
+            'code' => 'RETAIL-IDR', 'name' => 'Harga Retail IDR', 'currency_id' => $currency['id'],
+            'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31',
+        ])->assertCreated()->json('data.price_list');
+        $this->postJson('/api/v1/master-data/price-lists/'.$priceList['id'].'/items', [
+            'product_id' => $product['id'], 'unit_id' => $unit['id'], 'min_qty' => 1,
+            'unit_price' => 250, 'discount_rate' => 0.05,
+        ])->assertCreated()->assertJsonPath('data.item.unit_price', '250.000000');
+
+        $this->getJson('/api/v1/master-data/customers')->assertOk()->assertJsonPath('data.0.code', 'CUST-001');
+        $this->getJson('/api/v1/master-data/suppliers')->assertOk()->assertJsonPath('data.0.code', 'SUP-001');
+        $this->getJson('/api/v1/master-data/supplier-products')->assertOk()->assertJsonPath('data.0.supplier_sku', 'SUP-SALE-01');
+        $this->getJson('/api/v1/master-data/price-lists')->assertOk()->assertJsonPath('data.0.code', 'RETAIL-IDR');
+        $this->assertDatabaseHas('customers', ['id' => $customer['id'], 'credit_limit' => 1000000]);
+    }
+
     public function test_non_stock_product_cannot_enable_inventory_tracking(): void
     {
         $this->actingAs($this->superAdmin(), 'web');
