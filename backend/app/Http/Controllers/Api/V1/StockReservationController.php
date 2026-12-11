@@ -9,9 +9,45 @@ use App\Services\Inventory\StockReservationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class StockReservationController extends Controller
 {
+    public function index(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.view');
+        $query = StockReservation::query()
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name'])
+            ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
+
+        if ($request->filled('sales_order_id')) {
+            $query->where('source_type', 'sales_order')
+                ->where('source_id', $request->integer('sales_order_id'));
+        }
+        if ($request->filled('warehouse_id')) {
+            $query->where('warehouse_id', $request->integer('warehouse_id'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        $reservations = $query->latest('id')->paginate(50);
+
+        return response()->json([
+            'success' => true,
+            'data' => $reservations->items(),
+            'meta' => [
+                'pagination' => [
+                    'current_page' => $reservations->currentPage(),
+                    'per_page' => $reservations->perPage(),
+                    'last_page' => $reservations->lastPage(),
+                    'total' => $reservations->total(),
+                ],
+                'timestamp' => now()->toISOString(),
+            ],
+        ]);
+    }
+
     public function store(Request $request, StockReservationService $service): JsonResponse
     {
         Gate::authorize('inventory.stock.reserve');
