@@ -26,6 +26,12 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'organization.financial-periods.manage', 'name' => 'Mengelola periode keuangan', 'module' => 'organization'],
             ['code' => 'organization.exchange-rates.view', 'name' => 'Melihat kurs mata uang', 'module' => 'organization'],
             ['code' => 'organization.exchange-rates.manage', 'name' => 'Mengelola kurs mata uang', 'module' => 'organization'],
+            ['code' => 'master-data.catalog.view', 'name' => 'Melihat kategori dan merek', 'module' => 'master-data'],
+            ['code' => 'master-data.catalog.manage', 'name' => 'Mengelola kategori dan merek', 'module' => 'master-data'],
+            ['code' => 'master-data.units.view', 'name' => 'Melihat satuan dan konversi', 'module' => 'master-data'],
+            ['code' => 'master-data.units.manage', 'name' => 'Mengelola satuan dan konversi', 'module' => 'master-data'],
+            ['code' => 'master-data.products.view', 'name' => 'Melihat produk', 'module' => 'master-data'],
+            ['code' => 'master-data.products.manage', 'name' => 'Mengelola produk', 'module' => 'master-data'],
         ];
 
         foreach ($permissions as $permission) {
