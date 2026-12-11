@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\StockBalance;
+use App\Models\StockLedger;
+use App\Models\Warehouse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class InventoryController extends Controller
+{
+    public function balances(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.view');
+        $query = StockBalance::query()
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name,base_unit_id', 'variant:id,sku,variant_name'])
+            ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
+
+        if ($request->filled('warehouse_id')) {
+            $query->where('warehouse_id', $request->integer('warehouse_id'));
+        }
+        if ($request->filled('product_id')) {
+            $query->where('product_id', $request->integer('product_id'));
+        }
+
+        return $this->success($query->orderBy('warehouse_id')->orderBy('product_id')->paginate(50));
+    }
+
+    public function ledger(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.view');
+        $query = StockLedger::query()
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'creator:id,name'])
+            ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
+
+        if ($request->filled('warehouse_id')) {
+            $query->where('warehouse_id', $request->integer('warehouse_id'));
+        }
+        if ($request->filled('product_id')) {
+            $query->where('product_id', $request->integer('product_id'));
+        }
+
+        return $this->success($query->latest('id')->paginate(50));
+    }
+
+    public function adjust(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.manage');
+        $data = $request->validate([
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'direction' => ['required', 'in:in,out'],
+            'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+            'source_reference' => ['nullable', 'string', 'max:100'],
+            'occurred_at' => ['sometimes', 'date'],
+        ]);
+
+        abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
+
+        $ledger = DB::transaction(function () use ($data, $request): StockLedger {
+            // Serialize movements per warehouse to avoid lost updates and duplicate balance creation.
+            $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($data['warehouse_id']);
+            $product = Product::query()->lockForUpdate()->findOrFail($data['product_id']);
+
+            if (!$warehouse->is_active || !$warehouse->branch->is_active || !$product->is_active || !$product->is_stock_item) {
+                throw ValidationException::withMessages(['product_id' => 'Gudang, cabang, dan produk stok harus aktif.']);
+            }
+            if ($product->tracking_type !== 'none') {
+                throw ValidationException::withMessages(['product_id' => 'Produk dengan pelacakan batch/serial belum dapat disesuaikan melalui endpoint ini.']);
+            }
+
+            $variantId = $data['variant_id'] ?? null;
+            if ($variantId !== null) {
+                $variant = ProductVariant::query()->whereKey($variantId)->where('product_id', $product->id)->where('is_active', true)->first();
+                if (!$variant) {
+                    throw ValidationException::withMessages(['variant_id' => 'Varian tidak aktif atau bukan milik produk yang dipilih.']);
+                }
+            }
+
+            $balance = StockBalance::query()->where('warehouse_id', $warehouse->id)
+                ->where('product_id', $product->id)->where('variant_key', $variantId ?? 0)
+                ->lockForUpdate()->first();
+
+            if (!$balance) {
+                $balance = StockBalance::query()->create([
+                    'warehouse_id' => $warehouse->id,
+                    'product_id' => $product->id,
+                    'variant_id' => $variantId,
+                    'variant_key' => $variantId ?? 0,
+                    'on_hand' => '0.000000',
+                ]);
+            }
+
+            $quantity = $data['quantity'];
+            if ($data['direction'] === 'out') {
+                $updated = StockBalance::query()->whereKey($balance->id)->where('on_hand', '>=', $quantity)->decrement('on_hand', $quantity);
+                if ($updated !== 1) {
+                    throw ValidationException::withMessages(['quantity' => 'Stok tidak mencukupi untuk pengeluaran ini.']);
+                }
+                $movementType = 'adjustment_out';
+                $delta = '-'.$quantity;
+            } else {
+                $balance->increment('on_hand', $quantity);
+                $movementType = 'adjustment_in';
+                $delta = $quantity;
+            }
+
+            return StockLedger::query()->create([
+                'event_id' => (string) Str::uuid(),
+                'warehouse_id' => $warehouse->id,
+                'product_id' => $product->id,
+                'variant_id' => $variantId,
+                'movement_type' => $movementType,
+                'quantity_delta' => $delta,
+                'source_type' => 'manual_adjustment',
+                'source_reference' => $data['source_reference'] ?? null,
+                'reason' => $data['reason'],
+                'created_by' => $request->user()->id,
+                'occurred_at' => $data['occurred_at'] ?? now(),
+            ]);
+        }, 3);
+
+        return $this->success(['stock_movement' => $ledger->load(['warehouse:id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name'])], 201);
+    }
+}
