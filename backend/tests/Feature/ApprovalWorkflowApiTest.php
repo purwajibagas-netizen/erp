@@ -200,7 +200,7 @@ class ApprovalWorkflowApiTest extends TestCase
         try {
             $version->update(['status' => 'draft']);
             $this->fail('Published workflow version mutation should be blocked.');
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             $this->assertStringContainsString('immutable', $exception->getMessage());
         }
 
@@ -208,7 +208,7 @@ class ApprovalWorkflowApiTest extends TestCase
         try {
             $step->update(['name' => 'Changed after publish']);
             $this->fail('Published workflow step mutation should be blocked.');
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             $this->assertStringContainsString('immutable', $exception->getMessage());
         }
     }
