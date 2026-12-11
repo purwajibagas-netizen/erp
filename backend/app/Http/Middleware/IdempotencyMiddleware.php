@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -40,6 +39,7 @@ class IdempotencyMiddleware
             'scope_key' => $scopeKey,
             'idempotency_key' => $key,
             'request_hash' => $requestHash,
+            'processing_started_at' => $now,
             'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
             'created_at' => $now,
             'updated_at' => $now,
@@ -61,17 +61,29 @@ class IdempotencyMiddleware
             }
 
             if ($record->completed_at === null || $record->response_status === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Permintaan dengan Idempotency-Key sedang diproses.',
-                ], 409);
-            }
+                $reclaimed = DB::table('idempotency_keys')
+                    ->where('scope_key', $scopeKey)
+                    ->where('idempotency_key', $key)
+                    ->whereNull('completed_at')
+                    ->where('processing_started_at', '<=', $now->copy()->subMinutes(5))
+                    ->update([
+                        'processing_started_at' => $now,
+                        'updated_at' => $now,
+                    ]);
 
-            return response(
-                $record->response_body ?? '',
-                (int) $record->response_status,
-                (array) ($record->response_headers ? json_decode($record->response_headers, true) : []),
-            );
+                if ($reclaimed === 0) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Permintaan dengan Idempotency-Key sedang diproses.',
+                    ], 409);
+                }
+            } else {
+                return response(
+                    $record->response_body ?? '',
+                    (int) $record->response_status,
+                    (array) ($record->response_headers ? json_decode($record->response_headers, true) : []),
+                );
+            }
         }
 
         try {
@@ -111,10 +123,6 @@ class IdempotencyMiddleware
                 'completed_at' => now(),
                 'updated_at' => now(),
             ]);
-
-        if (! $response->headers->has('X-Request-ID')) {
-            $response->headers->set('X-Request-ID', (string) Str::uuid());
-        }
 
         return $response;
     }
