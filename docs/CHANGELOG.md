@@ -212,3 +212,10 @@ All material repository changes are recorded here. This log does not replace the
 - Scheduled `outbox:publish` and `notifications:consume` every minute with overlap prevention.
 - Added feature coverage for duplicate consumption, inactive approver filtering, submitter updates, and next-approver notification routing.
 - Verification is pending for this milestone. MariaDB concurrency, production scheduler/cron operation, and browser notification UI are not yet verified.
+### CHG-FE-001 — Feature-based Notification UI
+
+- Added a notification center in the authenticated topbar, visible only when the user has `notifications.view` or is a super administrator.
+- Added all/unread filters, unread count, refresh, timestamp formatting, document reference, mark-as-read action, loading/empty/error states, keyboard Escape dismissal, and responsive popover layout.
+- Isolated notification API, types, component and CSS in `frontend/src/features/notifications/`; extracted the shared transport client to `frontend/src/lib/api/client.ts`.
+- Added `docs/FRONTEND_ARCHITECTURE.md` to formalize the rule that each module/feature owns its own folder and feature-specific files. Legacy workspace extraction is staged, not a mass refactor.
+- CI verification pending for this commit. Browser E2E and MariaDB remain outstanding.
