@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\MasterDataController;
 use App\Http\Controllers\Api\V1\CommercialMasterDataController;
+use App\Http\Controllers\Api\V1\SalesPurchasingOrderController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
