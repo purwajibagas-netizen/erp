@@ -26,21 +26,23 @@
 | 02 | Core & Organization — initial schema and organization APIs | Company profile, currencies, exchange rates, branches, warehouses, financial years and periods | FOUNDATION COMPLETED | Initial migration and Eloquent models | Protected profile/branch/warehouse/currency/exchange-rate/year/period APIs | Organization/profile, branch, warehouse, currency, exchange-rate, financial-year and period screens; profile update, branch/warehouse/currency edit, reference dropdowns, server pagination | API milestone CI `48738185804`; UI refinement CI `48790829152` passed: Laravel tests, React lint and production build | Browser integration; MariaDB verification; add exchange-rate/financial-year update only after API semantics are designed; add period close/reopen only with audit/posting controls |
 | 02 | Core & Organization — document numbering | Sequence scope, reset behavior, atomic allocation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Define document types, reset scope and locking/concurrency tests |
 | 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | COMPLETED | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Login screen and session-aware shell | CI run `48737055739`: Laravel 16 tests / 52 assertions; React lint/build passed | Configure real domain and MariaDB in deployment |
-| 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | FOUNDATION COMPLETED | RBAC and scope pivots; permission catalog seeder | Gate integration, permission checks, branch/warehouse scope checks, initial-admin CLI | Login identity displayed; management UI not started | CI run `48737055739`: authorization, seeder and provisioning tests passed | Build protected user/role/scope management APIs and screens |
+| 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | ADMINISTRATION FOUNDATION COMPLETED | Existing RBAC/scope pivots reused | Protected user, role, permission-catalog and scope-assignment APIs; protected custom-role CRUD | React administration workspace for users, roles, permissions and branch/warehouse assignments; CI run `48793896161`: 29 Laravel tests / 100 assertions, lint and production build passed | Browser integration; MariaDB verification; audit role-manager assignment policy and session refresh after role changes |
 
 ## Identity & Authorization design notes
 
 - Sanctum dependency is locked in `backend/composer.lock` at the version resolved by Composer CI.
 - `php artisan erp:admin:create` creates the first super administrator only while the users table is empty; credentials are entered interactively and are not committed to source control.
 - The default database seeder creates a permission catalog only; it no longer creates a demo user.
-- Permission catalog includes identity administration and organization read/manage capabilities. No role assignment or user management endpoint is exposed yet.
+- Permission catalog includes identity administration and organization read/manage capabilities. Protected user and role administration APIs now exist under `/api/v1/identity`; permissions are a read-only catalog, while custom roles can be created/updated. System roles cannot be edited through these APIs.
+- User administration supports role assignment and explicit branch/warehouse assignments. A warehouse assignment must belong to one of the user's assigned branches. Only super administrators may grant the super-admin role; the last active super administrator cannot be demoted or deactivated.
+- Branch creation is restricted to super administrators; branch managers retain only branch-scoped update access. This prevents a scoped branch manager from creating an unrestricted company-wide branch.
 
 - First-party SPA authentication uses Laravel Sanctum stateful cookie sessions; API bearer tokens are not used by the ERP browser frontend.
 - SPA and API must share the same top-level domain. For separate subdomains, configure stateful domains, CORS credential origins, and cookie domain at deployment.
 - Login is rate-limited by normalized email and source IP; inactive users cannot log in.
 - No public registration endpoint exists. Initial administrator provisioning must be performed through a controlled operator process, not a default password or seeded credential.
 - RBAC uses roles and permission codes; `Gate::before` grants super-admin bypass. Branch and warehouse access are explicit user assignments; branch access includes warehouses belonging to that branch.
-- Sensitive administration APIs and frontend screens are not exposed until the initial administrator provisioning process and management policies are implemented.
+- Identity administration endpoints and screens are now exposed behind `identity.users.*` and `identity.roles.*` permissions. Initial administrator provisioning remains a controlled console-only operation.
 
 ## Core & Organization design notes
 
