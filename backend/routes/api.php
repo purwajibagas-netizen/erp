@@ -34,7 +34,7 @@ Route::prefix('auth')->name('api.auth.')->group(function (): void {
     });
 });
 
-Route::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
+Route::middleware('auth:sanctum')->prefix('identity')->name('api.identity.')->group(function (): void {\n    Route::get('/users', [UserController::class, 'index'])->name('users.index');\n    Route::post('/users', [UserController::class, 'store'])->name('users.store');\n    Route::get('/users/{user}', [UserController::class, 'show'])->whereNumber('user')->name('users.show');\n    Route::patch('/users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update');\n    Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');\n    Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');\n    Route::get('/permissions', [RoleController::class, 'permissions'])->name('permissions.index');\n    Route::patch('/roles/{role}', [RoleController::class, 'update'])->whereNumber('role')->name('roles.update');\n});\n\nRoute::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
     Route::get('/profile', [CompanyProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [CompanyProfileController::class, 'update'])->name('profile.update');
 
