@@ -16,6 +16,7 @@ The following create endpoints require an `Idempotency-Key` header containing 8â
 
 - `POST /api/v1/sales/orders`
 - `POST /api/v1/purchasing/orders`
+- `POST /api/v1/sales/orders/{salesOrder}/reserve`
 - `POST /api/v1/inventory/reservations`
 - `POST /api/v1/inventory/reservations/{reservation}/release`
 
