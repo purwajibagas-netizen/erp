@@ -36,6 +36,7 @@ return new class extends Migration
             $table->foreignId('permission_id')->constrained()->cascadeOnDelete();
             $table->foreignId('role_id')->constrained()->cascadeOnDelete();
             $table->primary(['permission_id', 'role_id']);
+            $table->timestamps();
         });
 
         Schema::create('role_user', function (Blueprint $table): void {
