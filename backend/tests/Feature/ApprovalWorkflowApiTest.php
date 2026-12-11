@@ -44,7 +44,7 @@ class ApprovalWorkflowApiTest extends TestCase
         ]);
         $version = $definition->versions()->create([
             'version_no' => 1,
-            'status' => 'published',
+            'status' => 'draft',
             'prevent_self_approval' => true,
             'created_by' => $creator->id,
             'published_by' => $creator->id,
@@ -59,6 +59,7 @@ class ApprovalWorkflowApiTest extends TestCase
             'branch_id' => $branch->id,
             'is_required' => true,
         ]);
+        $version->update(['status' => 'published', 'published_by' => $creator->id, 'published_at' => now()]);
 
         return $version;
     }
