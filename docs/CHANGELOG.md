@@ -10,7 +10,7 @@ All material repository changes are recorded here. This log does not replace the
 - The endpoint verifies that the item belongs to the requested price list and validates the effective product/variant and product/unit-type relationships on partial updates.
 - Added feature coverage for successful updates, invalid product references and cross-price-list item access.
 - Added item editing to the commercial master data UI. Duplicate-item and quantity-tier overlap policies remain unspecified and are not enforced.
-- CI verification is pending; MariaDB runtime and browser end-to-end verification remain outstanding.
+- CI run `48810845980` passed: 42 Laravel tests / 227 assertions, React lint and production build. MariaDB runtime and browser end-to-end verification remain outstanding.
 
 ### CHG-MD-007 — Customer price list header update
 - Added protected `PATCH /api/v1/master-data/price-lists/{priceList}` with partial updates for code, name, currency, validity dates and active status.
