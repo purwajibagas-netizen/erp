@@ -63,8 +63,8 @@ class MultiItemOrdersApiTest extends TestCase
             'branch_id'=>$refs['branch']->id,'customer_id'=>$refs['customer']->id,
             'order_date'=>'2026-12-11','currency_id'=>$refs['currency']->id,
             'items'=>[
-                ['product_id'=>$refs['products'][0]->id,'qty_ordered'=>2,'unit_id'=>$refs['unit']->id,'unit_price'=>100],
-                ['product_id'=>$refs['products'][1]->id,'qty_ordered'=>3,'unit_id'=>$refs['unit']->id,'unit_price'=>50,'discount_rate'=>10],
+                ['product_id'=>$refs['products'][0]->id,'qty_ordered'=>'2','unit_id'=>$refs['unit']->id,'unit_price'=>'100'],
+                ['product_id'=>$refs['products'][1]->id,'qty_ordered'=>'3','unit_id'=>$refs['unit']->id,'unit_price'=>'50','discount_rate'=>'10'],
             ],
         ])->assertCreated()->assertJsonCount(2,'data.sales_order.items')->assertJsonPath('data.sales_order.subtotal','335.0000');
         $this->assertDatabaseCount('sales_orders',1);
@@ -80,8 +80,8 @@ class MultiItemOrdersApiTest extends TestCase
             'branch_id'=>$refs['branch']->id,'supplier_id'=>$refs['supplier']->id,
             'order_date'=>'2026-12-11','expected_date'=>'2026-12-15','currency_id'=>$refs['currency']->id,
             'items'=>[
-                ['product_id'=>$refs['products'][0]->id,'qty_ordered'=>2,'unit_id'=>$refs['unit']->id,'unit_price'=>100],
-                ['product_id'=>$refs['products'][1]->id,'qty_ordered'=>3,'unit_id'=>$refs['unit']->id,'unit_price'=>50],
+                ['product_id'=>$refs['products'][0]->id,'qty_ordered'=>'2','unit_id'=>$refs['unit']->id,'unit_price'=>'100'],
+                ['product_id'=>$refs['products'][1]->id,'qty_ordered'=>'3','unit_id'=>$refs['unit']->id,'unit_price'=>'50'],
             ],
         ])->assertCreated()->assertJsonCount(2,'data.purchase_order.items')->assertJsonPath('data.purchase_order.subtotal','350.0000');
         $this->assertDatabaseCount('purchase_orders',1);
