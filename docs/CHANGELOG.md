@@ -140,3 +140,12 @@ All material repository changes are recorded here. This log does not replace the
 - Added feature coverage for updating relationship attributes and moving the preferred flag to another supplier for the same product.
 - Verification: GitHub Actions run 48808500604 passed Laravel tests and React lint/build. MariaDB runtime and browser end-to-end verification remain pending.
 - Customer price-list duplicate/overlap rules were not added: the source schema describes the item index but does not define a uniqueness or tier-overlap policy.
+
+
+## CHG-SP-001 — Multi-item Sales Order and Purchase Order foundation
+
+- Added additive header/detail schema and Eloquent models for Sales Orders and Purchase Orders; each document supports multiple lines with unique line numbers.
+- Added permission-protected draft create/list APIs with branch access checks, product/unit/variant validation, backend line/subtotal calculation, and atomic persistence of header plus all items.
+- Added dedicated `sales.orders.*` and `purchasing.orders.*` permissions and feature tests for multi-item persistence and empty-line rejection.
+- Draft identifiers use UUID-backed temporary document numbers; final document numbering remains deferred. Tax remains zero pending DEC-003. Posting, approvals, reservations, delivery/receipt and invoice matching are out of scope.
+- Verification pending: CI, MariaDB runtime and browser E2E. Frontend item-grid not yet implemented.
