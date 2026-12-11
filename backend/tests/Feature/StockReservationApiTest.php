@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\Currency;
+use App\Models\Customer;
+use App\Models\CustomerGroup;
+use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Role;
+use App\Models\StockBalance;
+use App\Models\Unit;
+use App\Models\User;
+use App\Models\Warehouse;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class StockReservationApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function setupReferences(): array
+    {
+        $branch = Branch::create(['code' => 'RSV', 'name' => 'Reservation Branch']);
+        $warehouse = Warehouse::create(['branch_id' => $branch->id, 'code' => 'RSV-MAIN', 'name' => 'Reservation Warehouse']);
+        $currency = Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
+        $unit = Unit::create(['code' => 'PCS', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0]);
+        $category = ProductCategory::create(['code' => 'RSV-CAT', 'name' => 'Reservation Category']);
+        $product = Product::create([
+            'public_id' => (string) Str::uuid(), 'code' => 'RSV-ITEM', 'name' => 'Reservation Item',
+            'category_id' => $category->id, 'product_type' => 'stock', 'base_unit_id' => $unit->id,
+            'tracking_type' => 'none', 'is_stock_item' => true, 'is_purchasable' => true, 'is_sellable' => true,
+        ]);
+        $group = CustomerGroup::create(['code' => 'RSV-CUST', 'name' => 'Reservation Customer Group']);
+        $customer = Customer::create(['code' => 'RSV-CUSTOMER', 'name' => 'Reservation Customer', 'customer_group_id' => $group->id]);
+        $user = User::create(['name' => 'Reservation Operator', 'email' => 'reservation@example.test', 'password' => 'StrongPassword!123']);
+        $role = Role::create(['code' => 'RSV-OPERATOR', 'name' => 'Reservation Operator']);
+        foreach (['sales.orders.manage', 'inventory.stock.reserve', 'inventory.stock.view'] as $code) {
+            $permission = Permission::create(['code' => $code, 'name' => $code, 'module' => 'inventory']);
+            $role->permissions()->attach($permission);
+        }
+        $user->roles()->attach($role, ['assigned_at' => now()]);
+        $user->branchAccess()->attach($branch);
+        $user->warehouseAccess()->attach($warehouse);
+
+        return compact('branch', 'warehouse', 'currency', 'unit', 'product', 'customer', 'user');
+    }
+
+    private function createSalesOrder(array $refs, string $quantity = '8.000000'): int
+    {
+        $response = $this->withHeader('Idempotency-Key', 'reservation-so-create-0001')
+            ->postJson('/api/v1/sales/orders', [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-12',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['product']->id,
+                    'qty_ordered' => $quantity,
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '10.0000',
+                ]],
+            ])->assertCreated();
+
+        return (int) $response->json('data.sales_order.id');
+    }
+
+    public function test_reservation_reduces_available_not_physical_on_hand_and_release_restores_availability(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        $orderId = $this->createSalesOrder($refs);
+        $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $balance = StockBalance::query()->create([
+            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
+        ]);
+
+        $reserved = $this->withHeader('Idempotency-Key', 'reservation-create-0001')->postJson('/api/v1/inventory/reservations', [
+            'sales_order_id' => $orderId, 'sales_order_item_id' => $lineId,
+            'warehouse_id' => $refs['warehouse']->id, 'quantity' => '4.000000',
+        ])->assertCreated()->assertJsonPath('data.reservation.status', 'active');
+
+        $this->assertDatabaseHas('stock_balances', ['id' => $balance->id, 'on_hand' => '10.000000', 'reserved_quantity' => '4.000000']);
+        $this->assertDatabaseCount('stock_ledger', 0);
+        $this->assertSame('6.000000', $balance->fresh()->available_quantity);
+
+        $reservationId = (int) $reserved->json('data.reservation.id');
+        $this->withHeader('Idempotency-Key', 'reservation-release-0001')
+            ->postJson("/api/v1/inventory/reservations/{$reservationId}/release", ['quantity' => '1.500000'])
+            ->assertOk()
+            ->assertJsonPath('data.reservation.status', 'active');
+
+        $this->assertDatabaseHas('stock_balances', ['id' => $balance->id, 'on_hand' => '10.000000', 'reserved_quantity' => '2.500000']);
+        $this->assertDatabaseCount('stock_ledger', 0);
+        $this->assertSame('7.500000', $balance->fresh()->available_quantity);
+    }
+
+    public function test_reservation_rejects_quantity_above_available_stock_without_backorder(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        $orderId = $this->createSalesOrder($refs);
+        $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        StockBalance::query()->create([
+            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+            'variant_key' => 0, 'on_hand' => '3.000000', 'reserved_quantity' => '0.000000',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'reservation-insufficient-0001')
+            ->postJson('/api/v1/inventory/reservations', [
+                'sales_order_id' => $orderId, 'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id, 'quantity' => '4.000000',
+            ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id, 'on_hand' => '3.000000', 'reserved_quantity' => '0.000000']);
+        $this->assertDatabaseCount('stock_ledger', 0);
+    }
+
+    public function test_reservation_rejects_sales_order_line_from_another_order(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        $firstOrder = $this->createSalesOrder($refs);
+        $firstLine = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $firstOrder)->value('id');
+        $secondOrder = \App\Models\SalesOrder::query()->create([
+            'document_no' => 'SO-OTHER-001', 'branch_id' => $refs['branch']->id,
+            'customer_id' => $refs['customer']->id, 'order_date' => '2026-12-12',
+            'currency_id' => $refs['currency']->id, 'exchange_rate' => 1, 'status' => 'draft',
+            'subtotal' => 10, 'tax_total' => 0, 'grand_total' => 10, 'created_by' => $refs['user']->id,
+        ]);
+        StockBalance::query()->create([
+            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'reservation-wrong-line-0001')
+            ->postJson('/api/v1/inventory/reservations', [
+                'sales_order_id' => $secondOrder->id, 'sales_order_item_id' => $firstLine,
+                'warehouse_id' => $refs['warehouse']->id, 'quantity' => '1.000000',
+            ])->assertNotFound();
+
+        $this->assertDatabaseCount('stock_reservations', 0);
+    }
+}
