@@ -106,6 +106,7 @@ Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(fu
     Route::get('/orders', [SalesOrderController::class, 'salesOrders']);
     Route::get('/orders/{salesOrder}', [SalesOrderController::class, 'showSalesOrder'])->whereNumber('salesOrder');
     Route::post('/orders', [SalesOrderController::class, 'storeSalesOrder'])->middleware('idempotency');
+    Route::post('/orders/{salesOrder}/reserve', [StockReservationController::class, 'reserveSalesOrder'])->whereNumber('salesOrder')->middleware('idempotency')->name('orders.reserve');
 });
 
 Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
