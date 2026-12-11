@@ -14,6 +14,7 @@ use App\Models\Supplier;
 use App\Models\SupplierGroup;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\DecimalAmount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
