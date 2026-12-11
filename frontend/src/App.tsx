@@ -405,7 +405,8 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
    setRows(Array.isArray(orders.data)?orders.data as Row[]:[])
    setBranches((Array.isArray(b.data)?b.data as Row[]:[]).filter(x=>x.is_active))
    setPartners((Array.isArray(c.data)?c.data as Row[]:[]).filter(x=>x.is_active))
-   setProducts((Array.isArray(p.data)?p.data as Row[]:[]).filter(x=>x.is_active&&(sales?x.is_sellable:x.is_purchasable)))\n   setVariants(Array.isArray(v.data)?v.data as Row[]:[])
+   setProducts((Array.isArray(p.data)?p.data as Row[]:[]).filter(x=>x.is_active&&(sales?x.is_sellable:x.is_purchasable)))
+   setVariants(Array.isArray(v.data)?v.data as Row[]:[])
    setUnits((Array.isArray(u.data)?u.data as Row[]:[]).filter(x=>x.is_active))
    setCurrencies((Array.isArray(cur.data)?cur.data as Row[]:[]).filter(x=>x.is_active))
   }catch(e){setError(e instanceof Error?e.message:'Gagal memuat transaksi dan referensi.')}
