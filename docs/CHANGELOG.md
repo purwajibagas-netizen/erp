@@ -427,3 +427,10 @@ All material repository changes are recorded here. This log does not replace the
 - The test asserts exactly one successful dispatch, one domain rejection, one source stock decrement, one in-transit increment, one dispatch ledger row, one DISPATCH leg and one outbox event.
 - The test invokes the actual controller directly; HTTP routing and concurrent IdempotencyMiddleware behavior remain outside its scope.
 - Verification: pending CI on the current branch head. No production application behavior or schema changed.
+
+
+### CHG-INV-008 — MariaDB HTTP idempotency worker harness correction
+- Latest CI run `48866920870` passed 85 MariaDB tests but failed `MariaDbIdempotencyHttpConcurrencyTest` because the inline `php -r` worker program was incorrectly escaped and produced a PHP parse error before the test could exercise the HTTP kernel.
+- Replaced inline `php -r` source execution with a temporary worker PHP script invoked by `proc_open`; the payload remains passed as base64 argv. The concurrency scenario and assertions are otherwise retained.
+- Commit `25c2dbc67ea6365fba50a3c47c2fa76f23637927753ab707cfc7e2c0cbe9b6bd` on `fix/mariadb-http-idempotency-worker`.
+- Verification pending new CI on the follow-up branch. This is a test-harness change only; no application behavior, database schema, API contract or business rule changed.
