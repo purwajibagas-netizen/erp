@@ -4,7 +4,7 @@
 
 This increment establishes the first backend foundation for Stage 05 in the ERP Master Document:
 
-- Request idempotency for Sales Order and Purchase Order creation.
+- Request idempotency for Sales Order and Purchase Order creation, plus Inventory reserve/release commands.
 - Transactional outbox recording for draft Sales Order and Purchase Order creation.
 - A CLI publisher that forwards due outbox messages to Laravel's event dispatcher.
 
@@ -16,6 +16,8 @@ The following create endpoints require an `Idempotency-Key` header containing 8â
 
 - `POST /api/v1/sales/orders`
 - `POST /api/v1/purchasing/orders`
+- `POST /api/v1/inventory/reservations`
+- `POST /api/v1/inventory/reservations/{reservation}/release`
 
 The key is scoped by authenticated user, HTTP method, and route path. The request body is fingerprinted using SHA-256.
 
@@ -28,7 +30,7 @@ Behavior:
 - Failed responses are not cached; the key can be retried.
 - Expired matching keys are removed when that key is used again. The `idempotency:prune` command removes expired records in bounded batches.
 
-The Sales/Purchasing frontend generates a fresh `crypto.randomUUID()` key for each payload and retains it when retrying that same payload. Other API clients must follow the same contract.
+The Sales/Purchasing frontend generates a fresh `crypto.randomUUID()` key for each payload and retains it when retrying that same payload. Inventory reserve/release commands use the same middleware contract. Other API clients must follow the same contract.
 
 ## Transactional outbox
 
