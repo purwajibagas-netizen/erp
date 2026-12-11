@@ -265,3 +265,12 @@
 - No automatic expiry or backorder is implemented. Release is explicit and supports partial quantity release.
 - Fulfillment is not yet exposed: the current repository has no Delivery Order posting flow to own the physical stock decrement. It must be integrated there to avoid double posting.
 - Feature tests added for reserve/release invariants, insufficient availability, invalid Sales Order line ownership, and manual issue protection. Verification pending; MariaDB concurrency and runtime behavior remain unverified.
+
+
+### CHG-SALES-002 — Delivery Order posting against reservation
+
+- Added Delivery Order header/detail schema and protected list/detail/create/post APIs. This increment supports Sales Order-linked Delivery Orders only; direct Delivery Order policy remains undecided in the source specification.
+- Draft creation requires active reservation quantity for the selected Sales Order line and warehouse, supports partial delivery, and accounts for quantity already allocated to other draft Delivery Orders.
+- Posting is atomic: it decreases physical on-hand and reserved quantities, increases Sales Order delivered quantity, increases reservation fulfilled quantity, appends one delivery-out stock ledger row per item, and records DeliveryOrderPosted in the transactional outbox.
+- Explicit reservation release is blocked from reducing active reserved quantity below the amount already allocated to draft Delivery Orders.
+- Added feature tests for partial fulfillment, physical stock decrement, reservation lifecycle, ledger/outbox persistence, duplicate post replay and over-reservation rejection. Verification pending on the latest branch head; MariaDB and concurrency tests remain outstanding.
