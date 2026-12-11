@@ -60,16 +60,17 @@ class StockTransferApiTest extends TestCase
             ->postJson("/api/v1/inventory/transfers/{$transferId}/dispatch")
             ->assertOk()->assertJsonPath('data.stock_transfer.status', 'in_transit');
 
-        $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['source']->id, 'product_id' => $refs['product']->id, 'on_hand' => '7.000000', 'reserved_quantity' => '2.000000']);
+        $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['source']->id, 'product_id' => $refs['product']->id, 'on_hand' => '7.000000', 'qty_in_transit' => '5.000000', 'reserved_quantity' => '2.000000']);
         $this->assertDatabaseMissing('stock_balances', ['warehouse_id' => $refs['destination']->id, 'product_id' => $refs['product']->id]);
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'transfer_dispatch', 'quantity_delta' => '-5.000000']);
         $this->assertDatabaseCount('outbox_messages', 1);
-        $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'DISPATCH', 'warehouse_id' => $refs['source']->id]);
+        $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'DISPATCH', 'warehouse_id' => $refs['source']->id, 'transfer_line_id' => 1, 'quantity' => '5.000000']);
 
         $this->withHeader('Idempotency-Key', 'transfer-receive-0001')
             ->postJson("/api/v1/inventory/transfers/{$transferId}/receive")
             ->assertOk()->assertJsonPath('data.stock_transfer.status', 'received');
         $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['destination']->id, 'product_id' => $refs['product']->id, 'on_hand' => '5.000000']);
+        $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['source']->id, 'product_id' => $refs['product']->id, 'qty_in_transit' => '0.000000']);
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'transfer_receipt', 'quantity_delta' => '5.000000']);
         $this->assertDatabaseCount('stock_ledger', 2);
         $this->assertDatabaseCount('outbox_messages', 2);
