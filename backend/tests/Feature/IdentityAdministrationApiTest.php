@@ -83,6 +83,31 @@ class IdentityAdministrationApiTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'escalation@example.test']);
     }
 
+    public function test_identity_admin_cannot_delegate_permissions_they_do_not_hold(): void
+    {
+        $actor = $this->actor();
+        $elevated = Role::create(['code' => 'ORG_ADMIN', 'name' => 'Organization Admin']);
+        $branchPermission = Permission::create([
+            'code' => 'organization.branches.manage',
+            'name' => 'Manage branches',
+            'module' => 'organization',
+        ]);
+        $elevated->permissions()->attach($branchPermission);
+
+        $this->actingAs($actor, 'web')->postJson('/api/v1/identity/users', [
+            'name' => 'Escalated User',
+            'email' => 'escalated@example.test',
+            'password' => 'A-Strong-Password-123',
+            'role_ids' => [$elevated->id],
+        ])->assertForbidden();
+
+        $this->postJson('/api/v1/identity/roles', [
+            'code' => 'grant-branch-admin',
+            'name' => 'Grant Branch Admin',
+            'permission_ids' => [$branchPermission->id],
+        ])->assertForbidden();
+    }
+
     public function test_identity_admin_can_create_custom_role_but_cannot_edit_system_role(): void
     {
         $actor = $this->actor();
