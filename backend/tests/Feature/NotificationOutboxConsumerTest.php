@@ -7,6 +7,7 @@ use App\Models\ApprovalRequestStep;
 use App\Models\Branch;
 use App\Models\OutboxMessage;
 use App\Models\User;
+use App\Models\WorkflowDefinition;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
@@ -15,6 +16,25 @@ use Tests\TestCase;
 class NotificationOutboxConsumerTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function workflowVersion(User $creator, string $code): int
+    {
+        $definition = WorkflowDefinition::create([
+            'code' => $code,
+            'name' => 'Notification test workflow',
+            'document_type' => $code,
+            'is_active' => true,
+        ]);
+
+        return (int) $definition->versions()->create([
+            'version_no' => 1,
+            'status' => 'published',
+            'prevent_self_approval' => true,
+            'created_by' => $creator->id,
+            'published_by' => $creator->id,
+            'published_at' => now(),
+        ])->id;
+    }
 
     public function test_submitted_approval_creates_idempotent_notifications_for_active_pending_approvers(): void
     {
@@ -38,13 +58,15 @@ class NotificationOutboxConsumerTest extends TestCase
             'is_active' => false,
         ]);
 
+        $workflowVersionId = $this->workflowVersion($submitter, 'NOTIFY_SALES_ORDER');
+
         $approval = ApprovalRequest::create([
             'document_type' => 'sales_order',
             'document_id' => 'SO-NOTIFY-1',
             'branch_id' => $branch->id,
             'amount' => '100.0000',
             'currency_id' => \App\Models\Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0])->id,
-            'workflow_version_id' => 1,
+            'workflow_version_id' => $workflowVersionId,
             'submitted_by' => $submitter->id,
             'document_hash' => hash('sha256', 'notification-test'),
             'status' => 'pending_approval',
@@ -99,13 +121,15 @@ class NotificationOutboxConsumerTest extends TestCase
         $currency = \App\Models\Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
         $submitter = User::create(['name' => 'Submitter', 'email' => 'notification.submitter2@example.test', 'password' => 'StrongPassword!123', 'is_active' => true]);
         $approver = User::create(['name' => 'Next Approver', 'email' => 'notification.next@example.test', 'password' => 'StrongPassword!123', 'is_active' => true]);
+        $workflowVersionId = $this->workflowVersion($submitter, 'NOTIFY_PURCHASE_ORDER');
+
         $approval = ApprovalRequest::create([
             'document_type' => 'purchase_order',
             'document_id' => 'PO-NOTIFY-2',
             'branch_id' => $branch->id,
             'amount' => '200.0000',
             'currency_id' => $currency->id,
-            'workflow_version_id' => 1,
+            'workflow_version_id' => $workflowVersionId,
             'submitted_by' => $submitter->id,
             'document_hash' => hash('sha256', 'notification-decision'),
             'status' => 'pending_approval',
