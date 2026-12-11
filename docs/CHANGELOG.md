@@ -27,8 +27,7 @@ All material repository changes are recorded here. This log does not replace the
 - Dependency lock and CI verification are pending. Browser/domain integration remains environment-dependent and is not yet verified.
 
 ### Next
-- Validate migration and feature tests on the configured CI database.
-- Then implement guarded Core & Organization application services and API endpoints after the Identity & Authorization access boundary is ready.
+- Continue implementation according to the Development Registry and verify the organization frontend milestone.
 
 ### CHG-IDENTITY-002 — First administrator and authenticated frontend
 - Added the guarded \`erp:admin:create\` CLI command. It only creates the first account when the users table is empty; password input is interactive and validated.
@@ -47,3 +46,10 @@ All material repository changes are recorded here. This log does not replace the
 - No period close/reopen endpoint is exposed until accounting posting and audit requirements are implemented.
 - Verification: GitHub Actions run \`48737403214\` passed Laravel tests, frontend lint and production build for the preceding organization API milestone. Verification: GitHub Actions run `48738185804` passed. Laravel 23 tests (80 assertions), React lint, and production build all passed.
 
+
+### CHG-ORG-003 — Organization and financial master data frontend
+- Replaced the organization/master-data placeholder with API-connected workspace screens for company profile, branches, warehouses, currencies, exchange rates, financial years and periods.
+- Added profile update and create/list flows for master records, with permission-gated write forms, loading/empty/error feedback, and responsive tables.
+- Preserved nullable base currency behavior while DEC-002 remains unresolved; the UI does not assign a default currency.
+- Update flows for all master entities, browser end-to-end verification, and MariaDB compatibility remain outstanding. Period close/reopen is not exposed.
+- Frontend CI verification is pending for this milestone.
