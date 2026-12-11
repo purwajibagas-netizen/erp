@@ -185,4 +185,113 @@ class MultiItemOrdersApiTest extends TestCase
         ])->assertUnprocessable();
         $this->assertDatabaseCount('sales_orders',0);
     }
+
+    public function test_sales_order_approval_uses_server_snapshot_and_updates_source_lifecycle(): void
+    {
+        $refs = $this->references();
+        $submitter = $this->actor(['sales.orders.manage', 'workflow.requests.submit']);
+        $approverRole = Role::create(['code' => 'SO_APPROVER', 'name' => 'Sales Order Approver']);
+        $decidePermission = Permission::create(['code' => 'workflow.requests.decide', 'name' => 'Decide approval', 'module' => 'workflow']);
+        $approverRole->permissions()->attach($decidePermission);
+        $approver = User::create(['name' => 'SO Approver', 'email' => 'so-approver@example.test', 'password' => 'StrongPassword!123']);
+        $approver->roles()->attach($approverRole, ['assigned_at' => now()]);
+        foreach ([$submitter, $approver] as $user) {
+            $user->branchAccess()->attach($refs['branch']);
+        }
+
+        $created = $this->actingAs($submitter, 'web')
+            ->withHeader('Idempotency-Key', 'sales-order-approval-create')
+            ->postJson('/api/v1/sales/orders', [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-11',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['products'][0]->id,
+                    'qty_ordered' => '2',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100',
+                ]],
+            ])->assertCreated();
+        $orderId = $created->json('data.sales_order.id');
+
+        $definition = \App\Models\WorkflowDefinition::create([
+            'code' => 'SO_APPROVAL_TEST',
+            'name' => 'Sales Order Approval',
+            'document_type' => 'sales_order',
+            'is_active' => true,
+        ]);
+        $version = $definition->versions()->create([
+            'version_no' => 1,
+            'status' => 'draft',
+            'prevent_self_approval' => true,
+            'created_by' => $submitter->id,
+        ]);
+        $version->steps()->create([
+            'step_no' => 1,
+            'name' => 'Approver',
+            'approval_mode' => 'serial',
+            'approver_type' => 'role',
+            'approver_role_id' => $approverRole->id,
+            'is_required' => true,
+        ]);
+        $version->update(['status' => 'published', 'published_by' => $submitter->id, 'published_at' => now()]);
+
+        $submitted = $this->withHeader('Idempotency-Key', 'sales-order-approval-submit')
+            ->postJson('/api/v1/workflow/approval-requests', [
+                'document_type' => 'sales_order',
+                'document_id' => (string) $orderId,
+                'branch_id' => $refs['branch']->id,
+                'amount' => '200.0000',
+                'currency_id' => $refs['currency']->id,
+                'document_hash' => str_repeat('a', 64),
+            ])->assertCreated();
+        $approvalId = $submitted->json('data.approval_request.id');
+
+        $this->assertDatabaseHas('sales_orders', ['id' => $orderId, 'status' => 'pending_approval']);
+        $this->assertNotSame(str_repeat('a', 64), $submitted->json('data.approval_request.document_hash'));
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($approver, 'web')
+            ->postJson("/api/v1/workflow/approval-requests/{$approvalId}/approve", ['comment' => 'Approved'])
+            ->assertOk()
+            ->assertJsonPath('data.approval_request.status', 'approved');
+
+        $this->assertDatabaseHas('sales_orders', ['id' => $orderId, 'status' => 'approved']);
+        $this->assertNotNull(\App\Models\SalesOrder::findOrFail($orderId)->approved_at);
+    }
+
+    public function test_purchase_order_approval_rejects_mismatched_amount_and_keeps_draft(): void
+    {
+        $refs = $this->references();
+        $submitter = $this->actor(['purchasing.orders.manage', 'workflow.requests.submit']);
+        $created = $this->actingAs($submitter, 'web')
+            ->withHeader('Idempotency-Key', 'purchase-order-approval-create')
+            ->postJson('/api/v1/purchasing/orders', [
+                'branch_id' => $refs['branch']->id,
+                'supplier_id' => $refs['supplier']->id,
+                'order_date' => '2026-12-11',
+                'expected_date' => '2026-12-15',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['products'][0]->id,
+                    'qty_ordered' => '2',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100',
+                ]],
+            ])->assertCreated();
+        $orderId = $created->json('data.purchase_order.id');
+
+        $this->postJson('/api/v1/workflow/approval-requests', [
+            'document_type' => 'purchase_order',
+            'document_id' => (string) $orderId,
+            'branch_id' => $refs['branch']->id,
+            'amount' => '199.0000',
+            'currency_id' => $refs['currency']->id,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseHas('purchase_orders', ['id' => $orderId, 'status' => 'draft']);
+        $this->assertDatabaseCount('approval_requests', 0);
+    }
+
 }
