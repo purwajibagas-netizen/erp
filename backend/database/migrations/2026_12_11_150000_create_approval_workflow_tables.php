@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('code', 80)->unique();
             $table->string('name', 150);
-            $table->string('document_type', 100)->index();
+            $table->string('document_type', 100)->unique();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
