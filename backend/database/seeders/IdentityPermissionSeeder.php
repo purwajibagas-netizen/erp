@@ -45,6 +45,7 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'workflow.requests.submit', 'name' => 'Mengajukan approval', 'module' => 'workflow'],
             ['code' => 'workflow.requests.inbox', 'name' => 'Melihat approval inbox', 'module' => 'workflow'],
             ['code' => 'workflow.requests.decide', 'name' => 'Memberikan keputusan approval', 'module' => 'workflow'],
+            ['code' => 'notifications.view', 'name' => 'Melihat notifikasi pribadi', 'module' => 'shared-services'],
         ];
 
         foreach ($permissions as $permission) {
