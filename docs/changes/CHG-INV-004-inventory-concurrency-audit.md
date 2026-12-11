@@ -1,7 +1,7 @@
 # CHG-INV-004 — Inventory Concurrency and Idempotency Audit
 
 ## Status
-Idempotency atomicity fix implemented. Added a MariaDB independent-application-worker concurrency test for Stock Reservation service execution; Goods Receipt, Delivery Order, Stock Transfer, and full HTTP middleware concurrency coverage remain outstanding. No database schema changed.
+Idempotency atomicity fix implemented. Added MariaDB independent-application-worker concurrency tests for Stock Reservation service execution and Goods Receipt controller posting; Delivery Order, Stock Transfer, and full HTTP middleware concurrency coverage remain outstanding. No database schema changed.
 
 ## Scope
 Review the current reservation, Goods Receipt, Delivery Order, and Stock Transfer posting paths before adding independent-process API concurrency tests.
@@ -83,3 +83,10 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 - Acceptance: exactly one worker succeeds and one receives a domain validation rejection; final on-hand remains 5, reserved quantity is 4, exactly one reservation exists, combined Sales Order reserved quantity is 4, and no stock ledger movement is created.
 - Scope: this is a real multi-process service-level concurrency test, not an HTTP request through routing, authentication, authorization, and IdempotencyMiddleware. The Goods Receipt competing-worker/API test remains outstanding.
 - SQLite skips this MariaDB-specific process test; CI's MariaDB 10.11 job is the authoritative execution environment.
+
+
+### Goods Receipt competing-worker verification
+- Added `MariaDbGoodsReceiptConcurrencyTest`. It prepares one approved Purchase Order line for 10 units, then starts two independently bootstrapped Laravel application processes behind a shared start barrier. Each invokes the actual `GoodsReceiptController::store` with a distinct command payload requesting 7 units against the same PO line.
+- Acceptance: exactly one worker posts and one receives a domain validation rejection; PO line received quantity is 7, PO status is `partially_received`, and exactly one Goods Receipt, Goods Receipt item, stock ledger row, outbox event, and stock balance effect are committed.
+- The controller is invoked directly inside independent Laravel processes with an authenticated actor. This exercises controller authorization and transaction/locking logic, but bypasses HTTP routing, middleware stack, and IdempotencyMiddleware. The independent concurrent HTTP/middleware test remains outstanding.
+- SQLite skips this MariaDB-specific process test; MariaDB 10.11 CI is the authoritative execution environment.
