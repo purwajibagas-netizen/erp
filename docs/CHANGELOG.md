@@ -271,3 +271,9 @@ All material repository changes are recorded here. This log does not replace the
 - Centralized Organization reference and financial-period loading in the feature hook.
 - Removed the two remaining frontend lint warnings by stabilizing footer year calculation and deriving period visibility.
 - CI run #295 passed: 59 Laravel tests / 322 assertions; frontend lint had 0 warnings and 0 errors; TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+
+### CHG-FE-009 — Feature API services
+
+- Extracted Organization, Sales/Purchasing, and Approval mutation requests into feature-local API service modules.
+- Preserved existing HTTP methods, request payloads, idempotency headers, and UI orchestration. CI verification pending.
