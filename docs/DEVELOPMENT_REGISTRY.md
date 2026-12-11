@@ -289,3 +289,12 @@
 - Added a scoped reservation list API (GET /api/v1/inventory/reservations) so users can inspect and release active reservations.
 - UI actions follow backend permissions and use idempotency keys. Draft DO allocations are excluded from the quantity offered for further delivery.
 - Verification is pending on the latest branch head; browser responsive/accessibility checks and end-to-end permission combinations remain outstanding.
+
+
+### CHG-INV-005 — Stock Transfer
+
+- Implemented source-to-destination warehouse transfer lifecycle: draft → in_transit via DISPATCH → received via RECEIPT.
+- Added transfer header/lines and explicit transfer-leg records, permission-protected API routes, transactional stock ledger and outbox effects, and Inventory workspace controls.
+- Dispatch rejects quantities exceeding available stock after reservations; it reduces source on-hand. Receipt increases destination on-hand. Both operations are atomic and idempotency-protected.
+- Supported scope is tracking_type=none and full receipt. Partial receipt, batch/serial tracking, valuation, and receipt discrepancy workflows remain deferred.
+- Verification pending latest CI. Multi-process tests currently verify MariaDB row-lock behavior, not all competing API workflows.
