@@ -22,7 +22,7 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
  const pendingIdempotency=useRef<{signature:string;key:string}|null>(null)
  const pendingApprovalKeys=useRef<Record<string,{signature:string;key:string}>>({})
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[variantsUnavailable,setVariantsUnavailable]=useState(false)
- const load=useOrderLoader({endpoint,sales,canView,setRows,setBranches,setPartners,setProducts,setVariants,setUnits,setCurrencies,setLoading,setError,setVariantsUnavailable})
+ const load=useOrderLoader({endpoint,canView,setRows,setBranches,setPartners,setProducts,setVariants,setUnits,setCurrencies,setLoading,setError,setVariantsUnavailable})
  const updateLine=(index:number,key:keyof OrderLine,value:string)=>setItems(v=>v.map((line,i)=>i===index?{...line,[key]:value}:line))
  const estimate=items.reduce((sum,line)=>sum+(Number(line.qty_ordered||0)*Number(line.unit_price||0)*(1-Number(line.discount_rate||0)/100)),0)
  async function save(e:FormEvent){
