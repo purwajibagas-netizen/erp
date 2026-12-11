@@ -25,7 +25,17 @@
 | 01 | Foundation — ERP frontend shell | Indonesian shell, responsive navigation, empty states | COMPLETED | N/A | N/A | Implemented | CI run \`48735347966\` passed | Replace module placeholders as features become available |
 | 02 | Core & Organization — initial schema | Company singleton, currencies, exchange rates, branches, warehouses, financial years/periods | COMPLETED | Migration and Eloquent models added | No data CRUD routes exposed before auth design | Not started | CI run `48735862465` passed: Laravel tests, React lint and production build | Verify MariaDB compatibility and test results |
 | 02 | Core & Organization — document numbering | Sequence scope, reset behavior, atomic allocation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Design locking/uniqueness and concurrency tests |
-| 03 | Identity & Authorization | Users, roles, permissions, branch/warehouse access | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Security model review before implementation |
+| 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | IMPLEMENTED — CI PENDING | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Not started | Feature tests added; CI pending | Verify dependency lock and auth/session tests |
+| 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | IMPLEMENTED — CI PENDING | RBAC and scope pivots | User permission and scope methods, Gate integration | Not started | Feature tests added; CI pending | Add admin provisioning and management API after CI |
+
+## Identity & Authorization design notes
+
+- First-party SPA authentication uses Laravel Sanctum stateful cookie sessions; API bearer tokens are not used by the ERP browser frontend.
+- SPA and API must share the same top-level domain. For separate subdomains, configure stateful domains, CORS credential origins, and cookie domain at deployment.
+- Login is rate-limited by normalized email and source IP; inactive users cannot log in.
+- No public registration endpoint exists. Initial administrator provisioning must be performed through a controlled operator process, not a default password or seeded credential.
+- RBAC uses roles and permission codes; `Gate::before` grants super-admin bypass. Branch and warehouse access are explicit user assignments; branch access includes warehouses belonging to that branch.
+- Sensitive administration APIs and frontend screens are not exposed until the initial administrator provisioning process and management policies are implemented.
 
 ## Core & Organization design notes
 
