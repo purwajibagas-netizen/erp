@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api } from '../../../lib/api/client'
+import { api } from '../../lib/api/client'
 import './inventory.css'
 
 type Row = Record<string, unknown> & { id: number }
