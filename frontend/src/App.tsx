@@ -392,12 +392,14 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
  const permission=sales?'sales.orders':'purchasing.orders'
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view')
  const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
+ const canSubmitApproval=user.is_super_admin||user.permissions.includes('workflow.requests.submit')
  const endpoint=sales?'/api/v1/sales/orders':'/api/v1/purchasing/orders'
  const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[variants,setVariants]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
  const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
  const [items,setItems]=useState<OrderLine[]>([emptyLine()])
  const pendingIdempotency=useRef<{signature:string;key:string}|null>(null)
+ const pendingApprovalKeys=useRef<Record<string,{signature:string;key:string}>>({})
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[variantsUnavailable,setVariantsUnavailable]=useState(false)
  const load=useCallback(async()=>{
   if(!canView)return
@@ -434,13 +436,23 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan draft.')}
   finally{setBusy(false)}
  }
+ async function submitApproval(row:Row){
+  const id=String(row.id??'');if(!id)return
+  const payload={document_type:sales?'sales_order':'purchase_order',document_id:id,branch_id:Number(row.branch_id),amount:String(row.grand_total??'0'),currency_id:Number(row.currency_id)}
+  const body=JSON.stringify(payload);const previous=pendingApprovalKeys.current[id]
+  if(!previous||previous.signature!==body)pendingApprovalKeys.current[id]={signature:body,key:crypto.randomUUID()}
+  setBusy(true);setError('');setNotice('')
+  try{await api('/api/v1/workflow/approval-requests',{method:'POST',body,headers:{'Idempotency-Key':pendingApprovalKeys.current[id].key}});delete pendingApprovalKeys.current[id];setNotice(`Dokumen ${String(row.document_no??id)} berhasil diajukan untuk approval.`);await load()}
+  catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengajukan approval.')}
+  finally{setBusy(false)}
+ }
  const money=(v:unknown)=>Number(v??0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})
  return <section className="workspace-card">
   <div className="workspace-toolbar"><div><h2>{sales?'Sales Order':'Purchase Order'}</h2><p>Dokumen draft dengan satu header dan beberapa baris item. Perhitungan final dilakukan oleh server.</p></div><button className="secondary-button" type="button" onClick={()=>void load()}>Muat ulang</button></div>
   {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   {variantsUnavailable&&sales&&<div className="form-notice" role="status">Daftar varian tidak dapat dimuat. Pastikan akun memiliki permission master-data.products.view; transaksi tetap dapat dibuat tanpa memilih varian.</div>}
   {!canView?<div className="empty-table">Akun tidak memiliki izin melihat transaksi ini.</div>:<>
-   <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor draft</th><th>Tanggal</th><th>{sales?'Pelanggan':'Supplier'}</th><th>Cabang</th><th>Baris</th><th>Total</th><th>Status</th></tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}><td>{String(r.document_no??'—')}</td><td>{String(r.order_date??'—')}</td><td>{String(((sales?r.customer:r.supplier) as Row|undefined)?.name??'—')}</td><td>{String((r.branch as Row|undefined)?.name??'—')}</td><td>{Array.isArray(r.items)?r.items.length:0}</td><td>{money(r.grand_total)}</td><td>{String(r.status??'—')}</td></tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada dokumen.</p>}</div>
+   <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor draft</th><th>Tanggal</th><th>{sales?'Pelanggan':'Supplier'}</th><th>Cabang</th><th>Baris</th><th>Total</th><th>Status</th>{canSubmitApproval&&<th>Aksi</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}><td>{String(r.document_no??'—')}</td><td>{String(r.order_date??'—')}</td><td>{String(((sales?r.customer:r.supplier) as Row|undefined)?.name??'—')}</td><td>{String((r.branch as Row|undefined)?.name??'—')}</td><td>{Array.isArray(r.items)?r.items.length:0}</td><td>{money(r.grand_total)}</td><td>{String(r.status??'—')}</td>{canSubmitApproval&&<td>{r.status==='draft'?<button className="table-action" type="button" disabled={busy} onClick={()=>void submitApproval(r)}>Ajukan approval</button>:'—'}</td>}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada dokumen.</p>}</div>
    {canManage&&<form className="order-form" onSubmit={save}>
     <h3>Buat {sales?'Sales Order':'Purchase Order'} draft</h3>
     <label>Cabang<select required value={form.branch_id} onChange={e=>setForm(v=>({...v,branch_id:e.target.value}))}><option value="">Pilih cabang</option>{branches.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
@@ -528,7 +540,7 @@ function ApprovalWorkspace({user}:{user:ApiUser}){
   {tab==='inbox'&&(!canInbox?<div className="empty-table">Akun tidak memiliki izin melihat kotak approval.</div>:<div className="approval-task-list">
    {tasks.map(task=>{const request=task.approvalRequest as Row|undefined;const id=String(task.id);return <article className="approval-task" key={id}>
     <div className="approval-task-heading"><div><span className="approval-kicker">{String(request?.document_type??'Dokumen')}</span><h3>{String(request?.document_id??'—')}</h3></div><span className="status-pill waiting">Menunggu keputusan</span></div>
-    <div className="approval-task-meta"><span>Level {String(task.step_no??'—')} · {String(task.step_name??'Persetujuan')}</span><strong>{money(request?.amount)} · {String((request?.currency as Row|undefined)?.code??'')}</strong><span>Diajukan oleh ID pengguna {String(request?.submitted_by??'—')}</span></div>
+    <div className="approval-task-meta"><span>Level {String(task.step_no??'—')} · {String(task.step_name??'Persetujuan')}</span><strong>{money(request?.amount)} · Currency ID {String(request?.currency_id??'—')}</strong><span>Diajukan oleh ID pengguna {String(request?.submitted_by??'—')}</span></div>
     <label className="approval-comment">Komentar keputusan<textarea rows={2} value={comments[id]??''} onChange={event=>setComments(value=>({...value,[id]:event.target.value}))} placeholder="Tambahkan catatan untuk keputusan ini..."/></label>
     <div className="approval-actions"><button className="primary-button" type="button" disabled={busy} onClick={()=>void decide(task,'approve')}>Setujui</button><button className="secondary-button" type="button" disabled={busy} onClick={()=>void decide(task,'request-changes')}>Minta revisi</button><button className="danger-button" type="button" disabled={busy} onClick={()=>void decide(task,'reject')}>Tolak</button></div>
    </article>})}
