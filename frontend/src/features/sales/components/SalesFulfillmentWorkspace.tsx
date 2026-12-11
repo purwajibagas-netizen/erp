@@ -68,7 +68,11 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   const activeReservations = reservations.filter(reservation => reservation.status === 'active')
   const getKey = (line: OrderLine) => String(line.id)
   const remainingToReserve = (line: OrderLine) => Math.max(0, Number(line.qty_ordered ?? 0) - Number(line.qty_reserved ?? 0) - Number(line.qty_delivered ?? 0))
-  const remainingReserved = (line: OrderLine) => activeReservations.filter(r => Number(r.source_line_id) === Number(line.id) && Number(r.warehouse_id) === Number(selectedWarehouseId)).reduce((sum, r) => sum + Number(r.qty_reserved ?? 0) - Number(r.qty_fulfilled ?? 0) - Number(r.qty_released ?? 0), 0)
+  const remainingReserved = (line: OrderLine) => {
+    const outstanding = activeReservations.filter(r => Number(r.source_line_id) === Number(line.id) && Number(r.warehouse_id) === Number(selectedWarehouseId)).reduce((sum, r) => sum + Number(r.qty_reserved ?? 0) - Number(r.qty_fulfilled ?? 0) - Number(r.qty_released ?? 0), 0)
+    const allocatedToDrafts = deliveryOrders.filter(order => order.status === 'draft' && Number(order.warehouse_id) === Number(selectedWarehouseId)).flatMap(order => order.items ?? []).filter(item => Number(item.sales_order_item_id) === Number(line.id)).reduce((sum, item) => sum + Number(item.qty ?? 0), 0)
+    return Math.max(0, outstanding - allocatedToDrafts)
+  }
 
   async function runCommand(key: string, path: string, body: Record<string, unknown>) {
     const signature = JSON.stringify({ path, body })
