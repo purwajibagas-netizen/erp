@@ -16,7 +16,7 @@ All material repository changes are recorded here. This log does not replace the
 - Preserved DEC-002: base currency remains nullable until the business confirms the company's base currency.
 - No authenticated CRUD endpoints are exposed yet. Identity/access design is a prerequisite for exposing organization data.
 - Document numbering remains deferred pending atomic allocation and reset-scope design.
-- Verification: pending CI for feature branch.
+- Verification: GitHub Actions run `48735862465` completed successfully. Laravel test job, React lint and production build all passed.
 
 ### Next
 - Validate migration and feature tests on the configured CI database.
