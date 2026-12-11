@@ -19,12 +19,12 @@ class WorkflowStep extends Model
         static::saving(function (self $step): void {
             $version = WorkflowVersion::query()->find($step->workflow_version_id);
             if ($version && $version->status === 'published') {
-                throw new \\LogicException('Steps in a published workflow version are immutable. Create a new version instead.');
+                throw new \LogicException('Steps in a published workflow version are immutable. Create a new version instead.');
             }
         });
         static::deleting(function (self $step): void {
             if ($step->version()->where('status', 'published')->exists()) {
-                throw new \\LogicException('Steps in a published workflow version cannot be deleted.');
+                throw new \LogicException('Steps in a published workflow version cannot be deleted.');
             }
         });
     }
