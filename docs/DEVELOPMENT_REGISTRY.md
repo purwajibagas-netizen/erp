@@ -264,7 +264,7 @@
 - Added the inventory.stock.reserve permission. Manual stock issue now checks on_hand >= reserved_quantity + issue_quantity, protecting quantities already allocated to Sales Orders.
 - No automatic expiry or backorder is implemented. Release is explicit and supports partial quantity release.
 - Fulfillment is executed only through Sales Order-linked Delivery Order posting under CHG-SALES-002; no standalone fulfillment endpoint exists.
-- Feature tests added for reserve/release invariants, insufficient availability, invalid Sales Order line ownership, and manual issue protection. Verification pending; MariaDB concurrency and runtime behavior remain unverified.
+- Feature tests cover reserve/release invariants, insufficient availability, invalid Sales Order line ownership, and manual issue protection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB concurrency and runtime behavior remain unverified.
 
 
 ### CHG-SALES-002 — Delivery Order posting against reservation
@@ -273,4 +273,4 @@
 - Draft creation requires active reservation quantity for the selected Sales Order line and warehouse, supports partial delivery, and accounts for quantity already allocated to other draft Delivery Orders.
 - Posting is atomic: it decreases physical on-hand and reserved quantities, increases Sales Order delivered quantity, increases reservation fulfilled quantity, appends one delivery-out stock ledger row per item, and records DeliveryOrderPosted in the transactional outbox.
 - Explicit reservation release is blocked from reducing active reserved quantity below the amount already allocated to draft Delivery Orders.
-- Added feature tests for partial fulfillment, physical stock decrement, reservation lifecycle, ledger/outbox persistence, duplicate post replay and over-reservation rejection. Verification pending on the latest branch head; MariaDB and concurrency tests remain outstanding.
+- Feature tests cover partial fulfillment, physical stock decrement, reservation lifecycle, ledger/outbox persistence, duplicate post replay and over-reservation rejection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency tests remain outstanding.
