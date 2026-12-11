@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/master-data'
-import { api } from '../../../lib/api/client'
+import { saveMasterDataResource } from '../api/masterDataApi'
 import { endpoints } from '../api/masterDataEndpoints'
 import { useMasterDataLoader } from '../hooks/useMasterDataLoader'
 
@@ -18,7 +18,7 @@ export function MasterDataWorkspace({user}:{user:ApiUser}){
  async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('')
   try{const payload:Record<string,unknown>={...form};if(tab==='variants'&&typeof payload.attributes==='string'){try{payload.attributes=JSON.parse(payload.attributes as string)}catch{throw new Error('Atribut varian harus berupa JSON yang valid.')}}for(const key of ['category_id','brand_id','base_unit_id','from_unit_id','to_unit_id','decimal_places','product_id','unit_id'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
    for(const key of ['is_primary','require_batch','expiry_required'])if(payload[key]!==undefined)payload[key]=payload[key]==='true';let endpoint=tab==='conversions'?endpoints.conversions:endpoints[tab];let method='POST';if(tab==='variants'||tab==='barcodes'){endpoint=endpoints.products+'/'+String(payload.product_id)+'/'+(tab==='variants'?'variants':'barcodes');delete payload.product_id}if(tab==='batch'){endpoint=endpoints.products+'/'+String(payload.product_id)+'/batch-config';delete payload.product_id;method='PUT'}
-   await api(endpoint,{method,body:JSON.stringify(payload)});setForm({});setNotice('Data berhasil disimpan.');await load()
+   await saveMasterDataResource(endpoint,method,payload);setForm({});setNotice('Data berhasil disimpan.');await load()
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan data.')}finally{setBusy(false)}
  }
  const columns=tab==='variants'?['product','sku','variant_name','is_active']:tab==='barcodes'?['product','barcode','unit','is_primary']:tab==='batch'?['product','require_batch','expiry_required','batch_policy']:tab==='products'?['code','name','category','brand','product_type','base_unit','tracking_type','is_active']:tab==='categories'?['code','name','parent','is_active']:tab==='brands'?['code','name','is_active']:tab==='units'?['code','name','unit_type','decimal_places','is_active']:['from_unit','to_unit','factor','effective_from','effective_until']
