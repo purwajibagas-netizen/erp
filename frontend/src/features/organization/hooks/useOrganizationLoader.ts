@@ -13,10 +13,14 @@ type LoaderArgs = {
   setLoading: Dispatch<SetStateAction<boolean>>
   setError: Dispatch<SetStateAction<string>>
   setNotice: Dispatch<SetStateAction<string>>
+  setBranches: Dispatch<SetStateAction<Row[]>>
+  setCurrencies: Dispatch<SetStateAction<Row[]>>
+  selectedYear: number | null
+  setPeriods: Dispatch<SetStateAction<Row[]>>
 }
 
 export function useOrganizationLoader(args: LoaderArgs) {
-  const { tab, pageNumber, config, setProfile, setRows, setPagination, setLoading, setError, setNotice } = args
+  const { tab, pageNumber, config, setProfile, setRows, setPagination, setLoading, setError, setNotice, setBranches, setCurrencies, selectedYear, setPeriods } = args
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -43,5 +47,38 @@ export function useOrganizationLoader(args: LoaderArgs) {
   }, [tab, config, pageNumber, setProfile, setRows, setPagination, setLoading, setError, setNotice])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    let active = true
+    const tasks: Promise<void>[] = []
+    if (tab === 'warehouses' || tab === 'profile') {
+      tasks.push(api('/api/v1/organization/branches').then(result => {
+        if (active) setBranches(Array.isArray(result.data) ? result.data as Row[] : [])
+      }))
+    }
+    if (tab === 'rates' || tab === 'profile') {
+      tasks.push(api('/api/v1/organization/currencies').then(result => {
+        if (active) setCurrencies(Array.isArray(result.data) ? result.data as Row[] : [])
+      }))
+    }
+    Promise.all(tasks).catch(cause => {
+      if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat referensi.')
+    })
+    return () => { active = false }
+  }, [tab, setBranches, setCurrencies, setError])
+
+  useEffect(() => {
+    if (tab !== 'periods' || !selectedYear) return
+    let active = true
+    api(`/api/v1/organization/financial-years/${selectedYear}/periods`)
+      .then(result => {
+        if (active) setPeriods((result.data as { periods: Row[] }).periods ?? [])
+      })
+      .catch(cause => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat periode.')
+      })
+    return () => { active = false }
+  }, [tab, selectedYear, setPeriods, setError])
+
   return load
 }
