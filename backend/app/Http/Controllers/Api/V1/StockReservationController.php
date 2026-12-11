@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\SalesOrder;
+use App\Models\StockReservation;
+use App\Services\Inventory\StockReservationService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+
+class StockReservationController extends Controller
+{
+    public function store(Request $request, StockReservationService $service): JsonResponse
+    {
+        Gate::authorize('inventory.stock.reserve');
+        $data = $request->validate([
+            'sales_order_id' => ['required', 'integer', 'exists:sales_orders,id'],
+            'sales_order_item_id' => ['required', 'integer', 'exists:sales_order_items,id'],
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+        ]);
+
+        $order = SalesOrder::query()->findOrFail($data['sales_order_id']);
+        abort_unless($request->user()->canAccessBranch((int) $order->branch_id), 403);
+        abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
+
+        $reservation = $service->reserveSalesOrderLine(
+            (int) $data['sales_order_id'],
+            (int) $data['sales_order_item_id'],
+            (int) $data['warehouse_id'],
+            $data['quantity'],
+            (int) $request->user()->id,
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => ['reservation' => $reservation],
+            'meta' => ['timestamp' => now()->toISOString()],
+        ], 201);
+    }
+
+    public function release(Request $request, StockReservation $reservation, StockReservationService $service): JsonResponse
+    {
+        Gate::authorize('inventory.stock.reserve');
+        abort_unless($request->user()->canAccessBranch((int) $reservation->branch_id), 403);
+        abort_unless($request->user()->canAccessWarehouse((int) $reservation->warehouse_id), 403);
+
+        $data = $request->validate([
+            'quantity' => ['sometimes', 'required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+        ]);
+
+        $released = $service->release(
+            (int) $reservation->id,
+            $data['quantity'] ?? null,
+            (int) $request->user()->id,
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => ['reservation' => $released],
+            'meta' => ['timestamp' => now()->toISOString()],
+        ]);
+    }
+}
