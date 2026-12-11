@@ -411,3 +411,11 @@ All material repository changes are recorded here. This log does not replace the
 - Corrected Inventory roadmap wording: Stock Transfer and Goods Receipt are already implemented in their documented limited scopes; remaining work concerns acceptance, concurrency, dimensions, valuation, reconciliation and warehouse operations.
 - Explicitly mapped open DEC-001 through DEC-010 to affected domains and clarified that UI/UX module recommendations are not implementation evidence.
 - Documentation-only change. No application code, schema, API contract, or business rule changed. Verification is repository content review; CI will run because docs are included in workflow path filters.
+
+
+### CHG-INV-006 — Delivery Order competing-worker concurrency regression
+
+- Added a MariaDB-only integration test that starts two independent Laravel application workers behind a shared barrier and has both attempt to post the same draft Delivery Order.
+- The test asserts a single successful posting, a domain rejection for the competing worker, one stock-ledger movement, one DO posting outbox event (plus the originating SO event), and exactly-once stock/reservation/Sales Order quantity effects.
+- The test invokes the real Delivery Order controller directly with authenticated actors; HTTP routing, Sanctum middleware and concurrent IdempotencyMiddleware execution are not covered by this test.
+- Verification: pending CI run on the current branch head. No production application behavior or schema changed.
