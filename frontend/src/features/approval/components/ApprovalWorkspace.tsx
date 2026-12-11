@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { api } from '../../../lib/api/client'
+import { recordApprovalDecision, publishApprovalVersion, saveApprovalDefinition } from '../api/approvalApi'
 import { useApprovalLoader } from '../hooks/useApprovalLoader'
 import '../styles/approval.css'
 
@@ -26,14 +26,14 @@ export function ApprovalWorkspace({user}:{user:ApiUser}){
   const actionLabel=action==='approve'?'menyetujui':action==='reject'?'menolak':'meminta revisi atas'
   if(!window.confirm(`Anda akan ${actionLabel} dokumen ${String(request?.document_type??'')} #${String(request?.document_id??'')}. Lanjutkan?`))return
   setBusy(true);setError('');setNotice('')
-  try{await api(`/api/v1/workflow/approval-requests/${id}/${action}`,{method:'POST',body:JSON.stringify({comment})});setNotice('Keputusan approval berhasil dicatat.');await load()}
+  try{await recordApprovalDecision(id,action,comment);setNotice('Keputusan approval berhasil dicatat.');await load()}
   catch(cause){setError(cause instanceof Error?cause.message:'Gagal mencatat keputusan approval.')}
   finally{setBusy(false)}
  }
  async function publishVersion(versionId:number){
   if(!window.confirm('Publikasikan versi workflow ini? Versi yang dipublikasikan tidak dapat diubah; perubahan berikutnya harus melalui versi baru.'))return
   setBusy(true);setError('');setNotice('')
-  try{await api(`/api/v1/workflow/versions/${versionId}/publish`,{method:'POST'});setNotice('Workflow berhasil dipublikasikan.');await load()}
+  try{await publishApprovalVersion(versionId);setNotice('Workflow berhasil dipublikasikan.');await load()}
   catch(cause){setError(cause instanceof Error?cause.message:'Gagal mempublikasikan workflow.')}
   finally{setBusy(false)}
  }
@@ -45,7 +45,7 @@ export function ApprovalWorkspace({user}:{user:ApiUser}){
    const step={step_no:1,name:'Persetujuan',approval_mode:form.approval_mode,approver_type:'role',approver_role_id:Number(form.role_id),...(form.branch_id?{branch_id:Number(form.branch_id)}:{}),is_required:true}
    const payload=versionFor===null?{code:form.code,name:form.name,document_type:form.document_type,prevent_self_approval:form.prevent_self_approval,steps:[step]}:{prevent_self_approval:form.prevent_self_approval,steps:[step]}
    const endpoint=versionFor===null?'/api/v1/workflow/definitions':`/api/v1/workflow/definitions/${versionFor}/versions`
-   await api(endpoint,{method:'POST',body:JSON.stringify(payload),headers:{'Idempotency-Key':crypto.randomUUID()}})
+   await saveApprovalDefinition(endpoint,payload,crypto.randomUUID())
    resetForm();setNotice(creatingVersion?'Versi workflow baru berhasil dibuat sebagai draft.':'Workflow berhasil dibuat sebagai draft.');await load()
   }catch(cause){setError(cause instanceof Error?cause.message:'Gagal menyimpan konfigurasi workflow.')}
   finally{setBusy(false)}
