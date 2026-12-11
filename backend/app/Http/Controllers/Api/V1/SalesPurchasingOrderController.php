@@ -53,7 +53,7 @@ class SalesPurchasingOrderController extends Controller
             $customer = \App\Models\Customer::query()->findOrFail($data['customer_id']);
             abort_if(!$branch->is_active || !$customer->is_active, 422, 'Cabang dan pelanggan harus aktif.');
             $lines = $this->validatedLines($data['items'], false);
-            $subtotal = array_sum(array_column($lines, 'line_total'));
+            $subtotal = '0.0000';\n            foreach ($lines as $line) {\n                $subtotal = DecimalAmount::add($subtotal, $line['line_total']);\n            }
             $header = SalesOrder::query()->create([
                 'document_no' => ($data['document_no'] ?? null) ?: 'SO-DRAFT-'.Str::uuid(),
                 'branch_id' => $branch->id, 'customer_id' => $customer->id,
