@@ -33,7 +33,7 @@ All routes require Sanctum authentication.
 
 Create-definition/version payloads include ordered steps with `step_no`, `name`, `approval_mode` (`serial` or `parallel`), `approver_type` (`role` or `user`), matching approver ID, optional `branch_id`, optional `currency_id`, optional `min_amount`/`max_amount`, and `is_required`.
 
-Approval submission requires `document_type`, `document_id`, `branch_id`, `amount`, `currency_id`, and a 64-character SHA-256 `document_hash`. The request must include `Idempotency-Key`.
+Approval submission requires `document_type`, `document_id`, `branch_id`, `amount`, and `currency_id`. The request must include `Idempotency-Key`. For document types other than `sales_order` and `purchase_order`, a 64-character SHA-256 `document_hash` remains mandatory and is supplied by that module's source adapter. For Sales/Purchase Orders, the server loads and locks the source record and computes the SHA-256 snapshot itself; a client-provided hash is ignored.
 
 ## Routing behavior
 
@@ -49,11 +49,12 @@ Approval submission requires `document_type`, `document_id`, `branch_id`, `amoun
 
 - Department-based routing is not implemented because the current identity schema has no department assignment model. Do not invent a department field until HR/Organization requirements define its ownership and lifecycle.
 - SLA, escalation, delegation/substitution and hybrid routing policy are not implemented; section 11.4 explicitly leaves these as configuration decisions.
-- The source document is currently referenced by `document_type` + `document_id`, without a database FK. This is a cross-module reference, not proof that the source record exists. The source module must validate ownership, branch, current status and the submitted hash before production use.
-- The API accepts a source-provided SHA-256 document hash but does not yet load and independently hash Sales/Purchasing source records. Source adapters and material-change invalidation must be implemented before using approvals to authorize posting.
+- Approval requests reference source records by `document_type` + `document_id`, without a polymorphic database FK. The `sales_order` and `purchase_order` adapters now require a numeric existing source ID, lock the source row, validate branch/currency/amount and allowed source status, and independently hash the header plus ordered detail lines.
+- Sales/Purchase Order source status changes atomically with approval submission and decisions: `draft` → `pending_approval` → `approved`, `rejected`, or `revision_required`. Resubmission recomputes a fresh source hash and creates a new request. Before each decision, the source is re-locked and re-hashed; a mismatch marks the request `invalidated`, the source `approval_invalidated`, emits `ApprovalRequestInvalidated`, and returns HTTP 409.
+- Other document types still rely on their own source adapters to verify record existence, branch, current status and independently recompute hashes. Approval is not yet wired to a posting command; an approved order is not thereby posted or reserved.
 - Amount thresholds use the document transaction currency. Currency conversion into a company base currency is not applied; DEC-002 remains unresolved.
 - Self-approval defaults to blocked in new workflow versions. The final policy and permission matrix must be confirmed by process owners.
-- A rejected request is terminal. Only `revision_required` can be resubmitted; cancellation and post-approval material-change invalidation are not yet integrated with source modules.
+- A rejected request is terminal. Only `revision_required` can be resubmitted; cancellation and post-approval material-change invalidation are not yet integrated with source modules. Sales/Purchase Order invalidation is checked at decision time; there are not yet source-document edit endpoints in this milestone.
 - Outbox consumers/notifications are not yet registered. Do not enable external delivery until consumers are idempotent and scheduled operationally.
 
 ## Verification
