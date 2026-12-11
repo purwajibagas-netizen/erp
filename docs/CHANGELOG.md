@@ -9,7 +9,7 @@ All material repository changes are recorded here. This log does not replace the
 - Validity dates are checked as a combined effective range, including when only one boundary is changed. No duplicate/overlap rule for price list records or items was introduced.
 - Added API feature coverage for partial update, preserved fields and invalid effective date range.
 - Added the edit workflow to the commercial master data UI.
-- CI verification is pending; MariaDB runtime and browser end-to-end verification remain outstanding.
+- CI run `48809883811` passed: 41 Laravel tests / 207 assertions, React lint and production build. MariaDB runtime and browser end-to-end verification remain outstanding.
 
 
 
