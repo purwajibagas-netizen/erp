@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\MasterDataController;
 use App\Http\Controllers\Api\V1\CommercialMasterDataController;
 use App\Http\Controllers\Api\V1\SalesPurchasingOrderController;
 use App\Http\Controllers\Api\V1\WorkflowController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -109,7 +110,6 @@ Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')
     Route::post('/orders', [SalesPurchasingOrderController::class, 'storePurchaseOrder'])->middleware('idempotency');
 });
 
-
 Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->group(function (): void {
     Route::get('/definitions', [WorkflowController::class, 'definitions'])->name('definitions.index');
     Route::post('/definitions', [WorkflowController::class, 'storeDefinition'])->middleware('idempotency')->name('definitions.store');
@@ -121,6 +121,11 @@ Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->gr
     Route::post('/approval-requests/{approvalRequest}/approve', [WorkflowController::class, 'approve'])->name('requests.approve');
     Route::post('/approval-requests/{approvalRequest}/reject', [WorkflowController::class, 'reject'])->name('requests.reject');
     Route::post('/approval-requests/{approvalRequest}/request-changes', [WorkflowController::class, 'requestChanges'])->name('requests.request-changes');
+});
+
+Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {
+    Route::get('/', [NotificationController::class, 'index'])->name('index');
+    Route::patch('/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('read');
 });
 
 Route::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
