@@ -274,3 +274,18 @@
 - Posting is atomic: it decreases physical on-hand and reserved quantities, increases Sales Order delivered quantity, increases reservation fulfilled quantity, appends one delivery-out stock ledger row per item, and records DeliveryOrderPosted in the transactional outbox.
 - Explicit reservation release is blocked from reducing active reserved quantity below the amount already allocated to draft Delivery Orders.
 - Feature tests cover partial fulfillment, physical stock decrement, reservation lifecycle, ledger/outbox persistence, duplicate post replay and over-reservation rejection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency tests remain outstanding.
+
+
+### CHG-INV-003 — Inventory stock workspace
+
+- Added the Persediaan workspace using the existing balances and ledger APIs, with warehouse filtering and server-side pagination.
+- Displays on-hand, reserved, and available quantities separately; page-level totals are explicitly labeled as current-page totals.
+- Added a permission-gated manual adjustment form. The backend remains authoritative for available-stock validation and batch/serial restrictions.
+- Verification is pending on the latest branch head; browser responsive/accessibility checks and live API permission combinations remain outstanding.
+
+### CHG-SALES-003 — Sales reservation and Delivery Order workspace
+
+- Integrated Sales Order selection, explicit reserve, partial/full release, Delivery Order draft creation, and explicit DO posting into the Penjualan workspace.
+- Added a scoped reservation list API (GET /api/v1/inventory/reservations) so users can inspect and release active reservations.
+- UI actions follow backend permissions and use idempotency keys. Draft DO allocations are excluded from the quantity offered for further delivery.
+- Verification is pending on the latest branch head; browser responsive/accessibility checks and end-to-end permission combinations remain outstanding.
