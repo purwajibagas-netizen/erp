@@ -64,6 +64,28 @@ class CommercialMasterDataController extends Controller
 
     public function priceLists(): JsonResponse { Gate::authorize('master-data.customers.view'); return $this->success(CustomerPriceList::query()->with('currency:id,code,name')->withCount('items')->orderBy('code')->paginate(50)); }
     public function storePriceList(Request $r): JsonResponse { Gate::authorize('master-data.customers.manage'); $d=$r->validate(['code'=>['required','string','max:50','alpha_dash','unique:customer_price_lists,code'],'name'=>['required','string','max:190'],'currency_id'=>['required','integer','exists:currencies,id'],'valid_from'=>['required','date'],'valid_until'=>['required','date','after_or_equal:valid_from'],'is_active'=>['sometimes','boolean']]); return $this->success(['price_list'=>CustomerPriceList::query()->create($d)],201); }
+    public function updatePriceList(Request $r, CustomerPriceList $priceList): JsonResponse
+    {
+        Gate::authorize('master-data.customers.manage');
+        $d=$r->validate([
+            'code'=>['sometimes','required','string','max:50','alpha_dash',Rule::unique('customer_price_lists','code')->ignore($priceList->id)],
+            'name'=>['sometimes','required','string','max:190'],
+            'currency_id'=>['sometimes','required','integer','exists:currencies,id'],
+            'valid_from'=>['sometimes','required','date'],
+            'valid_until'=>['sometimes','required','date'],
+            'is_active'=>['sometimes','boolean'],
+        ]);
+        $validFrom=$d['valid_from']??$priceList->valid_from;
+        $validUntil=$d['valid_until']??$priceList->valid_until;
+        if(strtotime((string)$validUntil)<strtotime((string)$validFrom)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'valid_until'=>['Tanggal akhir harus sama dengan atau setelah tanggal mulai.'],
+            ]);
+        }
+        $priceList->update($d);
+        return $this->success(['price_list'=>$priceList->refresh()->load('currency:id,code,name')]);
+    }
+
     public function priceListItems(CustomerPriceList $priceList): JsonResponse { Gate::authorize('master-data.customers.view'); return $this->success($priceList->items()->with(['product:id,code,name','variant:id,product_id,sku,variant_name','unit:id,code,name'])->orderBy('product_id')->orderBy('min_qty')->paginate(50)); }
 
     public function storePriceListItem(Request $r, CustomerPriceList $priceList): JsonResponse { Gate::authorize('master-data.customers.manage'); $d=$r->validate(['product_id'=>['required','integer','exists:products,id'],'variant_id'=>['nullable','integer',Rule::exists('product_variants','id')->where('product_id',$r->integer('product_id'))],'unit_id'=>['required','integer','exists:units,id'],'min_qty'=>['nullable','numeric','min:0','decimal:0,6'],'unit_price'=>['nullable','numeric','min:0','decimal:0,6'],'discount_rate'=>['nullable','numeric','between:0,1','decimal:0,6']]); $product=Product::query()->findOrFail($d['product_id']); $unit=Unit::query()->findOrFail($d['unit_id']); abort_if($unit->unit_type!==$product->baseUnit()->value('unit_type'),422,'Satuan harga harus memiliki jenis yang sama dengan satuan dasar produk.'); return $this->success(['item'=>$priceList->items()->create($d)],201); }
