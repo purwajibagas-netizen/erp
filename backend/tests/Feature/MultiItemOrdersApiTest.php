@@ -265,6 +265,7 @@ class MultiItemOrdersApiTest extends TestCase
     {
         $refs = $this->references();
         $submitter = $this->actor(['purchasing.orders.manage', 'workflow.requests.submit']);
+        $submitter->branchAccess()->attach($refs['branch']);
         $created = $this->actingAs($submitter, 'web')
             ->withHeader('Idempotency-Key', 'purchase-order-approval-create')
             ->postJson('/api/v1/purchasing/orders', [
