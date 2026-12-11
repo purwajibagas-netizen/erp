@@ -98,6 +98,33 @@ class MultiItemOrdersApiTest extends TestCase
         $this->assertSame('0.0200', DecimalAmount::add('0.0100', '0.0100'));
     }
 
+
+    public function test_order_detail_endpoints_enforce_branch_scope(): void
+    {
+        $refs = $this->references();
+        $creator = $this->actor(['sales.orders.manage', 'sales.orders.view']);
+        $creator->branchAccess()->attach($refs['branch']);
+
+        $created = $this->actingAs($creator, 'web')->postJson('/api/v1/sales/orders', [
+            'branch_id'=>$refs['branch']->id,'customer_id'=>$refs['customer']->id,
+            'order_date'=>'2026-12-11','currency_id'=>$refs['currency']->id,
+            'items'=>[
+                ['product_id'=>$refs['products'][0]->id,'qty_ordered'=>'1.250000','unit_id'=>$refs['unit']->id,'unit_price'=>'10.0000'],
+            ],
+        ])->assertCreated();
+
+        $orderId = $created->json('data.sales_order.id');
+        $this->getJson('/api/v1/sales/orders/'.$orderId)
+            ->assertOk()
+            ->assertJsonPath('data.sales_order.id', $orderId)
+            ->assertJsonCount(1, 'data.sales_order.items');
+
+        $otherUser = $this->actor(['sales.orders.view']);
+        $this->actingAs($otherUser, 'web')
+            ->getJson('/api/v1/sales/orders/'.$orderId)
+            ->assertForbidden();
+    }
+
     public function test_order_creation_rejects_empty_item_collection(): void
     {
         $refs = $this->references();
