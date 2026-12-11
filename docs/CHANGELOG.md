@@ -387,3 +387,5 @@ All material repository changes are recorded here. This log does not replace the
 - Configured one outer transaction attempt to avoid automatically re-invoking downstream controller code on a deadlock retry.
 - Added `IdempotencyMiddlewareAtomicityTest` for rollback of business writes and the key claim after a downstream exception, plus same-key/different-payload conflict behavior.
 - Added a MariaDB 10.11 independent-process test proving a competing connection waits on the same unique idempotency key and reads the completed response after the first transaction commits. This verifies the database serialization primitive, not concurrent HTTP middleware execution. Hard process-termination testing remains outstanding.
+
+- Added a MariaDB worker-termination regression test: SIGKILL before transaction commit must roll back both the idempotency claim and a representative business write. Concurrent HTTP requests through the complete middleware stack remain untested.
