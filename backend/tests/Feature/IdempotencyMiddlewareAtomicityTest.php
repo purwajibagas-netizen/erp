@@ -6,6 +6,7 @@ use App\\Models\\User;
 use Illuminate\\Foundation\\Testing\\RefreshDatabase;
 use Illuminate\\Support\\Facades\\DB;
 use Illuminate\\Support\\Facades\\Route;
+use Illuminate\\Support\\Str;
 use RuntimeException;
 use Tests\\TestCase;
 
@@ -23,7 +24,7 @@ class IdempotencyMiddlewareAtomicityTest extends TestCase
 
         Route::post('/__test/idempotency-atomicity', function () {
             DB::table('outbox_messages')->insert([
-                'event_id' => (string) str()->uuid(),
+                'event_id' => (string) Str::uuid(),
                 'event_type' => 'AtomicityProbe',
                 'aggregate_type' => 'test',
                 'aggregate_id' => 'atomicity-probe',
@@ -75,11 +76,13 @@ class IdempotencyMiddlewareAtomicityTest extends TestCase
             ->assertConflict()
             ->assertJsonPath('success', false);
 
+        $completedAt = DB::table('idempotency_keys')
+            ->where('idempotency_key', 'payload-probe-0001')
+            ->value('completed_at');
+        $this->assertNotNull($completedAt);
         $this->assertDatabaseHas('idempotency_keys', [
             'idempotency_key' => 'payload-probe-0001',
-            'completed_at' => DB::table('idempotency_keys')
-                ->where('idempotency_key', 'payload-probe-0001')
-                ->value('completed_at'),
+            'response_status' => 201,
         ]);
     }
 }
