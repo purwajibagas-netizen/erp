@@ -5,6 +5,7 @@ import { useOrderLoader } from '../hooks/useOrderLoader'
 import { createOrder, submitApproval as submitApprovalRequest } from '../api/orderApi'
 import '../styles/order.css'
 import { orderEndpoint } from '../api/orderEndpoint'
+import { GoodsReceiptWorkspace } from './GoodsReceiptWorkspace'
 
 
 
@@ -51,7 +52,7 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
   finally{setBusy(false)}
  }
  const money=(v:unknown)=>Number(v??0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})
- return <section className="workspace-card">
+ return <><section className="workspace-card">
   <div className="workspace-toolbar"><div><h2>{sales?'Sales Order':'Purchase Order'}</h2><p>Dokumen draft dengan satu header dan beberapa baris item. Perhitungan final dilakukan oleh server.</p></div><button className="secondary-button" type="button" onClick={()=>void load()}>Muat ulang</button></div>
   {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   {variantsUnavailable&&sales&&<div className="form-notice" role="status">Daftar varian tidak dapat dimuat. Pastikan akun memiliki permission master-data.products.view; transaksi tetap dapat dibuat tanpa memilih varian.</div>}
@@ -81,5 +82,5 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
    </form>}
   </>}
   {loading&&<p className="loading-note">Memuat data...</p>}
- </section>
+ </section><GoodsReceiptWorkspace /></>
 }
