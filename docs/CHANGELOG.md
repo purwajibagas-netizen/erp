@@ -307,3 +307,13 @@ All material repository changes are recorded here. This log does not replace the
 - Receipt posting updates received quantities, stock balances and immutable stock ledger in one transaction; validates warehouse branch and prevents over-receipt.
 - Purchase Order status moves to partially_received or received, and an outbox event is emitted.
 - Batch/serial items and costing remain deferred. CI verification pending.
+
+
+### CHG-INV-002 — Sales Order stock reservation and release
+
+- Added additive reservation storage and an Eloquent model, with reserved and available quantities exposed on stock balances.
+- Added explicit idempotent reserve and partial/full release endpoints for Sales Order lines, scoped to a warehouse in the Sales Order branch.
+- Reservation/release update reserved quantities only; they do not change physical on-hand or append stock ledger rows. Manual stock issue is now blocked from consuming reserved quantities.
+- Added exact six-decimal quantity addition for inventory reservation arithmetic and feature tests for reservation invariants and protection.
+- Automatic expiry and backorder are intentionally excluded. Fulfillment remains pending Delivery Order posting integration.
+- Verification pending on the current branch head; MariaDB and concurrency verification remain outstanding.
