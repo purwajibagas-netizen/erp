@@ -187,4 +187,3 @@ PHP;
         $this->assertSame(0, \App\Models\StockLedger::query()->count());
     }
 }
-PHP
