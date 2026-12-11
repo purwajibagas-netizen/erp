@@ -76,7 +76,7 @@ try {
         json_encode(['document' => 'same'], JSON_THROW_ON_ERROR),
     );
     $request->setUserResolver(fn () => Illuminate\Support\Facades\Auth::user());
-    $response = $app->handleRequest($request);
+    $kernel = $app->make(Illuminate\\Contracts\\Http\\Kernel::class);\n    $response = $kernel->handle($request);\n    $kernel->terminate($request, $response);
     echo json_encode([
         'status' => $response->getStatusCode(),
         'body' => $response->getContent(),
