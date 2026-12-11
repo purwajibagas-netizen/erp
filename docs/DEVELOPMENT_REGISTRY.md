@@ -209,3 +209,12 @@
 - Derived visible periods from current tab/year rather than synchronously clearing state inside an effect.
 - Moved footer year calculation out of `App.tsx` render.
 - Verification: GitHub Actions run #295 passed on commit `4517840ff954bcd93e46999ba7badd3ea0434e1990fa96f802ef0544864fb376`: 59 Laravel tests / 322 assertions; frontend lint completed with 0 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E and visual regression remain outstanding.
+
+
+### CHG-FE-009 — Feature API service boundaries
+
+- Added Organization API service functions for profile updates, configured resource writes, and financial-period creation.
+- Added Sales/Purchasing API service functions for order creation and approval submission, preserving the `Idempotency-Key` header.
+- Added Approval API service functions for decisions, workflow publishing, and definition/version creation, preserving confirmation and idempotency behavior in the workspace.
+- Workspace components now delegate these HTTP operations to feature-local `api/` modules. Shared transport remains `lib/api/client.ts`.
+- No endpoint, HTTP method, payload, permission, or business-rule changes intended. CI verification is pending for this commit batch.
