@@ -264,3 +264,10 @@ All material repository changes are recorded here. This log does not replace the
 
 - Completed injected setter dependencies in three feature loader hooks and made Sales/Purchasing date defaults lazy-initialized.
 - CI run #293 passed: 59 Laravel tests / 322 assertions; frontend lint had 2 warnings and 0 errors; TypeScript/Vite production build passed. Two existing warnings remain in App footer rendering and Organization periods effect.
+
+
+### CHG-FE-008 — Organization loader and lint cleanup
+
+- Centralized Organization reference and financial-period loading in the feature hook.
+- Removed the two remaining frontend lint warnings by stabilizing footer year calculation and deriving period visibility.
+- CI run #295 passed: 59 Laravel tests / 322 assertions; frontend lint had 0 warnings and 0 errors; TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
