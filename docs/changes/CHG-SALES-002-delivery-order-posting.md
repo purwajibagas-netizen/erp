@@ -25,4 +25,6 @@ IMPLEMENTED — CI verified; MariaDB concurrency and browser E2E remain pending
 - Unreserved, over-reserved, cross-order and cross-warehouse quantities are rejected.
 
 ## Verification boundary
+GitHub Actions run `48854988860` passed the complete Laravel test suite on MariaDB 10.11 (73 tests / 410 assertions), including Delivery Order tests. This verifies migration and sequential feature-test compatibility on the target engine; it does not prove concurrent posting race safety.
+
 GitHub Actions run 48853780269 passed on commit `88687061af031012f1b31a7127f4e0fea8ea4ed2527ce22b0451fbb19a7ed16c`: Laravel test job, React lint and production build all passed. Regression coverage includes cross-draft over-allocation prevention, release guard for draft allocations, partial fulfillment and idempotent posting. MariaDB locking/concurrency behavior and browser E2E remain unverified. MariaDB locking/concurrency behavior and browser E2E are not yet verified.
