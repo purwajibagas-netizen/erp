@@ -165,20 +165,20 @@ class MariaDbIdempotencyClaimConcurrencyTest extends TestCase
                 ]);
 
                 // Signal only after both writes are present but still uncommitted.
-                fwrite($writer, "writes-uncommitted\\n");
+                fwrite($writer, "writes-uncommitted\n");
                 fflush($writer);
                 while (true) {
                     usleep(100000);
                 }
-            } catch (\\Throwable $exception) {
-                fwrite($writer, json_encode(['error' => $exception->getMessage()])."\\n");
+            } catch (\Throwable $exception) {
+                fwrite($writer, json_encode(['error' => $exception->getMessage()])."\n");
                 exit(1);
             }
         }
 
         fclose($writer);
         stream_set_blocking($reader, true);
-        $this->assertSame("writes-uncommitted\\n", fgets($reader));
+        $this->assertSame("writes-uncommitted\n", fgets($reader));
 
         // Kill the worker without allowing PHP destructors or an explicit rollback.
         posix_kill($pid, SIGKILL);
