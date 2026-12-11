@@ -4,6 +4,18 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+### CHG-WF-001 — Versioned approval workflow foundation
+
+- Added workflow definition, immutable version/step, approval request, routing snapshot and append-only decision action tables.
+- Added protected APIs to create definitions and draft versions, publish versions, submit approval requests, view approver inbox, approve, reject, request changes and resubmit revision-required documents.
+- Added role/user approver resolution with branch scope, optional currency and amount conditions, serial/parallel routing, self-approval prevention and immutable request routing snapshots.
+- Added transactional outbox events `ApprovalRequestSubmitted` and `ApprovalDecisionRecorded`.
+- Added workflow permission codes and feature tests for serial approval progression and revision resubmission.
+- Documented contract and outstanding policy/integration gaps in `docs/WORKFLOW_APPROVAL.md`.
+- CI verification for the latest hardening commits is pending. SQLite CI does not establish MariaDB compatibility or production worker behavior.
+- Department routing, SLA/escalation/delegation, source-document hash verification, material-change invalidation, approval UI and posting integration remain outstanding.
+
+
 ### CHG-SS-001 — Idempotency and transactional outbox foundation
 
 - Added additive `idempotency_keys` and `outbox_messages` tables.
