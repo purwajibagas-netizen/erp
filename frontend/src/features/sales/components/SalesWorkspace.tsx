@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, OrderLine } from '../types/order'
 import { useOrderLoader } from '../hooks/useOrderLoader'
-import { createOrder, submitApproval } from '../api/orderApi'
+import { createOrder, submitApproval as submitApprovalRequest } from '../api/orderApi'
 import '../styles/order.css'
 import { orderEndpoint } from '../api/orderEndpoint'
 
@@ -46,7 +46,7 @@ export function SalesWorkspace({user}:{user:ApiUser}){
   const body=JSON.stringify(payload);const previous=pendingApprovalKeys.current[id]
   if(!previous||previous.signature!==body)pendingApprovalKeys.current[id]={signature:body,key:crypto.randomUUID()}
   setBusy(true);setError('');setNotice('')
-  try{await submitApproval(body,pendingApprovalKeys.current[id].key);delete pendingApprovalKeys.current[id];setNotice(`Dokumen ${String(row.document_no??id)} berhasil diajukan untuk approval.`);await load()}
+  try{await submitApprovalRequest(body,pendingApprovalKeys.current[id].key);delete pendingApprovalKeys.current[id];setNotice(`Dokumen ${String(row.document_no??id)} berhasil diajukan untuk approval.`);await load()}
   catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengajukan approval.')}
   finally{setBusy(false)}
  }
