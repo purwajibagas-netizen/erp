@@ -392,7 +392,7 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view')
  const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
  const endpoint=sales?'/api/v1/sales/orders':'/api/v1/purchasing/orders'
- const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
+ const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[variants,setVariants]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
  const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
  const [items,setItems]=useState<OrderLine[]>([emptyLine()])
@@ -401,11 +401,11 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
   if(!canView)return
   setLoading(true);setError('')
   try{
-   const [orders,b,c,p,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
+   const [orders,b,c,p,v,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),api('/api/v1/master-data/variants'),api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
    setRows(Array.isArray(orders.data)?orders.data as Row[]:[])
    setBranches((Array.isArray(b.data)?b.data as Row[]:[]).filter(x=>x.is_active))
    setPartners((Array.isArray(c.data)?c.data as Row[]:[]).filter(x=>x.is_active))
-   setProducts((Array.isArray(p.data)?p.data as Row[]:[]).filter(x=>x.is_active&&(sales?x.is_sellable:x.is_purchasable)))
+   setProducts((Array.isArray(p.data)?p.data as Row[]:[]).filter(x=>x.is_active&&(sales?x.is_sellable:x.is_purchasable)))\n   setVariants(Array.isArray(v.data)?v.data as Row[]:[])
    setUnits((Array.isArray(u.data)?u.data as Row[]:[]).filter(x=>x.is_active))
    setCurrencies((Array.isArray(cur.data)?cur.data as Row[]:[]).filter(x=>x.is_active))
   }catch(e){setError(e instanceof Error?e.message:'Gagal memuat transaksi dan referensi.')}
@@ -441,7 +441,7 @@ function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pe
     <div className="order-lines"><div className="order-lines-heading"><h4>Item transaksi</h4><button className="secondary-button" type="button" onClick={()=>setItems(v=>[...v,emptyLine()])}>Tambah baris</button></div>
      {items.map((line,index)=><div className="order-line" key={index}>
       <label>Produk<select required value={line.product_id} onChange={e=>{const product=products.find(x=>String(x.id)===e.target.value);updateLine(index,'product_id',e.target.value);updateLine(index,'unit_id',String(product?.base_unit_id??''));}}><option value="">Pilih produk</option>{products.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
-      {sales&&<label>Varian<select value={line.variant_id} onChange={e=>updateLine(index,'variant_id',e.target.value)}><option value="">Tanpa varian</option>{(products.find(x=>String(x.id)===line.product_id)?.variants as Row[]|undefined??[]).map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.sku)} — {String(x.variant_name)}</option>)}</select></label>}
+      {sales&&<label>Varian<select value={line.variant_id} onChange={e=>updateLine(index,'variant_id',e.target.value)}><option value="">Tanpa varian</option>{variants.filter(x=>Number(x.product_id)===Number(line.product_id)&&x.is_active).map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.sku)} — {String(x.variant_name)}</option>)}</select></label>}
       <label>Qty<input type="number" min="0.000001" step="0.000001" required value={line.qty_ordered} onChange={e=>updateLine(index,'qty_ordered',e.target.value)}/></label>
       <label>Satuan<select required value={line.unit_id} onChange={e=>updateLine(index,'unit_id',e.target.value)}><option value="">Pilih satuan</option>{units.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
       <label>Harga satuan<input type="number" min="0" step="0.0001" required value={line.unit_price} onChange={e=>updateLine(index,'unit_price',e.target.value)}/></label>
