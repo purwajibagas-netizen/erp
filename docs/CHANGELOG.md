@@ -28,14 +28,14 @@ All material repository changes are recorded here. This log does not replace the
 - Added `AssignRequestId` middleware. Each request receives a generated UUID in `X-Request-ID` and Laravel log context.
 - Added feature tests for the status response and request ID.
 - Default Laravel JSON exception behavior remains in place; a uniform error envelope and authentication/authorization strategy are not yet defined.
-- CI verification is pending for this commit.
+- CI run `48735347966` completed successfully. Laravel test job passed, including the API status and request ID feature tests.
 
 ### CHG-FOUNDATION-005 — ERP frontend shell
 - Replaced Vite starter content with an Indonesian ERP application shell.
 - Added responsive sidebar navigation, workspace header, module placeholders, and honest empty states without fabricated KPI/transaction data.
 - Applied the UI guideline palette: navy `#17365D`, primary blue `#245B83`, and background `#F5F7FA`.
 - No business module, authentication, organization context, or API-backed dashboard data is claimed as complete.
-- CI verification is pending for this commit.
+- CI run `48735347966` completed successfully. React lint and production build passed.
 
 ### Next
 - Verify the latest CI run, inspect failures if any, and complete the Foundation API contract review.
