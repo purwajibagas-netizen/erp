@@ -113,3 +113,13 @@ All material repository changes are recorded here. This log does not replace the
 - Edit forms include active/inactive status selection; switching tabs clears the current edit state.
 - Added feature coverage for updating all four commercial record/group types.
 - Verification: GitHub Actions run 48800589735 passed Laravel 14 tests and React lint/build. MariaDB runtime and browser end-to-end testing remain outstanding.
+
+
+## CHG-MD-006 — Supplier product update workflow
+
+- Added protected PATCH endpoint for existing supplier-product relationships.
+- Supplier/product identity is immutable through this endpoint; editable attributes are supplier SKU, last price, lead time, minimum order quantity and preferred status.
+- Preferred supplier reassignment uses a product-row lock and clears the preferred flag only for other supplier links of that product.
+- Added feature coverage for updating relationship attributes and moving the preferred flag to another supplier for the same product.
+- Verification: GitHub Actions run 48808500604 passed Laravel tests and React lint/build. MariaDB runtime and browser end-to-end verification remain pending.
+- Customer price-list duplicate/overlap rules were not added: the source schema describes the item index but does not define a uniqueness or tier-overlap policy.
