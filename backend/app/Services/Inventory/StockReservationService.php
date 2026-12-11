@@ -4,6 +4,7 @@ namespace App\Services\Inventory;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\DeliveryOrderItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\StockBalance;
@@ -125,6 +126,15 @@ class StockReservationService
             }
             if (DecimalAmount::compareQuantities($releaseQty, '0') <= 0 || DecimalAmount::compareQuantities($releaseQty, $outstanding) > 0) {
                 throw ValidationException::withMessages(['quantity' => 'Kuantitas release harus lebih dari nol dan tidak melebihi sisa reservation.']);
+            }
+
+            $draftDeliveryAllocation = DeliveryOrderItem::query()
+                ->where('sales_order_item_id', $reservation->source_line_id)
+                ->whereHas('deliveryOrder', fn ($query) => $query->where('warehouse_id', $warehouse->id)->where('status', 'draft'))
+                ->sum('qty');
+            $remainingAfterRelease = DecimalAmount::subtractQuantities($outstanding, $releaseQty);
+            if (DecimalAmount::compareQuantities($remainingAfterRelease, (string) $draftDeliveryAllocation) < 0) {
+                throw ValidationException::withMessages(['quantity' => 'Reservation tidak dapat dilepas karena sebagian kuantitas sudah dialokasikan ke Delivery Order draft.']);
             }
 
             $balance->reserved_quantity = DecimalAmount::subtractQuantities((string) $balance->reserved_quantity, $releaseQty);
