@@ -146,6 +146,8 @@ All material repository changes are recorded here. This log does not replace the
 
 - Added additive header/detail schema and Eloquent models for Sales Orders and Purchase Orders; each document supports multiple lines with unique line numbers.
 - Added permission-protected draft create/list APIs with branch access checks, product/unit/variant validation, backend line/subtotal calculation, and atomic persistence of header plus all items.
-- Added dedicated `sales.orders.*` and `purchasing.orders.*` permissions and feature tests for multi-item persistence and empty-line rejection.
+- Added dedicated `sales.orders.*` and `purchasing.orders.*` permissions and feature tests for multi-item persistence, empty-line rejection and rollback when a later line is invalid.
 - Draft identifiers use UUID-backed temporary document numbers; final document numbering remains deferred. Tax remains zero pending DEC-003. Posting, approvals, reservations, delivery/receipt and invoice matching are out of scope.
-- Verification pending: CI, MariaDB runtime and browser E2E. Frontend item-grid not yet implemented.
+- Added an initial React transaction workspace for Sales and Purchasing with multi-item rows, add/remove controls, branch/partner/currency/product/unit selectors, quantity, price, discount, estimated subtotal and API submission. Server-side totals remain authoritative.
+- Corrected the draft optional document number handling and implemented the controller's success/data/meta response envelope. CI run `48816349551` passed Laravel tests and React lint/build for the API response correction.
+- Current UI commit CI is pending. Variant selection needs verification against product-list response shape; draft detail/update, MariaDB runtime and browser E2E remain outstanding.
