@@ -11,7 +11,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added transactional outbox records for `SalesOrderDraftCreated` and `PurchaseOrderDraftCreated`; the rows are inserted in the same database transaction as their order header and lines.
 - Added `php artisan outbox:publish` with claim leasing, event dispatch, failure recording and exponential retry. Delivery is at-least-once; consumers must deduplicate using `event_id`.
 - Added feature coverage for idempotent replay, payload mismatch, order/outbox atomic persistence and outbox dispatch.
-- Verification: CI run `48827542121` passed 49 Laravel tests / 264 assertions; React lint and production build passed.
+- Verification: CI run `48827542121` passed 49 Laravel tests / 264 assertions; CI run `48827929376` passed 50 Laravel tests / 267 assertions, React lint and production build after frontend idempotency integration.
 - MariaDB runtime, production queue/worker scheduling, notification delivery, workflow/approval, and private attachment authorization remain outstanding.
 
 
