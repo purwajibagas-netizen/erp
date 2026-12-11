@@ -19,6 +19,24 @@ use Illuminate\Validation\Rule;
 
 class MasterDataController extends Controller
 {
+    public function variants(): JsonResponse
+    {
+        Gate::authorize('master-data.products.view');
+        return $this->success(ProductVariant::query()->with('product:id,code,name')->orderBy('sku')->paginate(50));
+    }
+
+    public function barcodes(): JsonResponse
+    {
+        Gate::authorize('master-data.products.view');
+        return $this->success(ProductBarcode::query()->with(['product:id,code,name', 'unit:id,code,name'])->orderBy('barcode')->paginate(50));
+    }
+
+    public function batchConfigs(): JsonResponse
+    {
+        Gate::authorize('master-data.products.view');
+        return $this->success(\App\Models\ProductBatchConfig::query()->with('product:id,code,name')->orderBy('product_id')->paginate(50));
+    }
+
     public function categories(): JsonResponse
     {
         Gate::authorize('master-data.catalog.view');
