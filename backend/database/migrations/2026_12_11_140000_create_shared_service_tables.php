@@ -16,6 +16,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('response_status')->nullable();
             $table->longText('response_body')->nullable();
             $table->json('response_headers')->nullable();
+            $table->timestamp('processing_started_at')->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('expires_at');
             $table->timestamps();
