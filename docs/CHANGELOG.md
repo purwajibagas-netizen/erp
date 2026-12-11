@@ -349,3 +349,11 @@ All material repository changes are recorded here. This log does not replace the
 - Added the Penjualan fulfillment workspace for Sales Order reservation, explicit reservation release, Delivery Order draft creation and confirmed posting.
 - Added a scoped reservation listing endpoint to support inspection and release from the UI.
 - CI verification is pending on the latest branch head. Browser E2E, responsive/accessibility checks and MariaDB concurrency verification remain outstanding.
+
+
+### CHG-INV-004 — MariaDB independent-connection lock verification
+
+- Added a MariaDB-only multi-process integration test using two independent PDO connections. It holds a warehouse row lock in one transaction and verifies a second process remains blocked until the first transaction commits.
+- Enabled PHP `pcntl` in CI to run the concurrency test on MariaDB 10.11. The SQLite suite skips this engine-specific test.
+- CI run `48857279527` passed: MariaDB 10.11 ran 75 tests / 445 assertions; Laravel SQLite tests and React lint/build also passed.
+- Scope limitation: this verifies MariaDB/InnoDB row-lock behavior for the warehouse serialization primitive used by inventory commands. It is not yet an end-to-end concurrent API test for competing reservations, Goods Receipts, or Delivery Order posting.
