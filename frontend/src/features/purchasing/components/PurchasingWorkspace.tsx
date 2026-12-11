@@ -15,6 +15,8 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view')
  const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
  const canSubmitApproval=user.is_super_admin||user.permissions.includes('workflow.requests.submit')
+ const canViewReceipts=user.is_super_admin||user.permissions.includes('purchasing.receipts.view')
+ const canManageReceipts=user.is_super_admin||user.permissions.includes('purchasing.receipts.manage')
  const endpoint=orderEndpoint
  const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[variants,setVariants]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
  const [form,setForm]=useState(()=>{const today=new Date().toISOString().slice(0,10);return {branch_id:'',partner_id:'',order_date:today,expected_date:today,currency_id:'',exchange_rate:'1'}})
@@ -82,5 +84,5 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
    </form>}
   </>}
   {loading&&<p className="loading-note">Memuat data...</p>}
- </section><GoodsReceiptWorkspace /></>
+ </section>{canViewReceipts&&<GoodsReceiptWorkspace canManage={canManageReceipts}/>}</>
 }
