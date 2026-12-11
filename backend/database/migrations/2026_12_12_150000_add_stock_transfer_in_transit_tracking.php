@@ -12,6 +12,8 @@ return new class extends Migration {
         });
 
         Schema::table('stock_transfer_legs', function (Blueprint $table): void {
+            // Preserve the FK-supporting leading-column index before replacing the composite unique index.
+            $table->index('stock_transfer_id', 'stock_transfer_legs_transfer_id_idx');
             $table->dropUnique('stock_transfer_leg_once_unique');
             $table->foreignId('transfer_line_id')->nullable()->after('stock_transfer_id')->constrained('stock_transfer_lines')->restrictOnDelete();
             $table->decimal('quantity', 20, 6)->nullable()->after('warehouse_id');
@@ -28,6 +30,7 @@ return new class extends Migration {
             $table->dropConstrainedForeignId('transfer_line_id');
             $table->dropColumn('quantity');
             $table->unique(['stock_transfer_id', 'leg_type'], 'stock_transfer_leg_once_unique');
+            $table->dropIndex('stock_transfer_legs_transfer_id_idx');
         });
 
         Schema::table('stock_balances', function (Blueprint $table): void {
