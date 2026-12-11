@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, Profile, Field } from '../types/organization'
 import { useOrganizationLoader } from '../hooks/useOrganizationLoader'
@@ -26,22 +26,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
   const config=modules[tab]
   const visiblePeriods=tab==='periods'&&selectedYear?periods:[]
   const canManage=config?allowed(config.manage):allowed('organization.profile.manage')
-  const load=useOrganizationLoader({tab,pageNumber,config,setProfile,setRows,setPagination,setLoading,setError,setNotice})
-  useEffect(()=>{
-    if(!['warehouses','rates','profile'].includes(tab))return
-    let active=true
-    const tasks:Promise<void>[]=[]
-    if(tab==='warehouses'||tab==='profile')tasks.push(api('/api/v1/organization/branches').then(r=>{if(active)setBranches(Array.isArray(r.data)?r.data as Row[]:[])}))
-    if(tab==='rates'||tab==='profile')tasks.push(api('/api/v1/organization/currencies').then(r=>{if(active)setCurrencies(Array.isArray(r.data)?r.data as Row[]:[])}))
-    Promise.all(tasks).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Gagal memuat referensi.')})
-    return()=>{active=false}
-  },[tab])
-  useEffect(()=>{
-    if(tab!=='periods'||!selectedYear)return
-    let active=true
-    api(`/api/v1/organization/financial-years/${selectedYear}/periods`).then(r=>{if(active)setPeriods((r.data as {periods:Row[]}).periods??[])}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Gagal memuat periode.')})
-    return()=>{active=false}
-  },[tab,selectedYear])
+  const load=useOrganizationLoader({tab,pageNumber,config,setProfile,setRows,setPagination,setLoading,setError,setNotice,setBranches,setCurrencies,selectedYear,setPeriods})
   function beginEdit(row:Row){
     setEditing(Number(row.id))
     const values:Record<string,string>={}
