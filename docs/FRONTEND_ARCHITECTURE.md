@@ -107,3 +107,16 @@ Approval workspace telah diekstrak bertahap dari `App.tsx` ke:
 - `features/approval/index.ts`
 
 `App.tsx` sekarang hanya mengimpor dan merangkai `ApprovalWorkspace`. Komponen menggunakan API transport bersama dari `lib/api/client.ts`. Endpoint workflow, permission checks, konfirmasi keputusan/publikasi, dan payload yang ada dipertahankan. Ekstraksi ini belum memisahkan API wrapper, hooks, dan DTO ke file terpisah karena perubahan dibatasi pada pemindahan komponen dan style tanpa mengubah perilaku.
+
+
+## Ekstraksi workspace lintas fitur
+
+Dalam satu batch refactor, lima workspace dipindahkan dari `App.tsx` ke feature boundary masing-masing:
+
+- `features/organization/` — `OrganizationWorkspace` beserta konfigurasi field dan modul organisasi.
+- `features/master-data/` — `MasterDataWorkspace`.
+- `features/commercial-master-data/` — `CommercialMasterDataWorkspace`.
+- `features/identity/` — `IdentityWorkspace` beserta tipe role, permission, dan user.
+- `features/sales-purchasing/` — `SalesPurchasingWorkspace` beserta tipe order line.
+
+Masing-masing memiliki `components/` dan `index.ts`. `App.tsx` menjadi composition root yang mengimpor workspace melalui entrypoint fitur. API transport tetap menggunakan `lib/api/client.ts`. CSS workspace yang masih dipakai lintas fitur tetap berada di stylesheet bersama; pemisahan CSS lanjutan perlu audit selector agar tidak memutus tampilan.
