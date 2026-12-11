@@ -40,7 +40,7 @@ class WorkflowController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'max:80', 'alpha_dash', 'unique:workflow_definitions,code'],
             'name' => ['required', 'string', 'max:150'],
-            'document_type' => ['required', 'string', 'max:100', 'alpha_dash'],
+            'document_type' => ['required', 'string', 'max:100', 'alpha_dash', 'unique:workflow_definitions,document_type'],
             'prevent_self_approval' => ['sometimes', 'boolean'],
             'steps' => ['required', 'array', 'min:1', 'max:50'],
             'steps.*.step_no' => ['required', 'integer', 'min:1', 'distinct'],
