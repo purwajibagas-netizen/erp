@@ -7,7 +7,7 @@ type Row = Record<string, unknown> & { id?: number }
 
 
 type OrderLine = { product_id:string; variant_id:string; qty_ordered:string; unit_id:string; unit_price:string; discount_rate:string }
-function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pembelian'}){
+export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pembelian'}){
  const sales=page==='Penjualan'
  const permission=sales?'sales.orders':'purchasing.orders'
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view')
