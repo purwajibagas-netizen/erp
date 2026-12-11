@@ -70,6 +70,48 @@ class MasterDataApiTest extends TestCase
         $this->actingAs($user, 'web')->getJson('/api/v1/master-data/products')->assertForbidden();
     }
 
+    public function test_stock_product_supports_variants_barcodes_and_batch_configuration(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'COMP', 'name' => 'Komponen'])->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'PCS2', 'name' => 'Pieces', 'unit_type' => 'quantity'])->json('data.unit');
+        $product = $this->postJson('/api/v1/master-data/products', [
+            'code' => 'COMP-01', 'name' => 'Komponen 01', 'category_id' => $category['id'],
+            'product_type' => 'stock', 'base_unit_id' => $unit['id'], 'tracking_type' => 'batch',
+        ])->assertCreated()->json('data.product');
+
+        $this->postJson('/api/v1/master-data/products/'.$product['id'].'/variants', [
+            'sku' => 'COMP-01-BLK', 'variant_name' => 'Hitam', 'attributes' => ['color' => 'black'],
+        ])->assertCreated()->assertJsonPath('data.variant.sku', 'COMP-01-BLK');
+
+        $this->postJson('/api/v1/master-data/products/'.$product['id'].'/barcodes', [
+            'unit_id' => $unit['id'], 'barcode' => '8990000000001', 'is_primary' => true,
+        ])->assertCreated()->assertJsonPath('data.barcode.is_primary', true);
+
+        $this->putJson('/api/v1/master-data/products/'.$product['id'].'/batch-config', [
+            'require_batch' => true, 'expiry_required' => true, 'batch_policy' => 'FEFO',
+        ])->assertOk()->assertJsonPath('data.batch_config.expiry_required', true);
+
+        $this->getJson('/api/v1/master-data/variants')->assertOk()->assertJsonPath('data.0.sku', 'COMP-01-BLK');
+        $this->getJson('/api/v1/master-data/barcodes')->assertOk()->assertJsonPath('data.0.barcode', '8990000000001');
+        $this->getJson('/api/v1/master-data/batch-configs')->assertOk()->assertJsonPath('data.0.batch_policy', 'FEFO');
+    }
+
+    public function test_product_conversion_rejects_overlapping_effective_periods(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'PACK', 'name' => 'Kemasan'])->json('data.category');
+        $piece = $this->postJson('/api/v1/master-data/units', ['code' => 'PCS3', 'name' => 'Pieces', 'unit_type' => 'quantity'])->json('data.unit');
+        $box = $this->postJson('/api/v1/master-data/units', ['code' => 'BOX3', 'name' => 'Box', 'unit_type' => 'quantity'])->json('data.unit');
+        $product = $this->postJson('/api/v1/master-data/products', [
+            'code' => 'PACK-01', 'name' => 'Produk kemasan', 'category_id' => $category['id'],
+            'product_type' => 'stock', 'base_unit_id' => $piece['id'],
+        ])->json('data.product');
+        $payload = ['from_unit_id' => $box['id'], 'to_unit_id' => $piece['id'], 'factor' => 12, 'effective_from' => '2026-01-01', 'effective_until' => '2026-12-31'];
+        $this->postJson('/api/v1/master-data/products/'.$product['id'].'/uom-conversions', $payload)->assertCreated();
+        $this->postJson('/api/v1/master-data/products/'.$product['id'].'/uom-conversions', $payload)->assertUnprocessable();
+    }
+
     public function test_non_stock_product_cannot_enable_inventory_tracking(): void
     {
         $this->actingAs($this->superAdmin(), 'web');
