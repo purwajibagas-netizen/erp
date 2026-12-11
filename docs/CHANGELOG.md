@@ -251,3 +251,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added custom data-loading hooks for Master Data, Commercial Master Data, and Identity.
 - Kept mutation/form logic in workspace components and shared HTTP transport in `lib/api/client.ts`.
 - No intended API or business-rule changes. CI run #286 passed: 59 Laravel tests / 322 assertions; frontend lint had 10 warnings and 0 errors; TypeScript and Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+
+### CHG-FE-006 — Feature data-loading hooks
+
+- Added feature-local data-loading hooks for Organization, Sales/Purchasing, and Approval.
+- Kept mutation/form behavior in workspaces and shared HTTP transport in `lib/api/client.ts`.
+- No intended API or business-rule changes. CI run #291 passed: 59 Laravel tests / 322 assertions; frontend lint and TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
