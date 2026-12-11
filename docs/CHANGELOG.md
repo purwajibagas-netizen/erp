@@ -53,3 +53,10 @@ All material repository changes are recorded here. This log does not replace the
 - Preserved nullable base currency behavior while DEC-002 remains unresolved; the UI does not assign a default currency.
 - Update flows for all master entities, browser end-to-end verification, and MariaDB compatibility remain outstanding. Period close/reopen is not exposed.
 - Frontend CI verification is pending for this milestone.
+
+### CHG-ORG-004 — Master data frontend refinement
+- Added edit flows for branches, warehouses and currencies using existing PATCH endpoints.
+- Replaced manual branch/currency identifiers with API-backed selectors for warehouse and exchange-rate entry.
+- Added server pagination controls and permission-based tab visibility for organization/master data views.
+- Exchange-rate and financial-year update endpoints are not present in the current API and therefore remain create/list only.
+- Latest UI changes require CI and browser integration verification.
