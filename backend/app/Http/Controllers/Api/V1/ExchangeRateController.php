@@ -13,7 +13,7 @@ class ExchangeRateController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        Gate::authorize('organization.currencies.view');
+        Gate::authorize('organization.exchange-rates.view');
 
         $rates = ExchangeRate::query()
             ->with(['fromCurrency:id,code,name', 'toCurrency:id,code,name'])
@@ -40,7 +40,7 @@ class ExchangeRateController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        Gate::authorize('organization.currencies.manage');
+        Gate::authorize('organization.exchange-rates.manage');
 
         $validated = $request->validate([
             'from_currency_id' => ['required', 'integer', 'exists:currencies,id', 'different:to_currency_id'],

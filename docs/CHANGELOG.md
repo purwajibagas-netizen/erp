@@ -38,3 +38,12 @@ All material repository changes are recorded here. This log does not replace the
 - Verified by Actions run \`48737055739\`: 16 Laravel tests passed (52 assertions); React lint and production build passed.
 - The login flow is implemented but browser/domain deployment integration is not verified. Production must use HTTPS and correctly configure same-site cookie scope, Sanctum stateful domains and allowed CORS origins if cross-origin subdomains are used.
 
+
+### CHG-ORG-002 — Protected financial master data APIs
+- Added currency list/create/update and exchange-rate list/create endpoints with permission checks, validation, and pagination.
+- Added financial-year list/create and financial-period list/create endpoints.
+- Rejects overlapping financial-year ranges, overlapping periods, periods outside their financial year, non-positive exchange rates, and same-currency exchange pairs.
+- Added exchange-rate view/manage permission codes to the idempotent permission seeder.
+- No period close/reopen endpoint is exposed until accounting posting and audit requirements are implemented.
+- Verification: GitHub Actions run \`48737403214\` passed Laravel tests, frontend lint and production build for the preceding organization API milestone. New financial master data changes are queued for the next CI milestone.
+
