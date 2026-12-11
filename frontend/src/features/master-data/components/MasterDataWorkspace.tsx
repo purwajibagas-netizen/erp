@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/master-data'
 import { api } from '../../../lib/api/client'
-import { endpoints } from '../api/masterDataEndpoints.ts'
+import { endpoints } from '../api/masterDataEndpoints'
 
 
 export function MasterDataWorkspace({user}:{user:ApiUser}){
