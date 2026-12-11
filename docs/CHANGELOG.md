@@ -321,7 +321,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added goods receipt tables and endpoints for approved Purchase Orders.
 - Receipt posting updates received quantities, stock balances and immutable stock ledger in one transaction; validates warehouse branch and prevents over-receipt.
 - Purchase Order status moves to partially_received or received, and an outbox event is emitted.
-- Batch/serial items and costing remain deferred. CI verification pending.
+- Batch/serial items and costing remain deferred. CI run `48856559164` passed MariaDB 10.11 with 74 Laravel tests / 440 assertions, SQLite tests, React lint and production build. Regression coverage verifies same-key replay does not duplicate receipt/ledger/outbox records and a subsequent partial receipt completes the PO.
 
 
 ### CHG-INV-002 — Sales Order stock reservation and release
@@ -331,7 +331,7 @@ All material repository changes are recorded here. This log does not replace the
 - Reservation/release update reserved quantities only; they do not change physical on-hand or append stock ledger rows. Manual stock issue is now blocked from consuming reserved quantities.
 - Added exact six-decimal quantity addition for inventory reservation arithmetic and feature tests for reservation invariants and protection.
 - Automatic expiry and backorder are intentionally excluded. Fulfillment remains pending Delivery Order posting integration.
-- GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency verification remain outstanding.
+- CI run `48856559164` passed MariaDB 10.11 with 74 Laravel tests / 440 assertions, SQLite tests, React lint and production build. MariaDB multi-connection concurrency verification remains outstanding.
 
 
 ### CHG-SALES-002 — Delivery Order posting against reservation
@@ -340,7 +340,7 @@ All material repository changes are recorded here. This log does not replace the
 - Draft DO quantities must be covered by active reservations and cannot exceed unallocated reserved quantities. Direct Delivery Orders remain out of scope because their source policy is unresolved in the master document.
 - DO posting atomically fulfills reservation quantities, decrements physical on-hand and reserved stock, increments Sales Order delivered quantities, appends delivery-out ledger rows and writes a DeliveryOrderPosted outbox event.
 - Reservation release now protects quantities already allocated to draft Delivery Orders.
-- Added feature coverage for partial fulfillment, ledger/outbox effects, replay safety and over-reservation rejection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency verification remain outstanding.
+- Added feature coverage for partial fulfillment, ledger/outbox effects, replay safety, over-reservation rejection and multi-item rollback atomicity. CI run `48856559164` passed MariaDB 10.11 with 74 Laravel tests / 440 assertions, SQLite tests, React lint and production build. Multi-connection concurrency verification remains outstanding.
 
 
 ### CHG-INV-003 / CHG-SALES-003 — Inventory and Sales fulfillment UI
