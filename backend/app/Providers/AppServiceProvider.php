@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
                 return true;
             }
 
-            return $user->hasPermission($ability) ? true : null;
+            return $user->hasPermission($ability);
         });
     }
 }
