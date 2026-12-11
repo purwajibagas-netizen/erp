@@ -90,5 +90,27 @@ class CommercialMasterDataController extends Controller
 
     public function storePriceListItem(Request $r, CustomerPriceList $priceList): JsonResponse { Gate::authorize('master-data.customers.manage'); $d=$r->validate(['product_id'=>['required','integer','exists:products,id'],'variant_id'=>['nullable','integer',Rule::exists('product_variants','id')->where('product_id',$r->integer('product_id'))],'unit_id'=>['required','integer','exists:units,id'],'min_qty'=>['nullable','numeric','min:0','decimal:0,6'],'unit_price'=>['nullable','numeric','min:0','decimal:0,6'],'discount_rate'=>['nullable','numeric','between:0,1','decimal:0,6']]); $product=Product::query()->findOrFail($d['product_id']); $unit=Unit::query()->findOrFail($d['unit_id']); abort_if($unit->unit_type!==$product->baseUnit()->value('unit_type'),422,'Satuan harga harus memiliki jenis yang sama dengan satuan dasar produk.'); return $this->success(['item'=>$priceList->items()->create($d)],201); }
 
+    public function updatePriceListItem(Request $r, CustomerPriceList $priceList, CustomerPriceListItem $item): JsonResponse
+    {
+        Gate::authorize('master-data.customers.manage');
+        abort_unless($priceList->items()->whereKey($item->id)->exists(), 404);
+        $productId = $r->input('product_id', $item->product_id);
+        $d = $r->validate([
+            'product_id'=>['sometimes','required','integer','exists:products,id'],
+            'variant_id'=>['sometimes','nullable','integer',Rule::exists('product_variants','id')->where('product_id',$productId)],
+            'unit_id'=>['sometimes','required','integer','exists:units,id'],
+            'min_qty'=>['sometimes','nullable','numeric','min:0','decimal:0,6'],
+            'unit_price'=>['sometimes','nullable','numeric','min:0','decimal:0,6'],
+            'discount_rate'=>['sometimes','nullable','numeric','between:0,1','decimal:0,6'],
+        ]);
+        $effectiveProductId = $d['product_id'] ?? $item->product_id;
+        $effectiveUnitId = $d['unit_id'] ?? $item->unit_id;
+        $product = Product::query()->findOrFail($effectiveProductId);
+        $unit = Unit::query()->findOrFail($effectiveUnitId);
+        abort_if($unit->unit_type !== $product->baseUnit()->value('unit_type'), 422, 'Satuan harga harus memiliki jenis yang sama dengan satuan dasar produk.');
+        $item->update($d);
+        return $this->success(['item'=>$item->refresh()->load(['product:id,code,name','variant:id,product_id,sku,variant_name','unit:id,code,name'])]);
+    }
+
     private function success(mixed $data,int $status=200): JsonResponse { $meta=['timestamp'=>now()->toISOString()]; if($data instanceof LengthAwarePaginator){$meta['pagination']=['current_page'=>$data->currentPage(),'per_page'=>$data->perPage(),'last_page'=>$data->lastPage(),'total'=>$data->total()];$data=$data->items();} return response()->json(['success'=>true,'data'=>$data,'meta'=>$meta],$status); }
 }
