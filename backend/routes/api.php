@@ -95,6 +95,16 @@ Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.
     Route::put('/products/{product}/batch-config', [MasterDataController::class, 'updateBatchConfig'])->whereNumber('product');
 });
 
+Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(function (): void {
+    Route::get('/orders', [SalesPurchasingOrderController::class, 'salesOrders']);
+    Route::post('/orders', [SalesPurchasingOrderController::class, 'storeSalesOrder']);
+});
+
+Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
+    Route::get('/orders', [SalesPurchasingOrderController::class, 'purchaseOrders']);
+    Route::post('/orders', [SalesPurchasingOrderController::class, 'storePurchaseOrder']);
+});
+
 Route::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
     Route::get('/profile', [CompanyProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [CompanyProfileController::class, 'update'])->name('profile.update');
