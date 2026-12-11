@@ -218,3 +218,12 @@
 - Added Approval API service functions for decisions, workflow publishing, and definition/version creation, preserving confirmation and idempotency behavior in the workspace.
 - Workspace components now delegate these HTTP operations to feature-local `api/` modules. Shared transport remains `lib/api/client.ts`.
 - No endpoint, HTTP method, payload, permission, or business-rule changes intended. CI verification is pending for this commit batch.
+
+
+### CHG-FE-010 — Additional feature API services
+
+- Added Master Data service for catalog/configuration writes.
+- Added Commercial Master Data services for customer/supplier resources and price-list item writes.
+- Added Identity service for user and role writes.
+- Updated the corresponding workspace components to call feature-local API services; shared transport remains unchanged.
+- Intended behavior preserved: existing endpoint selection, HTTP method, payload construction, permission checks, and UI feedback remain in place. CI verification pending.
