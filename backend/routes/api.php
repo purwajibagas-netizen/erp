@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\WorkflowController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\InventoryController;
 use App\Http\Controllers\Api\V1\StockReservationController;
+use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use Illuminate\Support\Facades\Route;
 
@@ -107,6 +108,10 @@ Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(fu
     Route::get('/orders/{salesOrder}', [SalesOrderController::class, 'showSalesOrder'])->whereNumber('salesOrder');
     Route::post('/orders', [SalesOrderController::class, 'storeSalesOrder'])->middleware('idempotency');
     Route::post('/orders/{salesOrder}/reserve', [StockReservationController::class, 'reserveSalesOrder'])->whereNumber('salesOrder')->middleware('idempotency')->name('orders.reserve');
+    Route::get('/delivery-orders', [DeliveryOrderController::class, 'index'])->name('delivery-orders.index');
+    Route::post('/delivery-orders', [DeliveryOrderController::class, 'store'])->middleware('idempotency')->name('delivery-orders.store');
+    Route::get('/delivery-orders/{deliveryOrder}', [DeliveryOrderController::class, 'show'])->whereNumber('deliveryOrder')->name('delivery-orders.show');
+    Route::post('/delivery-orders/{deliveryOrder}/post', [DeliveryOrderController::class, 'post'])->whereNumber('deliveryOrder')->middleware('idempotency')->name('delivery-orders.post');
 });
 
 Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
