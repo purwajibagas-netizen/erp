@@ -54,7 +54,7 @@ class SalesPurchasingOrderController extends Controller
             $lines = $this->validatedLines($data['items'], false);
             $subtotal = array_sum(array_column($lines, 'line_total'));
             $header = SalesOrder::query()->create([
-                'document_no' => $data['document_no'] ?: 'SO-DRAFT-'.Str::uuid(),
+                'document_no' => ($data['document_no'] ?? null) ?: 'SO-DRAFT-'.Str::uuid(),
                 'branch_id' => $branch->id, 'customer_id' => $customer->id,
                 'order_date' => $data['order_date'], 'currency_id' => $data['currency_id'],
                 'exchange_rate' => $data['exchange_rate'] ?? 1, 'status' => 'draft',
@@ -92,7 +92,7 @@ class SalesPurchasingOrderController extends Controller
             'currency_id' => ['required','integer','exists:currencies,id'],
             'exchange_rate' => ['sometimes','numeric','gt:0','decimal:0,8'],
             'items' => ['required','array','min:1','max:500'],
-            'items.*.product_id' => ['required','integer','distinct','exists:products,id'],
+            'items.*.product_id' => ['required','integer','exists:products,id'],
             'items.*.qty_ordered' => ['required','numeric','gt:0','decimal:0,6'],
             'items.*.unit_id' => ['required','integer','exists:units,id'],
             'items.*.unit_price' => ['required','numeric','min:0','decimal:0,4'],
@@ -106,7 +106,7 @@ class SalesPurchasingOrderController extends Controller
             $lines = $this->validatedLines($data['items'], true);
             $subtotal = array_sum(array_column($lines, 'line_total'));
             $header = PurchaseOrder::query()->create([
-                'document_no' => $data['document_no'] ?: 'PO-DRAFT-'.Str::uuid(),
+                'document_no' => ($data['document_no'] ?? null) ?: 'PO-DRAFT-'.Str::uuid(),
                 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
                 'order_date' => $data['order_date'], 'expected_date' => $data['expected_date'],
                 'currency_id' => $data['currency_id'], 'exchange_rate' => $data['exchange_rate'] ?? 1,
