@@ -14,7 +14,7 @@ export function useCommercialMasterDataLoader(args:Args){
   if(tab==='suppliers'||tab==='supplierGroups'){const g=await api(endpoints.supplierGroups);setGroups(Array.isArray(g.data)?g.data as Row[]:[])}
   if(tab==='supplierProducts'){const [s,p]=await Promise.all([api(endpoints.suppliers),api('/api/v1/master-data/products')]);setSuppliers(Array.isArray(s.data)?s.data as Row[]:[]);setProducts(Array.isArray(p.data)?p.data as Row[]:[])}
   if(tab==='priceLists'){const q=await api('/api/v1/organization/currencies');setCurrencies(Array.isArray(q.data)?q.data as Row[]:[])}
- }catch(e){setError(e instanceof Error?e.message:'Gagal memuat master data komersial.')}finally{setLoading(false)}},[tab,pageNumber])
+ }catch(e){setError(e instanceof Error?e.message:'Gagal memuat master data komersial.')}finally{setLoading(false)}},[tab,pageNumber,setRows,setGroups,setSuppliers,setProducts,setCurrencies,setPagination,setLoading,setError])
  useEffect(()=>{void load()},[load])
  return load
 }
