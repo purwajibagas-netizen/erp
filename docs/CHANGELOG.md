@@ -299,3 +299,11 @@ All material repository changes are recorded here. This log does not replace the
 - Split backend order controllers and frontend feature boundaries into Sales and Purchasing modules.
 - Kept API URLs, HTTP methods, request/response payloads, permission codes, idempotency behavior and workflow approval endpoint unchanged.
 - Verification pending for the current branch head.
+
+
+### CHG-PUR-001 — Goods Receipt posting to Inventory
+
+- Added goods receipt tables and endpoints for approved Purchase Orders.
+- Receipt posting updates received quantities, stock balances and immutable stock ledger in one transaction; validates warehouse branch and prevents over-receipt.
+- Purchase Order status moves to partially_received or received, and an outbox event is emitted.
+- Batch/serial items and costing remain deferred. CI verification pending.
