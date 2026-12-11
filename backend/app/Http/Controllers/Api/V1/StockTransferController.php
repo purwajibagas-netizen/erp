@@ -99,6 +99,7 @@ class StockTransferController extends Controller
                     'created_by' => $request->user()->id, 'occurred_at' => now(),
                 ]);
             }
+            DB::table('stock_transfer_legs')->insert(['stock_transfer_id' => $transfer->id, 'leg_type' => 'DISPATCH', 'warehouse_id' => $source->id, 'created_by' => $request->user()->id, 'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             $transfer->update(['status' => 'in_transit', 'dispatched_by' => $request->user()->id, 'dispatched_at' => now()]);
             OutboxMessage::query()->create([
                 'event_id' => (string) Str::uuid(), 'event_type' => 'StockTransferDispatched', 'aggregate_type' => 'stock_transfer',
@@ -133,6 +134,7 @@ class StockTransferController extends Controller
                     'created_by' => $request->user()->id, 'occurred_at' => now(),
                 ]);
             }
+            DB::table('stock_transfer_legs')->insert(['stock_transfer_id' => $transfer->id, 'leg_type' => 'RECEIPT', 'warehouse_id' => $destination->id, 'created_by' => $request->user()->id, 'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             $transfer->update(['status' => 'received', 'received_by' => $request->user()->id, 'received_at' => now()]);
             OutboxMessage::query()->create([
                 'event_id' => (string) Str::uuid(), 'event_type' => 'StockTransferReceived', 'aggregate_type' => 'stock_transfer',
