@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use Illuminate\\Foundation\\Testing\\DatabaseMigrations;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class MariaDbIdempotencyClaimConcurrencyTest extends TestCase
 {
@@ -26,10 +26,10 @@ class MariaDbIdempotencyClaimConcurrencyTest extends TestCase
             $config['charset'] ?? 'utf8mb4',
         );
         $options = [
-            \\PDO::ATTR_ERRMODE => \\PDO::ERRMODE_EXCEPTION,
-            \\PDO::ATTR_EMULATE_PREPARES => false,
+            \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+            \PDO::ATTR_EMULATE_PREPARES => false,
         ];
-        $parent = new \\PDO($dsn, $config['username'], $config['password'], $options);
+        $parent = new \PDO($dsn, $config['username'], $config['password'], $options);
         $parent->exec('SET SESSION innodb_lock_wait_timeout = 10');
         $parent->beginTransaction();
 
@@ -54,9 +54,9 @@ class MariaDbIdempotencyClaimConcurrencyTest extends TestCase
         if ($pid === 0) {
             fclose($reader);
             try {
-                $child = new \\PDO($dsn, $config['username'], $config['password'], $options);
+                $child = new \PDO($dsn, $config['username'], $config['password'], $options);
                 $child->exec('SET SESSION innodb_lock_wait_timeout = 10');
-                fwrite($writer, "started\\n");
+                fwrite($writer, "started\n");
 
                 $child->beginTransaction();
                 $statement = $child->prepare(
@@ -69,7 +69,7 @@ class MariaDbIdempotencyClaimConcurrencyTest extends TestCase
                     'SELECT request_hash, response_status, response_body, completed_at FROM idempotency_keys WHERE scope_key = ? AND idempotency_key = ? FOR UPDATE'
                 );
                 $select->execute([$scope, $key]);
-                $record = $select->fetch(\\PDO::FETCH_ASSOC);
+                $record = $select->fetch(\PDO::FETCH_ASSOC);
                 $child->commit();
 
                 fwrite($writer, json_encode([
@@ -78,17 +78,17 @@ class MariaDbIdempotencyClaimConcurrencyTest extends TestCase
                     'response_status' => $record['response_status'] ?? null,
                     'response_body' => $record['response_body'] ?? null,
                     'completed' => ! empty($record['completed_at']),
-                ], JSON_THROW_ON_ERROR)."\\n");
+                ], JSON_THROW_ON_ERROR)."\n");
                 exit(0);
-            } catch (\\Throwable $exception) {
-                fwrite($writer, json_encode(['error' => $exception->getMessage()])."\\n");
+            } catch (\Throwable $exception) {
+                fwrite($writer, json_encode(['error' => $exception->getMessage()])."\n");
                 exit(1);
             }
         }
 
         fclose($writer);
         stream_set_blocking($reader, true);
-        $this->assertSame("started\\n", fgets($reader));
+        $this->assertSame("started\n", fgets($reader));
 
         // The second connection has begun the competing unique-key insert.
         // It must wait until the first transaction publishes its terminal response.
