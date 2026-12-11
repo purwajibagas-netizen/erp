@@ -316,7 +316,7 @@ All material repository changes are recorded here. This log does not replace the
 - Reservation/release update reserved quantities only; they do not change physical on-hand or append stock ledger rows. Manual stock issue is now blocked from consuming reserved quantities.
 - Added exact six-decimal quantity addition for inventory reservation arithmetic and feature tests for reservation invariants and protection.
 - Automatic expiry and backorder are intentionally excluded. Fulfillment remains pending Delivery Order posting integration.
-- Verification pending on the current branch head; MariaDB and concurrency verification remain outstanding.
+- GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency verification remain outstanding.
 
 
 ### CHG-SALES-002 — Delivery Order posting against reservation
@@ -325,4 +325,4 @@ All material repository changes are recorded here. This log does not replace the
 - Draft DO quantities must be covered by active reservations and cannot exceed unallocated reserved quantities. Direct Delivery Orders remain out of scope because their source policy is unresolved in the master document.
 - DO posting atomically fulfills reservation quantities, decrements physical on-hand and reserved stock, increments Sales Order delivered quantities, appends delivery-out ledger rows and writes a DeliveryOrderPosted outbox event.
 - Reservation release now protects quantities already allocated to draft Delivery Orders.
-- Added feature coverage for partial fulfillment, ledger/outbox effects, replay safety and over-reservation rejection. CI verification pending on the latest branch head; MariaDB and concurrency verification remain outstanding.
+- Added feature coverage for partial fulfillment, ledger/outbox effects, replay safety and over-reservation rejection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency verification remain outstanding.
