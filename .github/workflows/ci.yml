@@ -20,9 +20,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: erp-ci-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   backend:
