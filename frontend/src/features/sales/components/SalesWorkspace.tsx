@@ -5,6 +5,8 @@ import { useOrderLoader } from '../hooks/useOrderLoader'
 import { createOrder, submitApproval as submitApprovalRequest } from '../api/orderApi'
 import '../styles/order.css'
 import { orderEndpoint } from '../api/orderEndpoint'
+import { SalesFulfillmentWorkspace } from './SalesFulfillmentWorkspace'
+import './fulfillment.css'
 
 
 
@@ -82,4 +84,5 @@ export function SalesWorkspace({user}:{user:ApiUser}){
   </>}
   {loading&&<p className="loading-note">Memuat data...</p>}
  </section>
+ <SalesFulfillmentWorkspace user={user}/>
 }
