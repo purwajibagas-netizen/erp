@@ -246,3 +246,12 @@
 - Updated App composition to mount SalesWorkspace and PurchasingWorkspace independently. Removed the former combined feature and controller.
 - Preserved shared approval workflow submission through the existing workflow endpoint; shared transport and master-data reference endpoints remain shared services.
 - Verification pending on the latest branch head. No database schema or endpoint contract change is intended.
+
+
+### CHG-PUR-001 — Goods Receipt posting to Inventory
+
+- Added Goods Receipt header/line schema and Purchasing API to list and post receipts against approved or partially received Purchase Orders.
+- Posting locks the Purchase Order, its lines and destination warehouse; validates branch/gudang scope, product tracking eligibility and outstanding PO quantity; updates PO received quantities, stock balance and append-only stock ledger in one transaction.
+- Full/partial receipt updates Purchase Order status to received/partially_received and emits GoodsReceiptPosted outbox event.
+- Initial support excludes batch/serial-tracked items and requires destination warehouse in the PO branch. Cost valuation and invoice matching remain deferred.
+- CI verification pending.
