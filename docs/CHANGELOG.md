@@ -419,3 +419,11 @@ All material repository changes are recorded here. This log does not replace the
 - The test asserts a single successful posting, a domain rejection for the competing worker, one stock-ledger movement, one DO posting outbox event (plus the originating SO event), and exactly-once stock/reservation/Sales Order quantity effects.
 - The test invokes the real Delivery Order controller directly with authenticated actors; HTTP routing, Sanctum middleware and concurrent IdempotencyMiddleware execution are not covered by this test.
 - Verification: pending CI run on the current branch head. No production application behavior or schema changed.
+
+
+### CHG-INV-007 — Stock Transfer competing-dispatch concurrency regression
+
+- Added a MariaDB-only multi-process regression test for two independent Laravel workers dispatching the same draft Stock Transfer at the same time.
+- The test asserts exactly one successful dispatch, one domain rejection, one source stock decrement, one in-transit increment, one dispatch ledger row, one DISPATCH leg and one outbox event.
+- The test invokes the actual controller directly; HTTP routing and concurrent IdempotencyMiddleware behavior remain outside its scope.
+- Verification: pending CI on the current branch head. No production application behavior or schema changed.
