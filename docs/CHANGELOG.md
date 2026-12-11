@@ -219,3 +219,11 @@ All material repository changes are recorded here. This log does not replace the
 - Isolated notification API, types, component and CSS in `frontend/src/features/notifications/`; extracted the shared transport client to `frontend/src/lib/api/client.ts`.
 - Added `docs/FRONTEND_ARCHITECTURE.md` to formalize the rule that each module/feature owns its own folder and feature-specific files. Legacy workspace extraction is staged, not a mass refactor.
 - The initial UI integration CI run passed TypeScript build, lint (0 errors; warnings include existing App.tsx warnings), and 59 Laravel tests / 322 assertions. The pagination refinement was committed after that run and still needs a fresh CI run. Browser E2E and MariaDB remain outstanding.
+
+
+### CHG-FE-002 — Approval feature folder extraction
+
+- Moved the Approval workspace component into `frontend/src/features/approval/components/ApprovalWorkspace.tsx`.
+- Moved Approval-specific styles into `frontend/src/features/approval/styles/approval.css` and added `features/approval/index.ts` as the feature boundary.
+- Updated `App.tsx` to compose the feature via import and removed Approval-specific styles from `App.css`.
+- Preserved the existing API endpoints, permission checks, action flows, confirmation prompts and payload structures. CI verification for the latest branch head is pending.
