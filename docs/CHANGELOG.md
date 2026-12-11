@@ -389,3 +389,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB 10.11 independent-process test proving a competing connection waits on the same unique idempotency key and reads the completed response after the first transaction commits. This verifies the database serialization primitive, not concurrent HTTP middleware execution. Hard process-termination testing remains outstanding.
 
 - Added a MariaDB worker-termination regression test: SIGKILL before transaction commit must roll back both the idempotency claim and a representative business write. Concurrent HTTP requests through the complete middleware stack remain untested.
+
+
+### CHG-INV-004 — Stock Reservation concurrent-worker regression
+- Added a MariaDB integration test that runs two independent Laravel worker processes simultaneously against the same stock balance. Competing reservations request 4 units each from 5 units on hand.
+- The invariant is exactly one successful reservation, one domain rejection, reserved quantity 4, unchanged on-hand 5, one reservation row, and no stock-ledger movement.
+- This is service-level concurrency coverage, not full concurrent HTTP/API middleware coverage. Goods Receipt, Delivery Order, and Stock Transfer concurrency tests remain pending CI and implementation.
