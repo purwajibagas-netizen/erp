@@ -292,3 +292,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added inventory stock permissions and feature tests for adjustments, negative-stock rejection, and permission/warehouse scope.
 - Batch/serial-tracked products are blocked pending full tracking dimensions. Cost valuation remains deferred pending DEC-001.
 - CI, MariaDB runtime and browser verification are pending.
+
+
+### CHG-SALES-001 — Sales and Purchasing separation
+
+- Split backend order controllers and frontend feature boundaries into Sales and Purchasing modules.
+- Kept API URLs, HTTP methods, request/response payloads, permission codes, idempotency behavior and workflow approval endpoint unchanged.
+- Verification pending for the current branch head.
