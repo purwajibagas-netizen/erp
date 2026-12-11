@@ -78,7 +78,7 @@ class InventoryStockApiTest extends TestCase
     {
         $refs = $this->setupInventoryActor(['inventory.stock.view']);
         $this->actingAs($refs['user'], 'web')->getJson('/api/v1/inventory/balances')->assertOk();
-        $this->postJson('/api/v1/inventory/adjustments', [
+        $this->withHeader('Idempotency-Key', 'inventory-forbidden-0001')->postJson('/api/v1/inventory/adjustments', [
             'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
             'direction' => 'in', 'quantity' => '1.000000', 'reason' => 'Not allowed',
         ])->assertForbidden();
