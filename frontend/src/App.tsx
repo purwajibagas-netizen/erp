@@ -507,7 +507,7 @@ function ApprovalWorkspace({user}:{user:ApiUser}){
  },[canInbox,canViewDefinitions,canManageDefinitions,canSeeRoles])
  useEffect(()=>{void load()},[load])
  async function decide(task:Row,action:'approve'|'reject'|'request-changes'){
-  const request=task.approvalRequest as Row|undefined;const id=Number(request?.id);if(!id)return
+  const request=task.approval_request as Row|undefined;const id=Number(request?.id);if(!id)return
   const comment=comments[String(task.id)]??''
   if(action!=='approve'&&!comment.trim()){setError('Komentar wajib diisi untuk menolak atau meminta revisi.');return}
   const actionLabel=action==='approve'?'menyetujui':action==='reject'?'menolak':'meminta revisi atas'
@@ -521,11 +521,12 @@ function ApprovalWorkspace({user}:{user:ApiUser}){
  async function saveDefinition(event:FormEvent){
   event.preventDefault();setBusy(true);setError('');setNotice('')
   try{
+   const creatingVersion=versionFor!==null
    const step={step_no:1,name:'Persetujuan',approval_mode:form.approval_mode,approver_type:'role',approver_role_id:Number(form.role_id),...(form.branch_id?{branch_id:Number(form.branch_id)}:{}),is_required:true}
    const payload=versionFor===null?{code:form.code,name:form.name,document_type:form.document_type,prevent_self_approval:form.prevent_self_approval,steps:[step]}:{prevent_self_approval:form.prevent_self_approval,steps:[step]}
    const endpoint=versionFor===null?'/api/v1/workflow/definitions':`/api/v1/workflow/definitions/${versionFor}/versions`
    await api(endpoint,{method:'POST',body:JSON.stringify(payload),headers:{'Idempotency-Key':crypto.randomUUID()}})
-   resetForm();setNotice(versionFor===null?'Workflow berhasil dibuat sebagai draft.':'Versi workflow baru berhasil dibuat sebagai draft.');await load()
+   resetForm();setNotice(creatingVersion?'Versi workflow baru berhasil dibuat sebagai draft.':'Workflow berhasil dibuat sebagai draft.');await load()
   }catch(cause){setError(cause instanceof Error?cause.message:'Gagal menyimpan konfigurasi workflow.')}
   finally{setBusy(false)}
  }
