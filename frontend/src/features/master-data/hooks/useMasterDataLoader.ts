@@ -15,7 +15,7 @@ export function useMasterDataLoader(args:Args){
    if(['products','variants','barcodes','batch'].includes(tab)){const [b,u,p]=await Promise.all([api('/api/v1/master-data/brands'),api('/api/v1/master-data/units'),api('/api/v1/master-data/products')]);setBrands(Array.isArray(b.data)?b.data as Row[]:[]);setUnits(Array.isArray(u.data)?u.data as Row[]:[]);setProductOptions(Array.isArray(p.data)?p.data as Row[]:[])}
    if(tab==='conversions'){const r=await api('/api/v1/master-data/units');setUnits(Array.isArray(r.data)?r.data as Row[]:[])}
   }catch(e){setError(e instanceof Error?e.message:'Gagal memuat master data.')}finally{setLoading(false)}
- },[tab,pageNumber])
+ },[tab,pageNumber,setRows,setProductOptions,setCategories,setBrands,setUnits,setPagination,setLoading,setError])
  useEffect(()=>{void load()},[load])
  return load
 }
