@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\PurchaseOrder;
+use App\Models\OutboxMessage;
 use App\Models\Unit;
 use App\Support\DecimalAmount;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -103,6 +104,20 @@ class SalesPurchasingOrderController extends Controller
             foreach ($lines as $index => $line) {
                 $header->items()->create($line + ['line_no' => $index + 1]);
             }
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(),
+                'event_type' => 'SalesOrderDraftCreated',
+                'aggregate_type' => 'sales_order',
+                'aggregate_id' => (string) $header->id,
+                'payload' => [
+                    'sales_order_id' => $header->id,
+                    'document_no' => $header->document_no,
+                    'branch_id' => $header->branch_id,
+                    'created_by' => $request->user()->id,
+                ],
+                'occurred_at' => now(),
+                'available_at' => now(),
+            ]);
             return $header->load(['items.product:id,code,name','items.variant:id,sku,variant_name','items.unit:id,code,name','customer:id,code,name','branch:id,code,name','currency:id,code']);
         }, 3);
         return $this->success(['sales_order' => $order], 201);
@@ -158,6 +173,20 @@ class SalesPurchasingOrderController extends Controller
             foreach ($lines as $index => $line) {
                 $header->items()->create($line + ['line_no' => $index + 1]);
             }
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(),
+                'event_type' => 'PurchaseOrderDraftCreated',
+                'aggregate_type' => 'purchase_order',
+                'aggregate_id' => (string) $header->id,
+                'payload' => [
+                    'purchase_order_id' => $header->id,
+                    'document_no' => $header->document_no,
+                    'branch_id' => $header->branch_id,
+                    'created_by' => $request->user()->id,
+                ],
+                'occurred_at' => now(),
+                'available_at' => now(),
+            ]);
             return $header->load(['items.product:id,code,name','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
         }, 3);
         return $this->success(['purchase_order' => $order], 201);
