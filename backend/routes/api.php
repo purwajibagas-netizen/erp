@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CompanyProfileController;
 use App\Http\Controllers\Api\V1\WarehouseController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\MasterDataController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -48,10 +49,28 @@ Route::middleware('auth:sanctum')->prefix('identity')->name('api.identity.')->gr
     Route::patch('/roles/{role}', [RoleController::class, 'update'])->whereNumber('role')->name('roles.update');
 });
 
-Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.')->group(function (): void {\n    Route::get('/categories', [MasterDataController::class, 'categories']);\n    Route::post('/categories', [MasterDataController::class, 'storeCategory']);\n    Route::patch('/categories/{category}', [MasterDataController::class, 'updateCategory'])->whereNumber('category');\n    Route::get('/brands', [MasterDataController::class, 'brands']);\n    Route::post('/brands', [MasterDataController::class, 'storeBrand']);\n    Route::patch('/brands/{brand}', [MasterDataController::class, 'updateBrand'])->whereNumber('brand');\n    Route::get('/units', [MasterDataController::class, 'units']);\n    Route::post('/units', [MasterDataController::class, 'storeUnit']);\n    Route::patch('/units/{unit}', [MasterDataController::class, 'updateUnit'])->whereNumber('unit');\n    Route::get('/unit-conversions', [MasterDataController::class, 'conversions']);\n    Route::post('/unit-conversions', [MasterDataController::class, 'storeConversion']);\n    Route::get('/products', [MasterDataController::class, 'products']);\n    Route::post('/products', [MasterDataController::class, 'storeProduct']);\n    Route::patch('/products/{product}', [MasterDataController::class, 'updateProduct'])->whereNumber('product');\n    Route::post('/products/{product}/variants', [MasterDataController::class, 'storeVariant'])->whereNumber('product');
+Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.')->group(function (): void {
+    Route::get('/categories', [MasterDataController::class, 'categories']);
+    Route::post('/categories', [MasterDataController::class, 'storeCategory']);
+    Route::patch('/categories/{category}', [MasterDataController::class, 'updateCategory'])->whereNumber('category');
+    Route::get('/brands', [MasterDataController::class, 'brands']);
+    Route::post('/brands', [MasterDataController::class, 'storeBrand']);
+    Route::patch('/brands/{brand}', [MasterDataController::class, 'updateBrand'])->whereNumber('brand');
+    Route::get('/units', [MasterDataController::class, 'units']);
+    Route::post('/units', [MasterDataController::class, 'storeUnit']);
+    Route::patch('/units/{unit}', [MasterDataController::class, 'updateUnit'])->whereNumber('unit');
+    Route::get('/unit-conversions', [MasterDataController::class, 'conversions']);
+    Route::post('/unit-conversions', [MasterDataController::class, 'storeConversion']);
+    Route::get('/products', [MasterDataController::class, 'products']);
+    Route::post('/products', [MasterDataController::class, 'storeProduct']);
+    Route::patch('/products/{product}', [MasterDataController::class, 'updateProduct'])->whereNumber('product');
+    Route::post('/products/{product}/variants', [MasterDataController::class, 'storeVariant'])->whereNumber('product');
     Route::post('/products/{product}/barcodes', [MasterDataController::class, 'storeProductBarcode'])->whereNumber('product');
     Route::post('/products/{product}/uom-conversions', [MasterDataController::class, 'storeProductConversion'])->whereNumber('product');
-    Route::put('/products/{product}/batch-config', [MasterDataController::class, 'updateBatchConfig'])->whereNumber('product');\n});\n\nRoute::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
+    Route::put('/products/{product}/batch-config', [MasterDataController::class, 'updateBatchConfig'])->whereNumber('product');
+});
+
+Route::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
     Route::get('/profile', [CompanyProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [CompanyProfileController::class, 'update'])->name('profile.update');
 
