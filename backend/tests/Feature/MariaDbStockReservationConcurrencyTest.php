@@ -94,9 +94,12 @@ class MariaDbStockReservationConcurrencyTest extends TestCase
             'reserved_quantity' => '0.000000',
         ]);
 
+        $barrier = tempnam(sys_get_temp_dir(), 'erp-reservation-barrier-');
+        unlink($barrier);
+
         $payloads = [
-            ['order_id' => $firstOrderId, 'line_id' => $firstLineId, 'warehouse_id' => $warehouse->id, 'actor_id' => $user->id],
-            ['order_id' => $secondOrderId, 'line_id' => $secondLineId, 'warehouse_id' => $warehouse->id, 'actor_id' => $user->id],
+            ['barrier' => $barrier, 'order_id' => $firstOrderId, 'line_id' => $firstLineId, 'warehouse_id' => $warehouse->id, 'actor_id' => $user->id],
+            ['barrier' => $barrier, 'order_id' => $secondOrderId, 'line_id' => $secondLineId, 'warehouse_id' => $warehouse->id, 'actor_id' => $user->id],
         ];
 
         // Each worker boots a fresh Laravel application and opens its own DB connection.
@@ -106,6 +109,14 @@ require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $input = json_decode(base64_decode($argv[1]), true, 512, JSON_THROW_ON_ERROR);
+$deadline = microtime(true) + 10;
+while (! is_file($input['barrier'])) {
+    if (microtime(true) >= $deadline) {
+        fwrite(STDERR, 'Worker start barrier timed out.');
+        exit(3);
+    }
+    usleep(10000);
+}
 try {
     $reservation = app(App\Services\Inventory\StockReservationService::class)->reserveSalesOrderLine(
         (int) $input['order_id'],
@@ -139,6 +150,9 @@ PHP;
             $workers[] = ['process' => $process, 'stdout' => $pipes[1], 'stderr' => $pipes[2]];
         }
 
+        // Release both independently bootstrapped workers together so their DB transactions overlap.
+        touch($barrier);
+
         $results = [];
         foreach ($workers as $worker) {
             $stdout = stream_get_contents($worker['stdout']);
@@ -150,6 +164,8 @@ PHP;
             $this->assertNotSame('', trim($stdout), 'Reservation worker returned no result.');
             $results[] = ['exit_code' => $exitCode, 'result' => json_decode($stdout, true, 512, JSON_THROW_ON_ERROR)];
         }
+
+        @unlink($barrier);
 
         $successful = array_values(array_filter($results, fn (array $result): bool => $result['result']['ok'] === true));
         $rejected = array_values(array_filter($results, fn (array $result): bool => $result['result']['ok'] === false));
