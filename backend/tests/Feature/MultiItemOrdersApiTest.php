@@ -312,7 +312,7 @@ class MultiItemOrdersApiTest extends TestCase
         ])->assertCreated();
         $orderId = $created->json('data.sales_order.id');
 
-        $definition = \\App\\Models\\WorkflowDefinition::create(['code' => 'SO_STALE_TEST', 'name' => 'Sales Order Stale Test', 'document_type' => 'sales_order', 'is_active' => true]);
+        $definition = \App\Models\WorkflowDefinition::create(['code' => 'SO_STALE_TEST', 'name' => 'Sales Order Stale Test', 'document_type' => 'sales_order', 'is_active' => true]);
         $version = $definition->versions()->create(['version_no' => 1, 'status' => 'draft', 'prevent_self_approval' => true, 'created_by' => $submitter->id]);
         $version->steps()->create(['step_no' => 1, 'name' => 'Approver', 'approval_mode' => 'serial', 'approver_type' => 'role', 'approver_role_id' => $approverRole->id, 'is_required' => true]);
         $version->update(['status' => 'published', 'published_by' => $submitter->id, 'published_at' => now()]);
@@ -323,7 +323,7 @@ class MultiItemOrdersApiTest extends TestCase
         ])->assertCreated();
         $approvalId = $submitted->json('data.approval_request.id');
 
-        $order = \\App\\Models\\SalesOrder::query()->with('items')->findOrFail($orderId);
+        $order = \App\Models\SalesOrder::query()->with('items')->findOrFail($orderId);
         $line = $order->items->firstOrFail();
         $line->update(['unit_price' => '150.0000', 'line_total' => '300.0000']);
         $order->update(['subtotal' => '300.0000', 'grand_total' => '300.0000']);
