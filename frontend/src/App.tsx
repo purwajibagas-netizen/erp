@@ -8,7 +8,8 @@ import { OrganizationWorkspace } from './features/organization'
 import { MasterDataWorkspace } from './features/master-data'
 import { CommercialMasterDataWorkspace } from './features/commercial-master-data'
 import { IdentityWorkspace } from './features/identity'
-import { SalesWorkspace } from './features/sales'\nimport { PurchasingWorkspace } from './features/purchasing'
+import { SalesWorkspace } from './features/sales'
+import { PurchasingWorkspace } from './features/purchasing'
 
 type ApiUser = {
   id: number; name: string; email: string; roles: string[]; permissions: string[]
