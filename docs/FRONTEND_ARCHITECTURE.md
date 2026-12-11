@@ -96,3 +96,14 @@ List besar menggunakan pagination/filter server-side. Permission dan data scope 
 ## Migrasi fitur yang sudah ada
 
 Kode lama saat ini masih memiliki beberapa workspace yang didefinisikan di `App.tsx` dan style lama di `App.css`. Itu tidak dianggap sebagai pola yang boleh diikuti fitur baru. Ekstraksi dilakukan bertahap per fitur saat disentuh untuk pekerjaan berikutnya, tanpa mengubah behavior atau kontrak API secara tidak sengaja.
+
+
+## Implementasi berikutnya: Approval
+
+Approval workspace telah diekstrak bertahap dari `App.tsx` ke:
+
+- `features/approval/components/ApprovalWorkspace.tsx`
+- `features/approval/styles/approval.css`
+- `features/approval/index.ts`
+
+`App.tsx` sekarang hanya mengimpor dan merangkai `ApprovalWorkspace`. Komponen menggunakan API transport bersama dari `lib/api/client.ts`. Endpoint workflow, permission checks, konfirmasi keputusan/publikasi, dan payload yang ada dipertahankan. Ekstraksi ini belum memisahkan API wrapper, hooks, dan DTO ke file terpisah karena perubahan dibatasi pada pemindahan komponen dan style tanpa mengubah perilaku.
