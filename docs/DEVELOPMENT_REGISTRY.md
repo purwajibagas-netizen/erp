@@ -21,8 +21,8 @@
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
 | 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions `48734383070`; CI `48734758489` passed | — |
-| 01 | Foundation — API conventions, logging, error handling | API v1 route, success envelope, request correlation ID | IMPLEMENTED — CI PENDING | N/A | Implemented; no auth policy selected | N/A | Feature tests added; CI triggered by latest commit, result pending | Verify CI, then document API contract and error behavior |
-| 01 | Foundation — ERP frontend shell | Bahasa Indonesia, navy/blue palette, responsive navigation, honest empty states | IMPLEMENTED — CI PENDING | N/A | N/A | Implemented | Latest frontend CI pending | Verify lint/build and responsive review |
+| 01 | Foundation — API conventions, logging, error handling | API v1 route, success envelope, request correlation ID | COMPLETED | N/A | Implemented; no auth policy selected | N/A | CI run `48735347966` passed; API feature tests included in Laravel test job | Verify CI, then document API contract and error behavior |
+| 01 | Foundation — ERP frontend shell | Bahasa Indonesia, navy/blue palette, responsive navigation, honest empty states | IMPLEMENTED — CI PENDING | N/A | N/A | Implemented | CI run `48735347966` passed: lint and production build | Verify lint/build and responsive review |
 | 02 | Core & Organization | Company profile, branches, warehouses, currencies, periods, numbering | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Initial Audit after Foundation acceptance; design schema |
 | 03 | Identity & Authorization | Users, roles, permissions, branch/warehouse access, audit | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Design security model before implementation |
 | 04 | Master Data | Products, UOM, customers, suppliers, pricing, tracking, costing config | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Core and Identity |
