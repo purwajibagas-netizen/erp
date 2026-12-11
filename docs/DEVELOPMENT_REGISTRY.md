@@ -382,3 +382,11 @@ Every source submodule above must eventually be split into independently traceab
 - Expected invariant: exactly one controller post succeeds; the competing worker observes the committed posted state and is rejected; stock on-hand/reserved, Sales Order delivered quantity, ledger and outbox reflect one posting only.
 - The worker invokes the actual controller using separate Laravel application processes and database connections. It does not traverse HTTP routing, Sanctum middleware, or IdempotencyMiddleware; complete HTTP concurrency remains a separate acceptance gate.
 - Status: implementation added; MariaDB CI verification pending. Do not mark this test VERIFIED until the MariaDB job executes and passes.
+
+
+### Stock Transfer concurrency status update
+
+- Added `MariaDbStockTransferConcurrencyTest`: two independent Laravel workers concurrently dispatch the same draft transfer.
+- Expected invariant: one dispatch succeeds and the second observes the committed non-draft state; source on-hand decreases once, source in-transit increases once, and exactly one dispatch ledger row, transfer leg and outbox event are committed.
+- This is direct-controller multi-process coverage, not concurrent HTTP/middleware coverage.
+- Status: implementation added; MariaDB CI verification pending.
