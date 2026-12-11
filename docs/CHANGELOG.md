@@ -243,4 +243,4 @@ All material repository changes are recorded here. This log does not replace the
 - Extracted Organization module configuration into its feature config layer.
 - Moved Identity and Sales/Purchasing specific styles out of the root stylesheet.
 - Retained shared API transport and shared workspace styles to prevent duplication and regressions.
-- CI verification for this batch is pending.
+- CI run #280 passed: 59 Laravel tests / 322 assertions; frontend lint had 10 warnings and 0 errors; TypeScript and Vite production build passed. Browser E2E, MariaDB, and visual regression checks remain outstanding.
