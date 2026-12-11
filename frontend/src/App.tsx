@@ -296,7 +296,7 @@ function CommercialMasterDataWorkspace({user}:{user:ApiUser}){
  function set(k:string,v:string){setForm(x=>({...x,[k]:v}))}
  function beginEdit(row:Row){
   const keys=tab==='customerGroups'||tab==='supplierGroups'?['code','name','is_active']:tab==='customers'?['code','name','customer_group_id','tax_number','billing_address','shipping_address','email','phone','credit_limit','payment_terms_days','is_active']:tab==='suppliers'?['code','name','supplier_group_id','tax_number','address','email','phone','payment_terms_days','is_active']:['supplier_sku','last_price','lead_time_days','min_order_qty','is_preferred'];
-  const values:Record<string,string>={};for(const key of keys){const value=row[key];values[key]=value===null||value===undefined?'':String(value===true?1:value===false?0:value)}
+  const values:Record<string,string>={};for(const key of keys){const value=row[key];values[key]=value===null||value===undefined?'':key==='is_preferred'?String(Boolean(value)):String(value===true?1:value===false?0:value)}
   setEditingId(Number(row.id));setForm(values);setError('');setNotice('');
  }
  function cancelEdit(){setEditingId(null);setForm({})}
