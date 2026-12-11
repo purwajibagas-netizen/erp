@@ -1,1 +1,1 @@
-export { SalesWorkspace } from './api/order'
+export { SalesWorkspace } from './components/SalesWorkspace'
