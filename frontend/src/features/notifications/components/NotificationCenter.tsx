@@ -19,6 +19,7 @@ export function NotificationCenter({ canView }: Props) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [items, setItems] = useState<UserNotification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 })
   const [loading, setLoading] = useState(false)
   const [markingId, setMarkingId] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -29,13 +30,14 @@ export function NotificationCenter({ canView }: Props) {
     [filter, items],
   )
 
-  async function load() {
+  async function load(page = 1) {
     setLoading(true)
     setError('')
     try {
-      const result = await fetchNotifications()
+      const result = await fetchNotifications(page)
       setItems(result.data)
       setUnreadCount(result.meta.unread_count)
+      setPagination(result.meta.pagination ?? { current_page: page, last_page: 1, total: result.data.length })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Notifikasi gagal dimuat.')
     } finally {
@@ -104,7 +106,7 @@ export function NotificationCenter({ canView }: Props) {
               <h2>Notifikasi</h2>
               <p>{unreadCount} belum dibaca</p>
             </div>
-            <button type="button" className="notification-refresh" onClick={() => void load()} disabled={loading}>
+            <button type="button" className="notification-refresh" onClick={() => void load(pagination.current_page)} disabled={loading}>
               Muat ulang
             </button>
           </header>
@@ -153,8 +155,11 @@ export function NotificationCenter({ canView }: Props) {
             </ul>
           )}
           <footer className="notification-popover-footer">
-            <span>Menampilkan {visibleItems.length} dari {items.length} notifikasi</span>
-            {loading && items.length > 0 && <span aria-live="polite">Memperbarui...</span>}
+            <span>{pagination.total} notifikasi · Halaman {pagination.current_page} dari {pagination.last_page}</span>
+            <div className="notification-pagination">
+              <button type="button" onClick={() => void load(pagination.current_page - 1)} disabled={loading || pagination.current_page <= 1}>Sebelumnya</button>
+              <button type="button" onClick={() => void load(pagination.current_page + 1)} disabled={loading || pagination.current_page >= pagination.last_page}>Berikutnya</button>
+            </div>
           </footer>
         </section>
       )}
