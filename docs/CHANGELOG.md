@@ -235,3 +235,12 @@ All material repository changes are recorded here. This log does not replace the
 - Added feature entrypoints and updated `App.tsx` to compose the extracted modules.
 - Kept shared API transport centralized and retained shared workspace styles in `App.css` to avoid breaking reused selectors.
 - No endpoint, payload, permission, or business-rule changes were intended. Latest branch head still requires CI build/lint and browser verification.
+
+
+### CHG-FE-004 — Feature internal layers
+
+- Added feature-owned domain types and endpoint maps for core workspaces.
+- Extracted Organization module configuration into its feature config layer.
+- Moved Identity and Sales/Purchasing specific styles out of the root stylesheet.
+- Retained shared API transport and shared workspace styles to prevent duplication and regressions.
+- CI verification for this batch is pending.
