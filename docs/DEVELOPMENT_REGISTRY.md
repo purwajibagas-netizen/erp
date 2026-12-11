@@ -177,3 +177,12 @@
 - Moved Identity and Sales/Purchasing specific CSS selectors into their feature `styles/` folders.
 - Kept shared workspace presentation selectors in `App.css` because they are consumed by multiple features. Hook extraction deferred until behavior-preserving boundaries can be identified.
 - Verification: GitHub Actions run #280 passed on commit `c09f29a7b69561c0d35b6ee3c07d30b40b40a60de8d76a28ca4b50c3124f5632`: 59 Laravel tests / 322 assertions passed; frontend lint completed with 10 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E, MariaDB-specific validation, and visual regression checks remain outstanding.
+
+
+### CHG-FE-005 — Extract data-loading hooks
+
+- Extracted server-data loading orchestration into custom hooks for Master Data, Commercial Master Data, and Identity.
+- Existing API endpoints, request ordering, response mapping, permission gates, and user-facing errors were preserved during extraction.
+- Workspace retains local form/UI state and mutation handlers; hooks receive stable React state setters to minimize lifecycle changes.
+- No new query/cache dependency introduced. Shared cache/invalidation strategy remains a separate design decision.
+- CI verification for this batch is pending.
