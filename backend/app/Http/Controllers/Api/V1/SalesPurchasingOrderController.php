@@ -98,10 +98,10 @@ class SalesPurchasingOrderController extends Controller
             'exchange_rate' => ['sometimes','numeric','gt:0','decimal:0,8'],
             'items' => ['required','array','min:1','max:500'],
             'items.*.product_id' => ['required','integer','exists:products,id'],
-            'items.*.qty_ordered' => ['required','numeric','gt:0','decimal:0,6'],
+            'items.*.qty_ordered' => ['required','string','numeric','gt:0','decimal:0,6'],
             'items.*.unit_id' => ['required','integer','exists:units,id'],
-            'items.*.unit_price' => ['required','numeric','min:0','decimal:0,4'],
-            'items.*.discount_rate' => ['sometimes','numeric','between:0,100','decimal:0,4'],
+            'items.*.unit_price' => ['required','string','numeric','min:0','decimal:0,4'],
+            'items.*.discount_rate' => ['sometimes','string','numeric','between:0,100','decimal:0,4'],
         ]);
         abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
         $order = DB::transaction(function () use ($data, $request): PurchaseOrder {
@@ -109,7 +109,10 @@ class SalesPurchasingOrderController extends Controller
             $supplier = \App\Models\Supplier::query()->findOrFail($data['supplier_id']);
             abort_if(!$branch->is_active || !$supplier->is_active, 422, 'Cabang dan supplier harus aktif.');
             $lines = $this->validatedLines($data['items'], true);
-            $subtotal = array_sum(array_column($lines, 'line_total'));
+            $subtotal = '0.0000';
+            foreach ($lines as $line) {
+                $subtotal = DecimalAmount::add($subtotal, $line['line_total']);
+            }
             $header = PurchaseOrder::query()->create([
                 'document_no' => ($data['document_no'] ?? null) ?: 'PO-DRAFT-'.Str::uuid(),
                 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
@@ -139,10 +142,8 @@ class SalesPurchasingOrderController extends Controller
                 $variant = \App\Models\ProductVariant::query()->findOrFail($item['variant_id']);
                 abort_if($variant->product_id !== $product->id || !$variant->is_active, 422, 'Varian tidak sesuai dengan produk.');
             }
-            $qty = (float) $item['qty_ordered'];
-            $price = (float) $item['unit_price'];
-            $discount = (float) ($item['discount_rate'] ?? 0);
-            $total = round($qty * $price * (1 - ($discount / 100)), 4);
+            $discount = (string) ($item['discount_rate'] ?? '0');
+            $total = DecimalAmount::lineTotal($item['qty_ordered'], $item['unit_price'], $discount);
             $lines[] = [
                 'product_id' => $product->id,
                 'variant_id' => $purchasing ? null : ($item['variant_id'] ?? null),
