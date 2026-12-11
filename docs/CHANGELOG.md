@@ -29,3 +29,12 @@ All material repository changes are recorded here. This log does not replace the
 ### Next
 - Validate migration and feature tests on the configured CI database.
 - Then implement guarded Core & Organization application services and API endpoints after the Identity & Authorization access boundary is ready.
+
+### CHG-IDENTITY-002 — First administrator and authenticated frontend
+- Added the guarded \`erp:admin:create\` CLI command. It only creates the first account when the users table is empty; password input is interactive and validated.
+- Removed the scaffold's default demo-user seeding. Database seeding now creates an idempotent permission catalog only.
+- Added a React login screen using the Sanctum CSRF-cookie flow, cookie credentials, authenticated session bootstrap, current-user display and logout.
+- Added a Vite development proxy for \`/api\` and \`/sanctum\` to the Laravel API.
+- Verified by Actions run \`48737055739\`: 16 Laravel tests passed (52 assertions); React lint and production build passed.
+- The login flow is implemented but browser/domain deployment integration is not verified. Production must use HTTPS and correctly configure same-site cookie scope, Sanctum stateful domains and allowed CORS origins if cross-origin subdomains are used.
+

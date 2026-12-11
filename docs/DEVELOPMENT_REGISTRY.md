@@ -25,10 +25,15 @@
 | 01 | Foundation — ERP frontend shell | Indonesian shell, responsive navigation, empty states | COMPLETED | N/A | N/A | Implemented | CI run \`48735347966\` passed | Replace module placeholders as features become available |
 | 02 | Core & Organization — initial schema | Company singleton, currencies, exchange rates, branches, warehouses, financial years/periods | COMPLETED | Migration and Eloquent models added | No data CRUD routes exposed before auth design | Not started | CI run `48735862465` passed: Laravel tests, React lint and production build | Verify MariaDB compatibility and test results |
 | 02 | Core & Organization — document numbering | Sequence scope, reset behavior, atomic allocation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Design locking/uniqueness and concurrency tests |
-| 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | IMPLEMENTED — CI PENDING | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Not started | Feature tests added; CI pending | Verify dependency lock and auth/session tests |
-| 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | IMPLEMENTED — CI PENDING | RBAC and scope pivots | User permission and scope methods, Gate integration | Not started | Feature tests added; CI pending | Add admin provisioning and management API after CI |
+| 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | COMPLETED | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Login screen and session-aware shell | CI run `48737055739`: Laravel 16 tests / 52 assertions; React lint/build passed | Configure real domain and MariaDB in deployment |
+| 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | FOUNDATION COMPLETED | RBAC and scope pivots; permission catalog seeder | Gate integration, permission checks, branch/warehouse scope checks, initial-admin CLI | Login identity displayed; management UI not started | CI run `48737055739`: authorization, seeder and provisioning tests passed | Build protected user/role/scope management APIs and screens |
 
 ## Identity & Authorization design notes
+
+- Sanctum dependency is locked in `backend/composer.lock` at the version resolved by Composer CI.
+- `php artisan erp:admin:create` creates the first super administrator only while the users table is empty; credentials are entered interactively and are not committed to source control.
+- The default database seeder creates a permission catalog only; it no longer creates a demo user.
+- Permission catalog includes identity administration and organization read/manage capabilities. No role assignment or user management endpoint is exposed yet.
 
 - First-party SPA authentication uses Laravel Sanctum stateful cookie sessions; API bearer tokens are not used by the ERP browser frontend.
 - SPA and API must share the same top-level domain. For separate subdomains, configure stateful domains, CORS credential origins, and cookie domain at deployment.
