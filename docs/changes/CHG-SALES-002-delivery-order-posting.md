@@ -25,4 +25,4 @@ IN PROGRESS
 - Unreserved, over-reserved, cross-order and cross-warehouse quantities are rejected.
 
 ## Verification boundary
-Feature tests are added. Latest CI is pending. MariaDB locking/concurrency behavior and browser E2E are not yet verified.
+GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB locking/concurrency behavior and browser E2E are not yet verified.
