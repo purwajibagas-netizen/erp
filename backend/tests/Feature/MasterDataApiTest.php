@@ -147,6 +147,9 @@ class MasterDataApiTest extends TestCase
             'product_id' => $product['id'], 'unit_id' => $unit['id'], 'min_qty' => 1,
             'unit_price' => 250, 'discount_rate' => 0.05,
         ])->assertCreated()->assertJsonPath('data.item.unit_price', '250.000000');
+        $this->getJson('/api/v1/master-data/price-lists/'.$priceList['id'].'/items')
+            ->assertOk()->assertJsonPath('data.0.product.code', 'SALE-01')
+            ->assertJsonPath('data.0.unit.code', 'PCS4');
 
         $this->getJson('/api/v1/master-data/customers')->assertOk()->assertJsonPath('data.0.code', 'CUST-001');
         $this->getJson('/api/v1/master-data/suppliers')->assertOk()->assertJsonPath('data.0.code', 'SUP-001');
