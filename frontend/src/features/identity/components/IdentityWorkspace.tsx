@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { ApiUser, Row, IdentityRole, IdentityPermission, IdentityUser } from '../types/identity'
 import { api } from '../../../lib/api/client'
 
-type ApiUser = { id:number; name:string; email:string; roles:string[]; permissions:string[]; branch_ids:number[]; warehouse_ids:number[]; is_super_admin:boolean }
-type Row = Record<string, unknown> & { id?: number }
 
-type IdentityRole = {id:number;code:string;name:string;is_system:boolean;is_super_admin:boolean;permissions:IdentityPermission[];users_count?:number}
-type IdentityPermission = {id:number;code:string;name:string;module:string}
-type IdentityUser = {id:number;name:string;email:string;is_active:boolean;roles:IdentityRole[];branches:Row[];warehouses:Row[]}
 export function IdentityWorkspace({user}:{user:ApiUser}){
   const [tab,setTab]=useState<'users'|'roles'>('users')
   const [users,setUsers]=useState<IdentityUser[]>([])
