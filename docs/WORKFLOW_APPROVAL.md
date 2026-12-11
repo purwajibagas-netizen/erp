@@ -60,3 +60,21 @@ Approval submission requires `document_type`, `document_id`, `branch_id`, `amoun
 ## Verification
 
 The feature test suite covers serial role-based routing, branch-scoped approver resolution, approval progression, request-changes, resubmission with a new hash, and action history. CI is the verification authority; SQLite CI does not replace MariaDB migration/runtime verification.
+
+
+## Notification delivery
+
+Approval outbox events are consumed by the scheduled `notifications:consume` command after the publisher marks them as published.
+
+Supported event types:
+- `ApprovalRequestSubmitted`: creates inbox notifications for active users assigned to currently pending approval steps.
+- `ApprovalDecisionRecorded`: notifies the submitter of the updated approval status and, while the request remains pending, notifies the next active pending approver(s).
+- `ApprovalRequestInvalidated`: notifies the submitter that the source document changed and the approval request was invalidated.
+
+Notifications are persisted in `user_notifications`. The pair `event_id + recipient_user_id` is unique, and `notification_outbox_receipts.event_id` prevents the consumer from processing the same outbox event more than once. Notification persistence and receipt creation run in one database transaction.
+
+Authenticated API:
+- `GET /api/v1/notifications`: returns only the current user's notifications and unread count.
+- `PATCH /api/v1/notifications/{notification}/read`: marks one of the current user's notifications as read. A notification belonging to another user returns 404.
+
+The Laravel scheduler runs `outbox:publish` before `notifications:consume` every minute. Deployment must invoke Laravel's scheduler (for example, cron running `php artisan schedule:run` every minute). This milestone implements the in-app inbox only; email/push transports and frontend notification UI are not included. CI uses SQLite; MariaDB lock/concurrency behavior and production scheduler operation still require environment verification.
