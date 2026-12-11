@@ -155,6 +155,27 @@ class MasterDataApiTest extends TestCase
         $this->assertDatabaseHas('customers', ['id' => $customer['id'], 'credit_limit' => 1000000]);
     }
 
+    public function test_preferred_supplier_is_unique_per_product_not_per_supplier(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $group = $this->postJson('/api/v1/master-data/supplier-groups', ['code' => 'PREF-GRP', 'name' => 'Preferred Group'])->assertCreated()->json('data.group');
+        $supplierOne = $this->postJson('/api/v1/master-data/suppliers', ['code' => 'PREF-SUP-1', 'name' => 'Supplier One', 'supplier_group_id' => $group['id']])->assertCreated()->json('data.supplier');
+        $supplierTwo = $this->postJson('/api/v1/master-data/suppliers', ['code' => 'PREF-SUP-2', 'name' => 'Supplier Two', 'supplier_group_id' => $group['id']])->assertCreated()->json('data.supplier');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'PREF-CAT', 'name' => 'Preferred Category'])->assertCreated()->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'PREF-PCS', 'name' => 'Pieces', 'unit_type' => 'quantity'])->assertCreated()->json('data.unit');
+        $productOne = $this->postJson('/api/v1/master-data/products', ['code' => 'PREF-P1', 'name' => 'Product One', 'category_id' => $category['id'], 'product_type' => 'stock', 'base_unit_id' => $unit['id']])->assertCreated()->json('data.product');
+        $productTwo = $this->postJson('/api/v1/master-data/products', ['code' => 'PREF-P2', 'name' => 'Product Two', 'category_id' => $category['id'], 'product_type' => 'stock', 'base_unit_id' => $unit['id']])->assertCreated()->json('data.product');
+
+        $payload = ['supplier_sku' => 'SKU-PREF', 'last_price' => 10, 'lead_time_days' => 2, 'min_order_qty' => 1, 'is_preferred' => true];
+        $this->postJson('/api/v1/master-data/supplier-products', $payload + ['supplier_id' => $supplierOne['id'], 'product_id' => $productOne['id']])->assertCreated();
+        $this->postJson('/api/v1/master-data/supplier-products', $payload + ['supplier_id' => $supplierOne['id'], 'product_id' => $productTwo['id']])->assertCreated();
+        $this->postJson('/api/v1/master-data/supplier-products', $payload + ['supplier_id' => $supplierTwo['id'], 'product_id' => $productOne['id']])->assertCreated();
+
+        $this->assertDatabaseHas('supplier_products', ['supplier_id' => $supplierOne['id'], 'product_id' => $productOne['id'], 'is_preferred' => false]);
+        $this->assertDatabaseHas('supplier_products', ['supplier_id' => $supplierTwo['id'], 'product_id' => $productOne['id'], 'is_preferred' => true]);
+        $this->assertDatabaseHas('supplier_products', ['supplier_id' => $supplierOne['id'], 'product_id' => $productTwo['id'], 'is_preferred' => true]);
+    }
+
     public function test_non_stock_product_cannot_enable_inventory_tracking(): void
     {
         $this->actingAs($this->superAdmin(), 'web');
