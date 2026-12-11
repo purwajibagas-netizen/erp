@@ -16,6 +16,15 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
+    public function scopes(): JsonResponse
+    {
+        Gate::authorize('identity.users.manage');
+        return $this->success([
+            'branches' => Branch::query()->orderBy('code')->get(['id', 'code', 'name']),
+            'warehouses' => Warehouse::query()->with('branch:id,code,name')->orderBy('branch_id')->orderBy('code')->get(['id', 'branch_id', 'code', 'name']),
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('identity.users.view');
