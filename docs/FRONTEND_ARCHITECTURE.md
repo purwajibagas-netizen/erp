@@ -1,0 +1,98 @@
+# Frontend Architecture & Feature Folder Convention
+
+Dokumen ini menetapkan aturan struktur kode frontend ERP Single Company. Berlaku untuk semua modul dan fitur baru, serta menjadi target refactor bertahap bagi fitur lama.
+
+## Prinsip wajib
+
+1. Setiap modul atau fitur bisnis harus memiliki direktori sendiri di `frontend/src/features/<feature-name>/`.
+2. Komponen, halaman, API/service, types, hooks, dan styles yang hanya digunakan oleh fitur tersebut harus tinggal di direktori fitur itu. Jangan menaruh business logic fitur di `App.tsx`.
+3. `App.tsx` hanya menjadi composition/root entry untuk merangkai layout dan fitur, bukan tempat implementasi fitur.
+4. Komponen yang benar-benar dipakai lintas modul berada di `components/` atau `app/layouts/`; jangan memindahkan komponen khusus fitur ke shared hanya karena ingin dipakai ulang di satu tempat.
+5. API client bersama berada di `lib/api/`. Endpoint wrapper dan kontrak data khusus fitur berada di dalam folder fitur.
+6. Types khusus fitur berada di `features/<feature>/types/`; jangan membuat satu file types global yang menjadi tempat semua model modul.
+7. CSS khusus fitur berada di `features/<feature>/styles/`; token dan style global tetap berada di `styles/` atau `index.css`.
+8. Jangan membuat barrel export yang berlebihan. `index.ts` boleh digunakan sebagai public boundary fitur.
+9. Gunakan TypeScript ketat dan hindari `any`. Jangan menduplikasi API client, autentikasi, permission checking, atau design primitives.
+10. Refactor fitur lama dilakukan bertahap per modul, menjaga kontrak API, business rules, permission, dan perilaku UI. Jangan melakukan refactor massal tanpa alasan dan verifikasi.
+
+## Struktur standar
+
+```text
+frontend/src/
+  app/
+    layouts/
+    providers/
+    router/
+  components/
+    ui/
+    data-display/
+    feedback/
+    form/
+  features/
+    notifications/
+      api/
+      components/
+      hooks/
+      pages/
+      styles/
+      types/
+      index.ts
+    approval/
+      api/
+      components/
+      hooks/
+      pages/
+      styles/
+      types/
+      index.ts
+    sales/
+    purchasing/
+    master-data/
+  lib/
+    api/
+    auth/
+    permissions/
+  styles/
+    tokens/
+    themes/
+  types/
+  utils/
+```
+
+Folder yang tidak diperlukan oleh suatu fitur boleh tidak dibuat. Jangan membuat file kosong hanya untuk melengkapi template.
+
+## Aturan batas tanggung jawab
+
+| Lokasi | Tanggung jawab |
+|---|---|
+| `features/<feature>/pages` | Page-level composition dan interaksi halaman fitur |
+| `features/<feature>/components` | Komponen UI yang khusus untuk fitur |
+| `features/<feature>/api` | Pemanggilan endpoint dan pemetaan response fitur |
+| `features/<feature>/hooks` | State dan lifecycle reusable dalam fitur |
+| `features/<feature>/types` | DTO dan model TypeScript fitur |
+| `features/<feature>/styles` | Style khusus fitur |
+| `components/` | Komponen presentasi lintas fitur tanpa business logic modul |
+| `lib/api` | Transport/API client bersama |
+| `app/layouts` | Sidebar, topbar, breadcrumb, dan shell global |
+
+## Implementasi awal: Notifications
+
+Fitur notifikasi menjadi contoh penerapan konvensi ini:
+
+- `features/notifications/api/notificationsApi.ts`
+- `features/notifications/components/NotificationCenter.tsx`
+- `features/notifications/styles/notifications.css`
+- `features/notifications/types/notification.ts`
+- `features/notifications/index.ts`
+
+API transport bersama diekstrak ke `lib/api/client.ts` dan digunakan oleh aplikasi lama serta fitur notifikasi. Integrasi root hanya memasang `NotificationCenter` pada topbar.
+
+## Standar UI/UX
+
+Setiap halaman/fitur harus menangani state yang relevan: initial/loading, success, empty, no results, validation error, server/network error, permission denied, dan read-only. Semua kontrol harus memiliki label dan focus state yang terlihat; tindakan harus memberi feedback dan mencegah double submit. Responsif mengikuti breakpoint desktop, tablet, dan mobile pada Pedoman Design UI/UX.
+
+List besar menggunakan pagination/filter server-side. Permission dan data scope tetap diverifikasi backend; frontend hanya mengatur visibilitas dan affordance.
+
+## Migrasi fitur yang sudah ada
+
+Kode lama saat ini masih memiliki beberapa workspace yang didefinisikan di `App.tsx` dan style lama di `App.css`. Itu tidak dianggap sebagai pola yang boleh diikuti fitur baru. Ekstraksi dilakukan bertahap per fitur saat disentuh untuk pekerjaan berikutnya, tanpa mengubah behavior atau kontrak API secara tidak sengaja.
