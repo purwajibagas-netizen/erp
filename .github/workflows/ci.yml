@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: erp-ci-${{ github.ref }}
@@ -33,6 +33,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -42,7 +45,22 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Install Composer dependencies
+      - name: Resolve and lock new Composer dependencies
+        run: composer update laravel/sanctum --with-all-dependencies --no-interaction --prefer-dist
+
+      - name: Commit updated Composer lock
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/composer.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "build(auth): lock Laravel Sanctum dependency"
+            git push origin HEAD:${{ github.head_ref }}
+          fi
+
+      - name: Install locked Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Prepare application environment
