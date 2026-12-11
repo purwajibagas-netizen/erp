@@ -8,12 +8,14 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductBarcode;
 use App\Models\ProductVariant;
+use App\Models\ProductUomConversion;
 use App\Models\Unit;
 use App\Models\UnitConversion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -238,10 +240,17 @@ class MasterDataController extends Controller
             'barcode' => ['required', 'string', 'max:128', 'unique:product_barcodes,barcode'],
             'is_primary' => ['sometimes', 'boolean'],
         ]);
-        if (! empty($data['is_primary'])) {
-            ProductBarcode::query()->where('product_id', $product->id)->update(['is_primary' => false]);
-        }
-        return $this->success(['barcode' => ProductBarcode::query()->create($data + ['product_id' => $product->id])], 201);
+        $unit = Unit::query()->findOrFail($data['unit_id']);
+        abort_if($unit->unit_type !== $product->baseUnit()->value('unit_type'), 422, 'Satuan barcode harus memiliki jenis yang sama dengan satuan dasar produk.');
+
+        $barcode = DB::transaction(function () use ($product, $data): ProductBarcode {
+            $lockedProduct = Product::query()->lockForUpdate()->findOrFail($product->id);
+            if (! empty($data['is_primary'])) {
+                ProductBarcode::query()->where('product_id', $lockedProduct->id)->update(['is_primary' => false]);
+            }
+            return ProductBarcode::query()->create($data + ['product_id' => $lockedProduct->id]);
+        });
+        return $this->success(['barcode' => $barcode], 201);
     }
 
     public function storeProductConversion(Request $request, Product $product): JsonResponse
@@ -258,16 +267,19 @@ class MasterDataController extends Controller
         $to = Unit::query()->findOrFail($data['to_unit_id']);
         abort_if($from->unit_type !== $to->unit_type, 422, 'Konversi hanya dapat dilakukan antar satuan dengan jenis yang sama.');
         abort_if(! in_array($product->base_unit_id, [$from->id, $to->id], true), 422, 'Salah satu satuan konversi harus merupakan satuan dasar produk.');
-        $overlap = $product->uomConversions()->where('from_unit_id', $from->id)->where('to_unit_id', $to->id)
-            ->where(function ($query) use ($data): void {
-                $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $data['effective_from']);
-            })->where(function ($query) use ($data): void {
-                if (! empty($data['effective_until'])) {
-                    $query->whereDate('effective_from', '<=', $data['effective_until']);
-                }
-            })->exists();
-        abort_if($overlap, 422, 'Periode konversi bertumpang tindih.');
-        return $this->success(['conversion' => $product->uomConversions()->create($data)], 201);
+
+        $conversion = DB::transaction(function () use ($product, $data, $from, $to): ProductUomConversion {
+            $lockedProduct = Product::query()->lockForUpdate()->findOrFail($product->id);
+            $overlap = $lockedProduct->uomConversions()
+                ->where('from_unit_id', $from->id)->where('to_unit_id', $to->id)
+                ->whereDate('effective_from', '<=', $data['effective_until'] ?? '9999-12-31')
+                ->where(function ($query) use ($data): void {
+                    $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $data['effective_from']);
+                })->exists();
+            abort_if($overlap, 422, 'Periode konversi bertumpang tindih.');
+            return $lockedProduct->uomConversions()->create($data);
+        });
+        return $this->success(['conversion' => $conversion], 201);
     }
 
     public function updateBatchConfig(Request $request, Product $product): JsonResponse
