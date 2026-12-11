@@ -79,8 +79,8 @@ class StockReservationApiTest extends TestCase
             'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
         ]);
 
-        $reserved = $this->withHeader('Idempotency-Key', 'reservation-create-0001')->postJson('/api/v1/inventory/reservations', [
-            'sales_order_id' => $orderId, 'sales_order_item_id' => $lineId,
+        $reserved = $this->withHeader('Idempotency-Key', 'reservation-create-0001')->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+            'sales_order_item_id' => $lineId,
             'warehouse_id' => $refs['warehouse']->id, 'quantity' => '4.000000',
         ])->assertCreated()->assertJsonPath('data.reservation.status', 'active');
 
