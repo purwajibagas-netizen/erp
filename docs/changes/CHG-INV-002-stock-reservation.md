@@ -20,6 +20,7 @@ IMPLEMENTED — CI verified; MariaDB concurrency and browser E2E remain pending
 6. Update development registry and changelog after evidence is available.
 
 ## Verification
+- GitHub Actions run `48854988860` passed the complete Laravel test suite on MariaDB 10.11: 73 tests / 410 assertions. This includes the stock reservation and delivery-order feature tests. This is database compatibility evidence, not a concurrent multi-connection race test.
 - GitHub Actions run 48853780269 passed on commit `88687061af031012f1b31a7127f4e0fea8ea4ed2527ce22b0451fbb19a7ed16c`: Laravel test job, React lint and production build all passed. Regression coverage includes reservation permission/scope, partial release, manual issue protection, DO over-allocation across drafts, release protection for draft allocations, partial fulfillment and idempotent posting. Exact test/assertion totals were not extracted from this workflow summary.
 - MariaDB locking/concurrency behavior and browser E2E are not yet verified.
 
