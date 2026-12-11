@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerGroup;
+use App\Models\OutboxMessage;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -206,6 +207,7 @@ class DeliveryOrderApiTest extends TestCase
             ])->assertCreated();
 
         $deliveryOrderId = (int) $created->json('data.delivery_order.id');
+        $outboxCountBeforePost = OutboxMessage::query()->count();
 
         // Simulate the later line becoming unfulfillable after draft creation.
         $secondBalance->update(['on_hand' => '0.000000']);
@@ -247,7 +249,7 @@ class DeliveryOrderApiTest extends TestCase
         ]);
         $this->assertDatabaseHas('delivery_orders', ['id' => $deliveryOrderId, 'status' => 'draft']);
         $this->assertDatabaseCount('stock_ledger', 0);
-        $this->assertDatabaseCount('outbox_messages', 0);
+        $this->assertSame($outboxCountBeforePost, OutboxMessage::query()->count());
     }
 
     public function test_multiple_draft_delivery_orders_cannot_overallocate_one_reservation(): void
