@@ -4,6 +4,15 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+### CHG-MD-007 — Customer price list header update
+- Added protected `PATCH /api/v1/master-data/price-lists/{priceList}` with partial updates for code, name, currency, validity dates and active status.
+- Validity dates are checked as a combined effective range, including when only one boundary is changed. No duplicate/overlap rule for price list records or items was introduced.
+- Added API feature coverage for partial update, preserved fields and invalid effective date range.
+- Added the edit workflow to the commercial master data UI.
+- CI verification is pending; MariaDB runtime and browser end-to-end verification remain outstanding.
+
+
+
 ### CHG-BOOTSTRAP-001 — Initial workspace scaffold
 - Added Laravel 13 backend scaffold under \`backend/\` and React + TypeScript + Vite under \`frontend/\`.
 - Bootstrap run \`48734383070\` passed. Baseline CI run \`48734758489\` passed.
