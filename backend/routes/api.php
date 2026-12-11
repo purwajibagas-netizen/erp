@@ -108,6 +108,20 @@ Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')
     Route::post('/orders', [SalesPurchasingOrderController::class, 'storePurchaseOrder'])->middleware('idempotency');
 });
 
+
+Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->group(function (): void {
+    Route::get('/definitions', [WorkflowController::class, 'definitions'])->name('definitions.index');
+    Route::post('/definitions', [WorkflowController::class, 'storeDefinition'])->middleware('idempotency')->name('definitions.store');
+    Route::post('/definitions/{workflowDefinition}/versions', [WorkflowController::class, 'createVersion'])->middleware('idempotency')->name('versions.store');
+    Route::post('/versions/{workflowVersion}/publish', [WorkflowController::class, 'publishVersion'])->name('versions.publish');
+    Route::post('/approval-requests', [WorkflowController::class, 'submit'])->middleware('idempotency')->name('requests.submit');
+    Route::post('/approval-requests/{approvalRequest}/resubmit', [WorkflowController::class, 'resubmit'])->middleware('idempotency')->name('requests.resubmit');
+    Route::get('/approval-inbox', [WorkflowController::class, 'inbox'])->name('inbox');
+    Route::post('/approval-requests/{approvalRequest}/approve', [WorkflowController::class, 'approve'])->name('requests.approve');
+    Route::post('/approval-requests/{approvalRequest}/reject', [WorkflowController::class, 'reject'])->name('requests.reject');
+    Route::post('/approval-requests/{approvalRequest}/request-changes', [WorkflowController::class, 'requestChanges'])->name('requests.request-changes');
+});
+
 Route::middleware('auth:sanctum')->prefix('organization')->name('api.organization.')->group(function (): void {
     Route::get('/profile', [CompanyProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [CompanyProfileController::class, 'update'])->name('profile.update');
