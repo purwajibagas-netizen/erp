@@ -29,8 +29,9 @@ return new class extends Migration {
             $table->index('transfer_line_id', 'stock_transfer_legs_line_id_idx');
             $table->dropUnique('stock_transfer_line_leg_unique');
             $table->dropConstrainedForeignId('stock_ledger_id');
-            $table->dropConstrainedForeignId('transfer_line_id');
+            $table->dropForeign(['transfer_line_id']);
             $table->dropIndex('stock_transfer_legs_line_id_idx');
+            $table->dropColumn('transfer_line_id');
             $table->dropColumn('quantity');
             $table->unique(['stock_transfer_id', 'leg_type'], 'stock_transfer_leg_once_unique');
             $table->dropIndex('stock_transfer_legs_transfer_id_idx');
