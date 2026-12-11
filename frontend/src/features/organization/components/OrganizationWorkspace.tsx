@@ -24,6 +24,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
   const [notice,setNotice]=useState('')
   const allowed=(permission:string)=>user.is_super_admin||user.permissions.includes(permission)
   const config=modules[tab]
+  const visiblePeriods=tab==='periods'&&selectedYear?periods:[]
   const canManage=config?allowed(config.manage):allowed('organization.profile.manage')
   const load=useOrganizationLoader({tab,pageNumber,config,setProfile,setRows,setPagination,setLoading,setError,setNotice})
   useEffect(()=>{
@@ -36,7 +37,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
     return()=>{active=false}
   },[tab])
   useEffect(()=>{
-    if(tab!=='periods'||!selectedYear){setPeriods([]);return}
+    if(tab!=='periods'||!selectedYear)return
     let active=true
     api(`/api/v1/organization/financial-years/${selectedYear}/periods`).then(r=>{if(active)setPeriods((r.data as {periods:Row[]}).periods??[])}).catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Gagal memuat periode.')})
     return()=>{active=false}
@@ -128,8 +129,8 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
         {selectedYear&&<div>
           <div className="data-table-wrap"><table className="data-table">
             <thead><tr><th>Kode periode</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead>
-            <tbody>{periods.map(period=><tr key={String(period.id)}><td>{displayValue(period,'period_code')}</td><td>{displayValue(period,'start_date')}</td><td>{displayValue(period,'end_date')}</td><td>{displayValue(period,'status')}</td></tr>)}</tbody>
-          </table>{!loading&&periods.length===0&&<p className="empty-table">Belum ada periode buku.</p>}</div>
+            <tbody>{visiblePeriods.map(period=><tr key={String(period.id)}><td>{displayValue(period,'period_code')}</td><td>{displayValue(period,'start_date')}</td><td>{displayValue(period,'end_date')}</td><td>{displayValue(period,'status')}</td></tr>)}</tbody>
+          </table>{!loading&&visiblePeriods.length===0&&<p className="empty-table">Belum ada periode buku.</p>}</div>
           {canManage&&<form className="data-form compact-form" onSubmit={save}>
             <label>Kode periode<input required value={form.period_code??''} onChange={e=>setForm(v=>({...v,period_code:e.target.value}))}/></label>
             <label>Tanggal mulai<input type="date" required value={form.start_date??''} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/></label>
