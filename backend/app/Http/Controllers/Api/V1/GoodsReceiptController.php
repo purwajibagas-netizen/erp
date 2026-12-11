@@ -73,8 +73,8 @@ class GoodsReceiptController extends Controller
                 if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none') {
                     throw ValidationException::withMessages(['items' => 'Penerimaan hanya mendukung produk stok aktif tanpa batch/serial tracking pada tahap ini.']);
                 }
-                $remaining = DecimalAmount::subtract($line->qty_ordered, $line->qty_received);
-                if (DecimalAmount::compareAmounts($input['qty_received'], $remaining) > 0) {
+                $remaining = DecimalAmount::subtractQuantities($line->qty_ordered, $line->qty_received);
+                if (DecimalAmount::compareQuantities($input['qty_received'], $remaining) > 0) {
                     throw ValidationException::withMessages(['items' => "Qty penerimaan melebihi sisa PO untuk produk {$product->code}."]);
                 }
                 $lines[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty_received']];
@@ -132,7 +132,7 @@ class GoodsReceiptController extends Controller
             }
 
             $order->load('items');
-            $fullyReceived = $order->items->every(fn (PurchaseOrderItem $line): bool => DecimalAmount::compareAmounts($line->qty_received, $line->qty_ordered) >= 0);
+            $fullyReceived = $order->items->every(fn (PurchaseOrderItem $line): bool => DecimalAmount::compareQuantities($line->qty_received, $line->qty_ordered) >= 0);
             $order->update(['status' => $fullyReceived ? 'received' : 'partially_received']);
 
             OutboxMessage::query()->create([
