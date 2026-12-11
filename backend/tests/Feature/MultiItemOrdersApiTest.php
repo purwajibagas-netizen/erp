@@ -60,7 +60,7 @@ class MultiItemOrdersApiTest extends TestCase
         $refs = $this->references();
         $user = $this->actor(['sales.orders.manage']);
         $user->branchAccess()->attach($refs['branch']);
-        $this->actingAs($user, 'web')->postJson('/api/v1/sales/orders', [
+        $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'sales-order-request-0001')->postJson('/api/v1/sales/orders', [
             'branch_id'=>$refs['branch']->id,'customer_id'=>$refs['customer']->id,
             'order_date'=>'2026-12-11','currency_id'=>$refs['currency']->id,
             'items'=>[
@@ -78,7 +78,7 @@ class MultiItemOrdersApiTest extends TestCase
         $refs = $this->references();
         $user = $this->actor(['purchasing.orders.manage']);
         $user->branchAccess()->attach($refs['branch']);
-        $this->actingAs($user, 'web')->postJson('/api/v1/purchasing/orders', [
+        $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'purchase-order-request-0001')->postJson('/api/v1/purchasing/orders', [
             'branch_id'=>$refs['branch']->id,'supplier_id'=>$refs['supplier']->id,
             'order_date'=>'2026-12-11','expected_date'=>'2026-12-15','currency_id'=>$refs['currency']->id,
             'items'=>[
@@ -144,7 +144,7 @@ class MultiItemOrdersApiTest extends TestCase
         $creator = $this->actor(['sales.orders.manage', 'sales.orders.view']);
         $creator->branchAccess()->attach($refs['branch']);
 
-        $created = $this->actingAs($creator, 'web')->postJson('/api/v1/sales/orders', [
+        $created = $this->actingAs($creator, 'web')->withHeader('Idempotency-Key', 'sales-order-scope-0001')->postJson('/api/v1/sales/orders', [
             'branch_id'=>$refs['branch']->id,'customer_id'=>$refs['customer']->id,
             'order_date'=>'2026-12-11','currency_id'=>$refs['currency']->id,
             'items'=>[
