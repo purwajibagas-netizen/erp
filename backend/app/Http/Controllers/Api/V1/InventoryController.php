@@ -10,6 +10,7 @@ use App\Models\StockLedger;
 use App\Models\Warehouse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -132,4 +133,14 @@ class InventoryController extends Controller
 
         return $this->success(['stock_movement' => $ledger->load(['warehouse:id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name'])], 201);
     }
+    private function success(mixed $data, int $status = 200): JsonResponse
+    {
+        $meta = ['timestamp' => now()->toISOString()];
+        if ($data instanceof LengthAwarePaginator) {
+            $meta['pagination'] = ['current_page' => $data->currentPage(), 'per_page' => $data->perPage(), 'last_page' => $data->lastPage(), 'total' => $data->total()];
+            $data = $data->items();
+        }
+        return response()->json(['success' => true, 'data' => $data, 'meta' => $meta], $status);
+    }
+
 }
