@@ -24,9 +24,9 @@ Behavior:
 - First successful request executes normally and stores its HTTP status, response body, and selected response headers for 24 hours.
 - Repeating the same key with the same request body replays the stored response and does not create another order or outbox row.
 - Reusing a key with a different request body returns HTTP 409.
-- A request already being processed returns HTTP 409 until it completes.
+- A request already being processed returns HTTP 409. If its five-minute processing lease expires without completion, the next matching retry can reclaim it.
 - Failed responses are not cached; the key can be retried.
-- Expired matching keys are removed when that key is used again.
+- Expired matching keys are removed when that key is used again. The `idempotency:prune` command removes expired records in bounded batches.
 
 Clients must generate a fresh key for each logical create operation and reuse it only when retrying that same operation.
 
@@ -41,6 +41,8 @@ Run the publisher with:
 ```bash
 php artisan outbox:publish
 php artisan outbox:publish --limit=250
+php artisan idempotency:prune
+php artisan idempotency:prune --limit=5000
 ```
 
 The publisher claims due rows, dispatches the event name through Laravel's event dispatcher, and marks successful dispatches as published. Failures are retained with an error message and retried using exponential backoff (capped at one hour). A five-minute lease makes claimed rows eligible again if a publisher process exits unexpectedly.
@@ -49,4 +51,4 @@ Delivery is **at least once**, not exactly once: a process can fail after dispat
 
 ## Verification boundary
 
-The current automated test suite covers idempotent replay, key/payload mismatch, transactional outbox row creation, and outbox dispatch. MariaDB-specific migration behavior and production queue/worker operation still require environment-level verification.
+The current automated test suite covers idempotent replay, key/payload mismatch, expired-key pruning, transactional outbox row creation, and outbox dispatch. MariaDB-specific migration behavior and production queue/worker operation still require environment-level verification.
