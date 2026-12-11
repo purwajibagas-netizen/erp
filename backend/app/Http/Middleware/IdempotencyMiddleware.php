@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace App\\Http\\Middleware;
 
 use Closure;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Symfony\\Component\\HttpFoundation\\Response;
 use Throwable;
 
 class IdempotencyMiddleware
@@ -27,40 +27,65 @@ class IdempotencyMiddleware
             (string) ($request->route()?->getName() ?? $request->path()),
         ]);
         $requestHash = hash('sha256', $request->getContent());
-        $now = now();
 
-        DB::table('idempotency_keys')
-            ->where('scope_key', $scopeKey)
-            ->where('idempotency_key', $key)
-            ->where('expires_at', '<=', $now)
-            ->delete();
+        /*
+         * Keep the idempotency claim, downstream business transaction, and
+         * successful response snapshot in one database transaction. The
+         * business endpoints may open nested DB::transaction() blocks; on the
+         * same connection Laravel uses savepoints, so their writes cannot
+         * commit independently of this outer transaction.
+         *
+         * A competing insert for the same unique (scope_key, idempotency_key)
+         * waits for this transaction to commit/rollback. It then either sees
+         * the completed response or becomes the owner if this transaction
+         * rolled back. This removes the old committed "processing" window.
+         */
+        return DB::transaction(function () use ($request, $next, $scopeKey, $key, $requestHash): Response {
+            $now = now();
 
-        $inserted = DB::table('idempotency_keys')->insertOrIgnore([
-            'scope_key' => $scopeKey,
-            'idempotency_key' => $key,
-            'request_hash' => $requestHash,
-            'processing_started_at' => $now,
-            'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-
-        if ($inserted === 0) {
-            $record = DB::table('idempotency_keys')
+            DB::table('idempotency_keys')
                 ->where('scope_key', $scopeKey)
                 ->where('idempotency_key', $key)
-                ->first();
+                ->where('expires_at', '<=', $now)
+                ->delete();
 
-            abort_if($record === null, 409, 'Permintaan dengan Idempotency-Key sedang diproses.');
+            $inserted = DB::table('idempotency_keys')->insertOrIgnore([
+                'scope_key' => $scopeKey,
+                'idempotency_key' => $key,
+                'request_hash' => $requestHash,
+                'processing_started_at' => $now,
+                'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
 
-            if (! hash_equals($record->request_hash, $requestHash)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Idempotency-Key sudah digunakan untuk payload yang berbeda.',
-                ], 409);
-            }
+            if ($inserted === 0) {
+                $record = DB::table('idempotency_keys')
+                    ->where('scope_key', $scopeKey)
+                    ->where('idempotency_key', $key)
+                    ->lockForUpdate()
+                    ->first();
 
-            if ($record->completed_at === null || $record->response_status === null) {
+                abort_if($record === null, 409, 'Permintaan dengan Idempotency-Key sedang diproses.');
+
+                if (! hash_equals($record->request_hash, $requestHash)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Idempotency-Key sudah digunakan untuk payload yang berbeda.',
+                    ], 409);
+                }
+
+                if ($record->completed_at !== null && $record->response_status !== null) {
+                    return response(
+                        $record->response_body ?? '',
+                        (int) $record->response_status,
+                        (array) ($record->response_headers ? json_decode($record->response_headers, true) : []),
+                    );
+                }
+
+                // Compatibility recovery for incomplete records created by the
+                // previous middleware implementation. New requests cannot
+                // leave such a committed record behind.
                 $reclaimed = DB::table('idempotency_keys')
                     ->where('scope_key', $scopeKey)
                     ->where('idempotency_key', $key)
@@ -68,6 +93,7 @@ class IdempotencyMiddleware
                     ->where('processing_started_at', '<=', $now->copy()->subMinutes(5))
                     ->update([
                         'processing_started_at' => $now,
+                        'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
                         'updated_at' => $now,
                     ]);
 
@@ -77,53 +103,38 @@ class IdempotencyMiddleware
                         'message' => 'Permintaan dengan Idempotency-Key sedang diproses.',
                     ], 409);
                 }
-            } else {
-                return response(
-                    $record->response_body ?? '',
-                    (int) $record->response_status,
-                    (array) ($record->response_headers ? json_decode($record->response_headers, true) : []),
-                );
             }
-        }
 
-        try {
             $response = $next($request);
-        } catch (Throwable $exception) {
+
+            if ($response->getStatusCode() < 200 || $response->getStatusCode() >= 400) {
+                DB::table('idempotency_keys')
+                    ->where('scope_key', $scopeKey)
+                    ->where('idempotency_key', $key)
+                    ->delete();
+
+                return $response;
+            }
+
+            $headers = [];
+            foreach (['content-type', 'location', 'etag'] as $header) {
+                if ($response->headers->has($header)) {
+                    $headers[$header] = $response->headers->get($header);
+                }
+            }
+
             DB::table('idempotency_keys')
                 ->where('scope_key', $scopeKey)
                 ->where('idempotency_key', $key)
-                ->delete();
-
-            throw $exception;
-        }
-
-        if ($response->getStatusCode() < 200 || $response->getStatusCode() >= 400) {
-            DB::table('idempotency_keys')
-                ->where('scope_key', $scopeKey)
-                ->where('idempotency_key', $key)
-                ->delete();
+                ->update([
+                    'response_status' => $response->getStatusCode(),
+                    'response_body' => $response->getContent(),
+                    'response_headers' => json_encode($headers, JSON_THROW_ON_ERROR),
+                    'completed_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
             return $response;
-        }
-
-        $headers = [];
-        foreach (['content-type', 'location', 'etag'] as $header) {
-            if ($response->headers->has($header)) {
-                $headers[$header] = $response->headers->get($header);
-            }
-        }
-
-        DB::table('idempotency_keys')
-            ->where('scope_key', $scopeKey)
-            ->where('idempotency_key', $key)
-            ->update([
-                'response_status' => $response->getStatusCode(),
-                'response_body' => $response->getContent(),
-                'response_headers' => json_encode($headers, JSON_THROW_ON_ERROR),
-                'completed_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-        return $response;
+        }, 3);
     }
 }
