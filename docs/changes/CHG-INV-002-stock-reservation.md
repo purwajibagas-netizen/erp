@@ -1,7 +1,7 @@
 # CHG-INV-002 — Stock Reservation Foundation
 
 ## Status
-IN PROGRESS
+IMPLEMENTED — CI verified; MariaDB concurrency and browser E2E remain pending
 
 ## Approved policy
 - Reservation tidak memiliki expiry otomatis.
@@ -20,7 +20,7 @@ IN PROGRESS
 6. Update development registry and changelog after evidence is available.
 
 ## Verification
-- GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed.
+- GitHub Actions run 48853780269 passed on commit `88687061af031012f1b31a7127f4e0fea8ea4ed2527ce22b0451fbb19a7ed16c`: Laravel test job, React lint and production build all passed. Regression coverage includes reservation permission/scope, partial release, manual issue protection, DO over-allocation across drafts, release protection for draft allocations, partial fulfillment and idempotent posting. Exact test/assertion totals were not extracted from this workflow summary.
 - MariaDB locking/concurrency behavior and browser E2E are not yet verified.
 
 ## Constraints
@@ -32,7 +32,7 @@ IN PROGRESS
 
 ## Acceptance criteria
 - Reserving stock changes reserved quantity only; on-hand and ledger remain unchanged.
-- Concurrent reservations cannot exceed available quantity.
+- Concurrent reservations cannot exceed available quantity. This invariant still requires MariaDB multi-connection verification; SQLite CI does not prove row-lock behavior.
 - Release restores available quantity without changing on-hand or ledger.
 - Fulfillment reduces on-hand and reserved quantity exactly once and appends one immutable ledger row.
 - All commands enforce branch/warehouse scope, permissions, valid SO line ownership, and idempotency.
