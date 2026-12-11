@@ -5,7 +5,7 @@
 This increment establishes the first backend foundation for Stage 05 in the ERP Master Document:
 
 - Request idempotency for Sales Order and Purchase Order creation, plus Inventory reserve/release commands.
-- Transactional outbox recording for draft Sales Order and Purchase Order creation.
+- Transactional outbox recording for draft Sales Order/Purchase Order creation and Delivery Order posting.
 - A CLI publisher that forwards due outbox messages to Laravel's event dispatcher.
 
 Workflow approvals, user-facing notification delivery/preferences, and private attachment upload/preview/download authorization are not implemented by this increment.
@@ -37,7 +37,7 @@ The Sales/Purchasing frontend generates a fresh `crypto.randomUUID()` key for ea
 
 ## Transactional outbox
 
-Order creation writes its `SalesOrderDraftCreated` or `PurchaseOrderDraftCreated` event into `outbox_messages` inside the same database transaction as the order header and items. A rolled-back order transaction therefore cannot leave its event row committed.
+Sales Order and Purchase Order creation write their draft-created events into `outbox_messages` inside the same database transaction as the order header and items. Delivery Order posting writes `DeliveryOrderPosted` in the same transaction as the physical stock decrement, reservation fulfillment, Sales Order delivered quantity and stock ledger movements. A rolled-back business transaction therefore cannot leave its corresponding event row committed.
 
 The payload contains identifiers and a small set of non-sensitive references only. Do not put credentials, secrets, or unnecessary personal data in outbox payloads.
 
@@ -56,4 +56,4 @@ Delivery is **at least once**, not exactly once: a process can fail after dispat
 
 ## Verification boundary
 
-The current automated test suite covers idempotent replay, key/payload mismatch, expired-key pruning, transactional outbox row creation, and outbox dispatch. MariaDB-specific migration behavior and production queue/worker operation still require environment-level verification.
+The current automated test suite covers idempotent replay, key/payload mismatch, expired-key pruning, transactional outbox row creation, outbox dispatch, and Delivery Order posting event persistence. Reservation and Delivery Order commands also use idempotency keys. MariaDB-specific migration behavior and production queue/worker operation still require environment-level verification.
