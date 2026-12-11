@@ -254,7 +254,7 @@ class MasterDataApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('valid_until');
 
         $this->assertDatabaseHas('customer_price_lists', [
-            'id' => $priceList['id'], 'name' => 'Retail Revisi', 'valid_from' => '2026-02-01',
+            'id' => $priceList['id'], 'name' => 'Retail Revisi', 'valid_from' => '2026-02-01 00:00:00',
         ]);
     }
 
