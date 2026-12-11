@@ -299,6 +299,14 @@
 - Added an additive `qty_in_transit` stock-balance column and per-line transfer-leg references to transfer line, quantity and stock-ledger row. The migration preserves the FK-supporting transfer-header index while replacing header-level leg uniqueness.
 - Inventory UI displays in-transit separately from on-hand, reserved and available; transit is excluded from available quantity.
 - Supported scope is tracking_type=none and full receipt. Partial receipt, batch/serial tracking, valuation, and receipt discrepancy workflows remain deferred.
-- Initial Stock Transfer CI run `48859261894` passed (77 MariaDB tests / 468 assertions). The in-transit enhancement is undergoing a fresh CI run; prior failed attempts exposed and corrected an FK-index migration issue and a PHP syntax error in the added test. Do not treat those earlier runs as passing evidence.
+- Initial Stock Transfer CI run `48859261894` passed (77 MariaDB tests / 468 assertions). In-transit enhancement CI run `48861574134` passed: MariaDB 10.11 ran 77 tests / 470 assertions; Laravel 13/SQLite and React lint/build also passed.
 - Multi-process tests currently verify MariaDB row-lock behavior, not all competing API workflows; end-to-end concurrent API verification remains outstanding.
 - Reconciliation boundary: the current repository ledger schema stores one signed `quantity_delta` per warehouse/product movement, while the source baseline describes `qty_in`, `qty_out` and stock-dimension balances including transit. `qty_in_transit` is currently maintained transactionally and traceable through transfer legs, but direct ledger-to-all-balance-buckets reconciliation is not yet implemented. Do not claim full stock-ledger reconciliation until the ledger/dimension contract is aligned with the source baseline.
+
+
+### CHG-INV-004 — Inventory concurrency and idempotency audit
+
+- Audited transaction/row-lock paths for Reservation, Goods Receipt, Delivery Order, and Stock Transfer. Findings and acceptance criteria are recorded in `docs/changes/CHG-INV-004-inventory-concurrency-audit.md`.
+- Existing tests verify the MariaDB row-lock primitive, not competing API requests using independent processes/connections. API-level concurrency tests remain outstanding.
+- Identified an idempotency crash window: the middleware commits the key claim before the business transaction and stores the response afterward. If the process exits after business commit but before response persistence, a stale-key retry after five minutes can execute the command again. Fix and failure-injection tests are required before treating idempotency as crash-safe.
+- Stock Transfer receive currently locks destination then source warehouse; evaluate a stable sorted lock order to reduce deadlock risk.
