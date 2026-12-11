@@ -40,6 +40,28 @@ class CommercialMasterDataController extends Controller
     public function supplierProducts(): JsonResponse { Gate::authorize('master-data.suppliers.view'); return $this->success(SupplierProduct::query()->with(['supplier:id,code,name','product:id,code,name'])->orderBy('supplier_id')->paginate(50)); }
     public function storeSupplierProduct(Request $r): JsonResponse { Gate::authorize('master-data.suppliers.manage'); $d=$r->validate(['supplier_id'=>['required','integer','exists:suppliers,id'],'product_id'=>['required','integer','exists:products,id'],'supplier_sku'=>['required','string','max:190'],'last_price'=>['required','numeric','min:0','decimal:0,4'],'lead_time_days'=>['required','integer','min:0'],'min_order_qty'=>['required','numeric','min:0','decimal:0,6'],'is_preferred'=>['sometimes','boolean']]); $link=DB::transaction(function() use($d): SupplierProduct { $product=Product::query()->lockForUpdate()->findOrFail($d['product_id']); if(!empty($d['is_preferred'])) SupplierProduct::query()->where('product_id',$product->id)->update(['is_preferred'=>false]); return SupplierProduct::query()->create($d); }); return $this->success(['supplier_product'=>$link],201); }
 
+    public function updateSupplierProduct(Request $r, SupplierProduct $supplierProduct): JsonResponse
+    {
+        Gate::authorize('master-data.suppliers.manage');
+        $d=$r->validate([
+            'supplier_sku'=>['sometimes','required','string','max:190'],
+            'last_price'=>['sometimes','required','numeric','min:0','decimal:0,4'],
+            'lead_time_days'=>['sometimes','required','integer','min:0'],
+            'min_order_qty'=>['sometimes','required','numeric','min:0','decimal:0,6'],
+            'is_preferred'=>['sometimes','boolean'],
+        ]);
+        $updated=DB::transaction(function() use($supplierProduct,$d): SupplierProduct {
+            Product::query()->lockForUpdate()->findOrFail($supplierProduct->product_id);
+            $link=SupplierProduct::query()->lockForUpdate()->findOrFail($supplierProduct->id);
+            if(!empty($d['is_preferred'])) {
+                SupplierProduct::query()->where('product_id',$link->product_id)->whereKeyNot($link->id)->update(['is_preferred'=>false]);
+            }
+            $link->update($d);
+            return $link->refresh()->load(['supplier:id,code,name','product:id,code,name']);
+        });
+        return $this->success(['supplier_product'=>$updated]);
+    }
+
     public function priceLists(): JsonResponse { Gate::authorize('master-data.customers.view'); return $this->success(CustomerPriceList::query()->with('currency:id,code,name')->withCount('items')->orderBy('code')->paginate(50)); }
     public function storePriceList(Request $r): JsonResponse { Gate::authorize('master-data.customers.manage'); $d=$r->validate(['code'=>['required','string','max:50','alpha_dash','unique:customer_price_lists,code'],'name'=>['required','string','max:190'],'currency_id'=>['required','integer','exists:currencies,id'],'valid_from'=>['required','date'],'valid_until'=>['required','date','after_or_equal:valid_from'],'is_active'=>['sometimes','boolean']]); return $this->success(['price_list'=>CustomerPriceList::query()->create($d)],201); }
     public function priceListItems(CustomerPriceList $priceList): JsonResponse { Gate::authorize('master-data.customers.view'); return $this->success($priceList->items()->with(['product:id,code,name','variant:id,product_id,sku,variant_name','unit:id,code,name'])->orderBy('product_id')->orderBy('min_qty')->paginate(50)); }
