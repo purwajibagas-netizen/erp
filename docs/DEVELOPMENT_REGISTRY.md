@@ -176,4 +176,4 @@
 - Moved Organization module metadata into `features/organization/config/organizationModules.ts`.
 - Moved Identity and Sales/Purchasing specific CSS selectors into their feature `styles/` folders.
 - Kept shared workspace presentation selectors in `App.css` because they are consumed by multiple features. Hook extraction deferred until behavior-preserving boundaries can be identified.
-- CI for this batch is pending.
+- Verification: GitHub Actions run #280 passed on commit `c09f29a7b69561c0d35b6ee3c07d30b40b40a60de8d76a28ca4b50c3124f5632`: 59 Laravel tests / 322 assertions passed; frontend lint completed with 10 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E, MariaDB-specific validation, and visual regression checks remain outstanding.
