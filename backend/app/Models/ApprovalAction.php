@@ -10,8 +10,8 @@ class ApprovalAction extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new \\LogicException('Approval actions are append-only.'));
-        static::deleting(fn () => throw new \\LogicException('Approval actions are append-only.'));
+        static::updating(fn () => throw new \LogicException('Approval actions are append-only.'));
+        static::deleting(fn () => throw new \LogicException('Approval actions are append-only.'));
     }
 
     protected function casts(): array
