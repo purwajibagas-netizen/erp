@@ -66,6 +66,7 @@ Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.
     Route::get('/supplier-products', [CommercialMasterDataController::class, 'supplierProducts']);
     Route::post('/supplier-products', [CommercialMasterDataController::class, 'storeSupplierProduct']);
     Route::get('/price-lists', [CommercialMasterDataController::class, 'priceLists']);
+    Route::get('/price-lists/{priceList}/items', [CommercialMasterDataController::class, 'priceListItems'])->whereNumber('priceList');
     Route::post('/price-lists', [CommercialMasterDataController::class, 'storePriceList']);
     Route::post('/price-lists/{priceList}/items', [CommercialMasterDataController::class, 'storePriceListItem'])->whereNumber('priceList');
     Route::get('/categories', [MasterDataController::class, 'categories']);
