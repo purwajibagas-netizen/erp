@@ -4,6 +4,13 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+### CHG-INV-004 — Reservation and delivery allocation regression coverage
+- Added regression tests proving that multiple draft Delivery Orders cannot allocate more than the active reservation and that reservation release cannot invalidate quantities already allocated to draft Delivery Orders.
+- Confirmed CI run `48853780269` passed on commit `8868706`: Laravel test job, React lint and production build succeeded.
+- Updated reservation and Delivery Order change records to distinguish CI verification from pending MariaDB locking/concurrency and browser E2E acceptance gates.
+- No change to business policy: reservation remains explicit, without automatic expiry or backorder; fulfillment remains explicit and SO-linked; partial delivery remains supported.
+
+
 ### CHG-WF-001 — Versioned approval workflow foundation
 
 - Added workflow definition, immutable version/step, approval request, routing snapshot and append-only decision action tables.
