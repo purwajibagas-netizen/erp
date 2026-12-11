@@ -41,6 +41,34 @@ class StockReservationController extends Controller
         ], 201);
     }
 
+
+    public function reserveSalesOrder(Request $request, SalesOrder $salesOrder, StockReservationService $service): JsonResponse
+    {
+        Gate::authorize('inventory.stock.reserve');
+        abort_unless($request->user()->canAccessBranch((int) $salesOrder->branch_id), 403);
+
+        $data = $request->validate([
+            'sales_order_item_id' => ['required', 'integer', 'exists:sales_order_items,id'],
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+        ]);
+        abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
+
+        $reservation = $service->reserveSalesOrderLine(
+            (int) $salesOrder->id,
+            (int) $data['sales_order_item_id'],
+            (int) $data['warehouse_id'],
+            $data['quantity'],
+            (int) $request->user()->id,
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => ['reservation' => $reservation],
+            'meta' => ['timestamp' => now()->toISOString()],
+        ], 201);
+    }
+
     public function release(Request $request, StockReservation $reservation, StockReservationService $service): JsonResponse
     {
         Gate::authorize('inventory.stock.reserve');
