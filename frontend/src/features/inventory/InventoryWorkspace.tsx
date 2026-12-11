@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../lib/api/client'
 import './inventory.css'
+import { StockTransferPanel } from './components/StockTransferPanel'
 
 type Row = Record<string, unknown> & { id: number }
 type PageMeta = { pagination?: { current_page: number; last_page: number; total: number; per_page: number } }
@@ -101,6 +102,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
         <button className="primary-button" disabled={busy}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
         {selectedProduct && selectedProduct.tracking_type !== 'none' && <p className="form-error">Produk dengan batch/serial tracking belum didukung oleh endpoint penyesuaian ini.</p>}
       </form>}
+      <StockTransferPanel user={user} />
       <div className="inventory-section"><h3>Stock Ledger</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Waktu</th><th>Gudang</th><th>Produk</th><th>Jenis</th><th>Perubahan</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>
         {ledger.map(row => <tr key={row.id}><td>{String(row.occurred_at ?? '—')}</td><td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td><td>{String(((row.product as Row | undefined)?.code ?? '—'))}</td><td>{String(row.movement_type ?? '—')}</td><td>{number(row.quantity_delta)}</td><td>{String(row.source_reference ?? row.source_type ?? '—')}</td><td>{String(row.reason ?? '—')}</td></tr>)}
         {!ledger.length && !loading && <tr><td colSpan={7}>Belum ada pergerakan stok.</td></tr>}
