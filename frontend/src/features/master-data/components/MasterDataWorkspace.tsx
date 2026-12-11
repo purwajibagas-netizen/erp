@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row } from '../types/master-data'
 import { api } from '../../../lib/api/client'
+import { endpoints } from '../api/masterDataEndpoints.ts'
 
 
 export function MasterDataWorkspace({user}:{user:ApiUser}){
@@ -11,23 +12,6 @@ export function MasterDataWorkspace({user}:{user:ApiUser}){
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('')
  const permission=tab==='products'||tab==='variants'||tab==='barcodes'||tab==='batch'?'master-data.products':tab==='units'||tab==='conversions'?'master-data.units':'master-data.catalog'
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view');const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
- const endpoints={products:'/api/v1/master-data/products',categories:'/api/v1/master-data/categories',brands:'/api/v1/master-data/brands',units:'/api/v1/master-data/units',conversions:'/api/v1/master-data/unit-conversions',variants:'/api/v1/master-data/variants',barcodes:'/api/v1/master-data/barcodes',batch:'/api/v1/master-data/batch-configs'}
- const load=useCallback(async()=>{
-  setLoading(true);setError('')
-  try{const result=await api(endpoints[tab]+'?page='+pageNumber);setRows(Array.isArray(result.data)?result.data as Row[]:[]);setPagination(result.meta?.pagination??{current_page:1,last_page:1,total:0})
-   if(tab==='products'||tab==='categories'){const r=await api('/api/v1/master-data/categories');setCategories(Array.isArray(r.data)?r.data as Row[]:[])}
-   if(['products','variants','barcodes','batch'].includes(tab)){const [b,u,p]=await Promise.all([api('/api/v1/master-data/brands'),api('/api/v1/master-data/units'),api('/api/v1/master-data/products')]);setBrands(Array.isArray(b.data)?b.data as Row[]:[]);setUnits(Array.isArray(u.data)?u.data as Row[]:[]);setProductOptions(Array.isArray(p.data)?p.data as Row[]:[])}
-   if(tab==='conversions'){const r=await api('/api/v1/master-data/units');setUnits(Array.isArray(r.data)?r.data as Row[]:[])}
-  }catch(e){setError(e instanceof Error?e.message:'Gagal memuat master data.')}finally{setLoading(false)}
- },[tab,pageNumber])
- useEffect(()=>{void load()},[load])
- function set(key:string,value:string){setForm(v=>({...v,[key]:value}))}
- async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('')
-  try{const payload:Record<string,unknown>={...form};if(tab==='variants'&&typeof payload.attributes==='string'){try{payload.attributes=JSON.parse(payload.attributes as string)}catch{throw new Error('Atribut varian harus berupa JSON yang valid.')}}for(const key of ['category_id','brand_id','base_unit_id','from_unit_id','to_unit_id','decimal_places','product_id','unit_id'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
-   for(const key of ['is_primary','require_batch','expiry_required'])if(payload[key]!==undefined)payload[key]=payload[key]==='true';let endpoint=tab==='conversions'?endpoints.conversions:endpoints[tab];let method='POST';if(tab==='variants'||tab==='barcodes'){endpoint=endpoints.products+'/'+String(payload.product_id)+'/'+(tab==='variants'?'variants':'barcodes');delete payload.product_id}if(tab==='batch'){endpoint=endpoints.products+'/'+String(payload.product_id)+'/batch-config';delete payload.product_id;method='PUT'}
-   await api(endpoint,{method,body:JSON.stringify(payload)});setForm({});setNotice('Data berhasil disimpan.');await load()
-  }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan data.')}finally{setBusy(false)}
- }
  const columns=tab==='variants'?['product','sku','variant_name','is_active']:tab==='barcodes'?['product','barcode','unit','is_primary']:tab==='batch'?['product','require_batch','expiry_required','batch_policy']:tab==='products'?['code','name','category','brand','product_type','base_unit','tracking_type','is_active']:tab==='categories'?['code','name','parent','is_active']:tab==='brands'?['code','name','is_active']:tab==='units'?['code','name','unit_type','decimal_places','is_active']:['from_unit','to_unit','factor','effective_from','effective_until']
  const labels:Record<string,string>={product:'Produk',sku:'SKU',variant_name:'Nama varian',barcode:'Barcode',unit:'Satuan',is_primary:'Barcode utama',require_batch:'Wajib batch',expiry_required:'Wajib kedaluwarsa',batch_policy:'Kebijakan batch',code:'Kode',name:'Nama',category:'Kategori',brand:'Merek',product_type:'Jenis',base_unit:'Satuan dasar',tracking_type:'Pelacakan',is_active:'Status',parent:'Induk',unit_type:'Jenis satuan',decimal_places:'Desimal',from_unit:'Dari',to_unit:'Ke',factor:'Faktor',effective_from:'Berlaku mulai',effective_until:'Berlaku sampai'}
  const value=(row:Row,key:string)=>{const v=row[key];if(['is_active','is_primary','require_batch','expiry_required'].includes(key))return v?'Ya':'Tidak';if(v&&typeof v==='object')return String((v as Row).name??(v as Row).code??'—');return v===null||v===undefined?'—':String(v)}
