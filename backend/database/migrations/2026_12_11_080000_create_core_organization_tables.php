@@ -71,7 +71,7 @@ return new class extends Migration
                 ['from_currency_id', 'to_currency_id', 'effective_date'],
                 'exchange_rates_pair_effective_unique'
             );
-            $table->index(['effective_date', 'from_currency_id', 'to_currency_id']);
+            $table->index(['effective_date', 'from_currency_id', 'to_currency_id'], 'exchange_rates_effective_pair_idx');
         });
 
         Schema::create('financial_years', function (Blueprint $table): void {
