@@ -146,4 +146,52 @@ class StockReservationApiTest extends TestCase
 
         $this->assertDatabaseCount('stock_reservations', 0);
     }
+
+    public function test_reservation_index_is_permission_gated_scoped_and_filterable(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        $orderId = $this->createSalesOrder($refs);
+        $lineId = (int) \\App\\Models\\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $balance = StockBalance::query()->create([
+            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'reservation-index-create-001')->postJson('/api/v1/inventory/reservations', [
+            'sales_order_id' => $orderId, 'sales_order_item_id' => $lineId,
+            'warehouse_id' => $refs['warehouse']->id, 'quantity' => '2.000000',
+        ])->assertCreated();
+
+        $foreignBranch = Branch::create(['code' => 'RSV-OTHER', 'name' => 'Other Branch']);
+        $foreignWarehouse = Warehouse::create(['branch_id' => $foreignBranch->id, 'code' => 'RSV-OTHER-WH', 'name' => 'Other Warehouse']);
+        $foreignBalance = StockBalance::query()->create([
+            'warehouse_id' => $foreignWarehouse->id, 'product_id' => $refs['product']->id,
+            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '1.000000',
+        ]);
+        \\App\\Models\\StockReservation::query()->create([
+            'reservation_no' => 'RSV-FOREIGN-001', 'branch_id' => $foreignBranch->id,
+            'warehouse_id' => $foreignWarehouse->id, 'source_type' => 'sales_order',
+            'source_id' => $orderId, 'source_line_id' => $lineId, 'stock_balance_id' => $foreignBalance->id,
+            'product_id' => $refs['product']->id, 'variant_key' => 0, 'qty_reserved' => '1.000000',
+            'qty_fulfilled' => '0.000000', 'qty_released' => '0.000000',
+            'status' => 'active', 'created_by' => $refs['user']->id,
+        ]);
+
+        $this->getJson('/api/v1/inventory/reservations?sales_order_id=' . $orderId . '&warehouse_id=' . $refs['warehouse']->id . '&status=active')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.warehouse_id', $refs['warehouse']->id)
+            ->assertJsonPath('data.0.qty_reserved', '2.000000')
+            ->assertJsonPath('meta.pagination.total', 1);
+
+        $unauthorized = User::create([
+            'name' => 'No Inventory View', 'email' => 'no-inventory-view@example.test',
+            'password' => 'StrongPassword!123',
+        ]);
+        $this->actingAs($unauthorized, 'web')
+            ->getJson('/api/v1/inventory/reservations')
+            ->assertForbidden();
+    }
+
 }
