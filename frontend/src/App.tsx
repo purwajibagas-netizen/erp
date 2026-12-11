@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import { api, API_BASE_URL } from './lib/api/client'
@@ -14,8 +14,6 @@ type ApiUser = {
   id: number; name: string; email: string; roles: string[]; permissions: string[]
   branch_ids: number[]; warehouse_ids: number[]; is_super_admin: boolean
 }
-type Row = Record<string, unknown> & { id?: number }
-type Profile = Row & { legal_name?: string; base_currency_id?: number | null }
 const nav = [
   { label: 'Ringkasan', icon: '▦', section: 'Umum' },
   { label: 'Organisasi', icon: '⌂', section: 'Pengaturan' },
