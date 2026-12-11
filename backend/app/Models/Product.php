@@ -9,5 +9,5 @@ class Product extends Model {
  public function category(): BelongsTo { return $this->belongsTo(ProductCategory::class,'category_id'); }
  public function brand(): BelongsTo { return $this->belongsTo(Brand::class); }
  public function baseUnit(): BelongsTo { return $this->belongsTo(Unit::class,'base_unit_id'); }
- public function variants(): HasMany { return $this->hasMany(ProductVariant::class); }
+ public function variants(): HasMany { return $this->hasMany(ProductVariant::class); }\n public function uomConversions(): HasMany { return $this->hasMany(ProductUomConversion::class); }\n public function batchConfig(): HasOne { return $this->hasOne(ProductBatchConfig::class); }
 }
