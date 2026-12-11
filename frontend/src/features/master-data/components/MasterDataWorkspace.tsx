@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { ApiUser, Row } from '../types/master-data'
 import { api } from '../../../lib/api/client'
 
-type ApiUser = { id:number; name:string; email:string; roles:string[]; permissions:string[]; branch_ids:number[]; warehouse_ids:number[]; is_super_admin:boolean }
-type Row = Record<string, unknown> & { id?: number }
 
 export function MasterDataWorkspace({user}:{user:ApiUser}){
  const [tab,setTab]=useState<'products'|'categories'|'brands'|'units'|'conversions'|'variants'|'barcodes'|'batch'>('products')
