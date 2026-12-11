@@ -1,11 +1,10 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
-use Illuminate\Support\Str;
-use Tests\TestCase;
+use App\\Models\\User;
+use Illuminate\\Foundation\\Testing\\DatabaseMigrations;
+use Tests\\TestCase;
 
 class MariaDbIdempotencyHttpConcurrencyTest extends TestCase
 {
@@ -34,22 +33,35 @@ class MariaDbIdempotencyHttpConcurrencyTest extends TestCase
             ['barrier' => $barrier, 'actor_id' => $user->id, 'key' => 'http-idempotency-concurrent-0001'],
         ];
 
+        $workerFile = tempnam(sys_get_temp_dir(), 'erp-idem-http-worker-');
+        if ($workerFile === false) {
+            @unlink($barrier);
+            $this->fail('Unable to allocate the HTTP worker script.');
+        }
+
         $workerCode = <<<'PHP'
+<?php
+
 require getcwd().'/vendor/autoload.php';
+
 $app = require getcwd().'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
 $input = json_decode(base64_decode($argv[1]), true, 512, JSON_THROW_ON_ERROR);
 $deadline = microtime(true) + 10;
+
 while (! is_file($input['barrier'])) {
     if (microtime(true) >= $deadline) {
         fwrite(STDERR, 'HTTP worker start barrier timed out.');
         exit(3);
     }
+
     usleep(10000);
 }
 
 try {
     Illuminate\Support\Facades\Auth::loginUsingId((int) $input['actor_id']);
+
     Illuminate\Support\Facades\Route::post('/__test/idempotency-http-concurrency', function () {
         Illuminate\Support\Facades\DB::table('outbox_messages')->insert([
             'event_id' => (string) Illuminate\Support\Str::uuid(),
@@ -62,7 +74,9 @@ try {
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
         usleep(500000);
+
         return response()->json(['success' => true, 'document_id' => 731], 201);
     })->middleware('idempotency');
 
@@ -72,11 +86,19 @@ try {
         [],
         [],
         [],
-        ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_IDEMPOTENCY_KEY' => $input['key']],
+        [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_IDEMPOTENCY_KEY' => $input['key'],
+        ],
         json_encode(['document' => 'same'], JSON_THROW_ON_ERROR),
     );
     $request->setUserResolver(fn () => Illuminate\Support\Facades\Auth::user());
-    $kernel = $app->make(Illuminate\\Contracts\\Http\\Kernel::class);\n    $response = $kernel->handle($request);\n    $kernel->terminate($request, $response);
+
+    $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+
     echo json_encode([
         'status' => $response->getStatusCode(),
         'body' => $response->getContent(),
@@ -91,10 +113,12 @@ PHP;
         $results = [];
 
         try {
+            file_put_contents($workerFile, $workerCode);
+
             foreach ($payloads as $payload) {
                 $pipes = [];
                 $process = proc_open(
-                    [PHP_BINARY, '-r', $workerCode, base64_encode(json_encode($payload, JSON_THROW_ON_ERROR))],
+                    [PHP_BINARY, $workerFile, base64_encode(json_encode($payload, JSON_THROW_ON_ERROR))],
                     [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
                     $pipes,
                     getcwd(),
@@ -120,10 +144,18 @@ PHP;
             }
         } finally {
             @unlink($barrier);
+            @unlink($workerFile);
+
             foreach ($workers as $worker) {
-                if (is_resource($worker['stdout'])) fclose($worker['stdout']);
-                if (is_resource($worker['stderr'])) fclose($worker['stderr']);
-                if (is_resource($worker['process'])) proc_terminate($worker['process']);
+                if (is_resource($worker['stdout'])) {
+                    fclose($worker['stdout']);
+                }
+                if (is_resource($worker['stderr'])) {
+                    fclose($worker['stderr']);
+                }
+                if (is_resource($worker['process'])) {
+                    proc_terminate($worker['process']);
+                }
             }
         }
 
@@ -142,7 +174,7 @@ PHP;
             'response_status' => 201,
         ]);
         $this->assertNotNull(
-            \Illuminate\Support\Facades\DB::table('idempotency_keys')
+            \\Illuminate\\Support\\Facades\\DB::table('idempotency_keys')
                 ->where('idempotency_key', 'http-idempotency-concurrent-0001')
                 ->value('completed_at'),
         );
