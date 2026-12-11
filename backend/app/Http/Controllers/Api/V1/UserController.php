@@ -135,8 +135,22 @@ class UserController extends Controller
 
     private function guardRoleAssignment(User $actor, array $roleIds): void
     {
-        $containsSuperAdmin = Role::query()->whereIn('id', $roleIds)->where('is_super_admin', true)->exists();
-        abort_if($containsSuperAdmin && ! $actor->isSuperAdmin(), 403, 'Hanya super administrator yang dapat memberikan role super administrator.');
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        $roles = Role::query()->with('permissions')->whereIn('id', $roleIds)->get();
+        abort_if($roles->contains(fn (Role $role) => $role->is_super_admin), 403,
+            'Hanya super administrator yang dapat memberikan role super administrator.');
+
+        $actorPermissions = $actor->roles()->with('permissions')->get()
+            ->flatMap(fn (Role $role) => $role->permissions->pluck('code'))->unique();
+        $delegatedPermissions = $roles->flatMap(
+            fn (Role $role) => $role->permissions->pluck('code')
+        )->unique();
+
+        abort_if($delegatedPermissions->diff($actorPermissions)->isNotEmpty(), 403,
+            'Anda tidak dapat memberikan permission yang tidak dimiliki sendiri.');
     }
 
     private function validateWarehouseBranches(array $branchIds, array $warehouseIds): void
