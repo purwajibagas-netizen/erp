@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ApiUser, Row, Profile, Field, ModuleConfig } from '../types/organization'
+import type { ApiUser, Row, Profile } from '../types/organization'
+import { modules } from '../config/organizationModules'
 import { api } from '../../../lib/api/client'
 
 
-const modules: Record<string, ModuleConfig> = {
-  branches: { title:'Cabang', endpoint:'/api/v1/organization/branches', permission:'organization.branches.view', manage:'organization.branches.manage', editable:true, fields:[{key:'code',label:'Kode cabang',required:true},{key:'name',label:'Nama cabang',required:true},{key:'address',label:'Alamat'},{key:'phone',label:'Telepon'},{key:'email',label:'Email',type:'email'},{key:'is_active',label:'Status',type:'select',options:[{value:'1',label:'Aktif'},{value:'0',label:'Nonaktif'}]}], columns:['code','name','address','is_active'], labels:{code:'Kode',name:'Nama cabang',address:'Alamat',is_active:'Status'} },
-  warehouses: { title:'Gudang', endpoint:'/api/v1/organization/warehouses', permission:'organization.warehouses.view', manage:'organization.warehouses.manage', editable:true, fields:[{key:'branch_id',label:'Cabang',type:'branch',required:true},{key:'code',label:'Kode gudang',required:true},{key:'name',label:'Nama gudang',required:true},{key:'address',label:'Alamat'},{key:'is_active',label:'Status',type:'select',options:[{value:'1',label:'Aktif'},{value:'0',label:'Nonaktif'}]}], columns:['code','name','branch','is_active'], labels:{code:'Kode',name:'Gudang',branch:'Cabang',is_active:'Status'} },
-  currencies: { title:'Mata uang', endpoint:'/api/v1/organization/currencies', permission:'organization.currencies.view', manage:'organization.currencies.manage', editable:true, fields:[{key:'code',label:'Kode ISO (3 huruf)',required:true},{key:'name',label:'Nama mata uang',required:true},{key:'symbol',label:'Simbol'},{key:'decimal_places',label:'Jumlah desimal',type:'number'},{key:'is_active',label:'Status',type:'select',options:[{value:'1',label:'Aktif'},{value:'0',label:'Nonaktif'}]}], columns:['code','name','symbol','decimal_places','is_active'], labels:{code:'Kode',name:'Nama',symbol:'Simbol',decimal_places:'Desimal',is_active:'Status'} },
-  rates: { title:'Kurs mata uang', endpoint:'/api/v1/organization/exchange-rates', permission:'organization.exchange-rates.view', manage:'organization.exchange-rates.manage', editable:false, fields:[{key:'from_currency_id',label:'Mata uang asal',type:'currency',required:true},{key:'to_currency_id',label:'Mata uang tujuan',type:'currency',required:true},{key:'effective_date',label:'Tanggal berlaku',type:'date',required:true},{key:'rate',label:'Nilai kurs',type:'number',required:true},{key:'source',label:'Sumber'}], columns:['from_currency','to_currency','effective_date','rate','source'], labels:{from_currency:'Dari',to_currency:'Ke',effective_date:'Tanggal',rate:'Kurs',source:'Sumber'} },
-  years: { title:'Tahun buku', endpoint:'/api/v1/organization/financial-years', permission:'organization.financial-periods.view', manage:'organization.financial-periods.manage', editable:false, fields:[{key:'name',label:'Nama tahun buku',required:true},{key:'start_date',label:'Tanggal mulai',type:'date',required:true},{key:'end_date',label:'Tanggal selesai',type:'date',required:true}], columns:['name','start_date','end_date','periods_count'], labels:{name:'Tahun buku',start_date:'Mulai',end_date:'Selesai',periods_count:'Jumlah periode'} },
-}
 export function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) {
   const [tab,setTab]=useState(page==='Organisasi'?'profile':'branches')
   const [profile,setProfile]=useState<Profile>({})
