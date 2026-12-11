@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\CommercialMasterDataController;
 use App\Http\Controllers\Api\V1\SalesPurchasingOrderController;
 use App\Http\Controllers\Api\V1\WorkflowController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\InventoryController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -121,6 +122,12 @@ Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->gr
     Route::post('/approval-requests/{approvalRequest}/approve', [WorkflowController::class, 'approve'])->name('requests.approve');
     Route::post('/approval-requests/{approvalRequest}/reject', [WorkflowController::class, 'reject'])->name('requests.reject');
     Route::post('/approval-requests/{approvalRequest}/request-changes', [WorkflowController::class, 'requestChanges'])->name('requests.request-changes');
+});
+
+Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
+    Route::get('/balances', [InventoryController::class, 'balances'])->name('balances.index');
+    Route::get('/ledger', [InventoryController::class, 'ledger'])->name('ledger.index');
+    Route::post('/adjustments', [InventoryController::class, 'adjust'])->middleware('idempotency')->name('adjustments.store');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {
