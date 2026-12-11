@@ -88,6 +88,15 @@ class MultiItemOrdersApiTest extends TestCase
         $this->assertDatabaseCount('purchase_order_items',2);
     }
 
+
+    public function test_order_line_amounts_use_exact_decimal_arithmetic_and_half_up_rounding(): void
+    {
+        $this->assertSame('0.0001', DecimalAmount::lineTotal('0.000050', '1.0000', '0'));
+        $this->assertSame('0.0100', DecimalAmount::lineTotal('0.100000', '0.1000', '0'));
+        $this->assertSame('0.0088', DecimalAmount::lineTotal('0.100000', '0.1000', '12.3456'));
+        $this->assertSame('0.0200', DecimalAmount::add('0.0100', '0.0100'));
+    }
+
     public function test_order_creation_rejects_empty_item_collection(): void
     {
         $refs = $this->references();
