@@ -34,7 +34,7 @@ class IdentityAdministrationApiTest extends TestCase
                     'name' => $code,
                     'module' => 'identity',
                 ]));
-            $role->permissions()->attach($permissions->modelKeys());
+            $role->permissions()->attach($permissions->pluck('id')->all());
         }
         $user->roles()->attach($role, ['assigned_at' => now()]);
         return $user;
