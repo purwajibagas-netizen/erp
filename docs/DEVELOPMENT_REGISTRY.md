@@ -12,6 +12,7 @@
 | Database target | MariaDB | Master architecture |
 | Architecture | Modular monolith, REST API | Master architecture |
 | Bootstrap CI | Passed | Actions run `48734383070` |
+| Baseline CI | Passed | Actions run `48734758489` |
 | Business modules | Not started | No ERP domain implementation verified |
 | Local runtime/database | Not verified | No local environment evidence |
 
@@ -19,14 +20,25 @@
 
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
-| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions `48734383070` passed; CI `48734758489` passed: Laravel 2 tests / 2 assertions, frontend lint and production build | Continue API conventions, logging and error handling Initial Audit |
-| 01 | Foundation — API conventions, logging, error handling | API base path, response/error contract, correlation ID, logging | NOT_STARTED | N/A | NOT_STARTED | NOT_STARTED | None | Inspect Laravel 13 bootstrap and agree API/auth decisions |
-| 02 | Core & Organization | Company profile, branches, warehouses, currencies, periods, numbering | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Initial Audit after Foundation |
-| 03 | Identity & Authorization | Users, roles, permissions, branch/warehouse access, audit | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Core & Organization |
+| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions `48734383070`; CI `48734758489` passed | — |
+| 01 | Foundation — API conventions, logging, error handling | API v1 route, success envelope, request correlation ID | IMPLEMENTED — CI PENDING | N/A | Implemented; no auth policy selected | N/A | Feature tests added; CI triggered by latest commit, result pending | Verify CI, then document API contract and error behavior |
+| 01 | Foundation — ERP frontend shell | Bahasa Indonesia, navy/blue palette, responsive navigation, honest empty states | IMPLEMENTED — CI PENDING | N/A | N/A | Implemented | Latest frontend CI pending | Verify lint/build and responsive review |
+| 02 | Core & Organization | Company profile, branches, warehouses, currencies, periods, numbering | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Initial Audit after Foundation acceptance; design schema |
+| 03 | Identity & Authorization | Users, roles, permissions, branch/warehouse access, audit | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Design security model before implementation |
 | 04 | Master Data | Products, UOM, customers, suppliers, pricing, tracking, costing config | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Core and Identity |
 | 05 | Shared Services | Workflow, notification, attachment, outbox, idempotency | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Dependency analysis |
 | 06 | Inventory & Warehouse Foundation | Stock dimension, ledger, balance, reservation, valuation, locations/tasks | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Master Data and warehouses |
 | 07–16 | Remaining ERP modules | Per master architecture implementation order | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Do not start before prerequisite phases |
+
+## Foundation implementation notes
+
+- API prefix: `/api/v1`.
+- Initial endpoint: `GET /api/v1/status`; operational health only, no business data.
+- Successful API envelope: `success`, `data`, and `meta.timestamp`.
+- Middleware generates a server-side UUID for each request, adds `X-Request-ID` to the response, and adds `request_id` to Laravel log context.
+- The default Laravel JSON exception rendering is retained; a unified API error envelope is not yet established.
+- Frontend currently provides navigation and explicit not-yet-implemented states. It does not pretend that module data, organization context, authentication, or KPIs exist.
+- Authentication/authorization and MariaDB runtime are intentionally not configured yet; security design and environment credentials must be handled explicitly.
 
 ## Open decisions
 
