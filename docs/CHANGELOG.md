@@ -88,3 +88,11 @@ All material repository changes are recorded here. This log does not replace the
 - Serialized primary barcode replacement and product-specific UOM conversion overlap validation with product row locks.
 - Added tests for variant creation, barcode creation, batch configuration, list endpoints and overlapping conversion periods.
 - CI run `48796311316` passed: 36 Laravel tests / 130 assertions; React lint and production build passed.
+
+### CHG-MD-003 — Customer, supplier and commercial master data
+- Added additive tables for customer/supplier groups, customers, suppliers, supplier-product relationships, customer price list headers and price list items.
+- Added protected list/create/update APIs for customers, suppliers and their groups; supplier-product association with one preferred supplier per supplier/product lock scope; customer price list header and item creation.
+- Added validation for unique codes/emails, non-negative credit limits/prices/quantities, valid price-list dates, product/unit compatibility and variant ownership.
+- Added React workspace tabs for customer groups, customers, supplier groups, suppliers, supplier products and customer price list headers.
+- Preserved source schema terminology for `payment_terms_days` as a string field; no implicit reinterpretation of the source's VARCHAR definition.
+- CI run `48796972975` passed: 37 Laravel tests / 149 assertions; React lint and production build passed. Browser end-to-end and MariaDB compatibility remain unverified.
