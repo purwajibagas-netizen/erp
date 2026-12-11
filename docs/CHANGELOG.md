@@ -378,3 +378,12 @@ All material repository changes are recorded here. This log does not replace the
 - Identified an idempotency crash window between business commit and response persistence. Crash-safe atomicity and failure-injection tests are required before claiming full idempotency guarantees.
 - Documented the Stock Transfer receive warehouse lock-order consideration and current test-harness constraints.
 - Audit/design record only; no production runtime behavior or schema changed.
+
+
+### CHG-INV-004 — Idempotency transaction atomicity
+
+- Updated `IdempotencyMiddleware` so the idempotency-key claim, downstream controller/database work, and successful response snapshot commit in one outer database transaction.
+- Preserved request-payload hash conflict handling and the 24-hour retention period; retained compatibility recovery for legacy incomplete keys.
+- Configured one outer transaction attempt to avoid automatically re-invoking downstream controller code on a deadlock retry.
+- Added `IdempotencyMiddlewareAtomicityTest` for rollback of business writes and the key claim after a downstream exception, plus same-key/different-payload conflict behavior.
+- Independent-process same-key concurrency and hard process-termination tests remain outstanding pending CI verification.
