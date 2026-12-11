@@ -51,7 +51,7 @@ class OrganizationApiTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.warehouse.code', 'MAIN');
 
         $this->assertDatabaseHas('company_profile', ['legal_name' => 'PT Contoh ERP']);
-        $this->assertDatabaseCount('warehouses', 1);
+        $this->assertDatabaseHas('warehouses', ['branch_id' => $branchId, 'code' => 'MAIN', 'name' => 'Gudang Utama']);
     }
 
     public function test_branch_operator_only_sees_assigned_branch_and_its_warehouses(): void
