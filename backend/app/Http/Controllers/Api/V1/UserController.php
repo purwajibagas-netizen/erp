@@ -177,8 +177,9 @@ class UserController extends Controller
         ];
     }
 
-    private function success(array $data, array $pagination = [], int $status = 200): JsonResponse
+    private function success(array $data, array|int $pagination = [], int $status = 200): JsonResponse
     {
+        if (is_int($pagination)) { $status = $pagination; $pagination = []; }
         return response()->json([
             'success' => true,
             'data' => $data,
