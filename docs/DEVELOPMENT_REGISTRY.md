@@ -185,4 +185,4 @@
 - Existing API endpoints, request ordering, response mapping, permission gates, and user-facing errors were preserved during extraction.
 - Workspace retains local form/UI state and mutation handlers; hooks receive stable React state setters to minimize lifecycle changes.
 - No new query/cache dependency introduced. Shared cache/invalidation strategy remains a separate design decision.
-- CI verification for this batch is pending.
+- Verification: GitHub Actions run #286 passed on commit `77c96b0c7458364d9de5dad08f80d25c61debdf8f9470f5b77c9e676c369a4dc`: 59 Laravel tests / 322 assertions passed; frontend lint completed with 10 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E and visual regression checks remain outstanding.
