@@ -362,8 +362,9 @@ All material repository changes are recorded here. This log does not replace the
 ### CHG-INV-005 — Inter-warehouse Stock Transfer
 
 - Added Stock Transfer documents with draft, in-transit and received states, source/destination warehouse validation, and explicit DISPATCH / RECEIPT transfer legs.
-- Dispatch locks the transfer and source warehouse, rechecks available stock against active reservations, decrements source on-hand, appends immutable `transfer_dispatch` ledger rows, persists the DISPATCH leg, and writes `StockTransferDispatched` to the transactional outbox.
-- Receipt adds quantities to destination on-hand, appends `transfer_receipt` ledger rows, persists the RECEIPT leg, and writes `StockTransferReceived` to the outbox. Both transitions are transactional and idempotency-protected.
+- Dispatch locks the transfer and source warehouse, rechecks available stock against active reservations, decrements source on-hand, increases source-balance `qty_in_transit`, appends immutable `transfer_dispatch` ledger rows, persists the per-line DISPATCH leg linked to its ledger row, and writes `StockTransferDispatched` to the transactional outbox.
+- Receipt validates and reduces the source `qty_in_transit`, adds quantities to destination on-hand, appends `transfer_receipt` ledger rows, persists the per-line RECEIPT leg linked to its ledger row, and writes `StockTransferReceived` to the outbox. Both transitions are transactional and idempotency-protected.
+- Added the additive `qty_in_transit` stock-balance field and transfer-leg line/quantity/ledger references. The Inventory UI now shows transit separately; transit does not contribute to available stock.
 - Initial scope supports products with tracking_type=none and full receipt only. Partial receipt, batch/serial, costing/valuation, and damaged/short receipt handling are not implemented because the current approved scope does not define those behaviors.
 - Added Inventory workspace UI for draft creation, dispatch, receipt, and transfer status listing. Actions follow transfer permissions and warehouse scope.
-- CI run for the implementation pending. MariaDB end-to-end concurrency for competing reservation/transfer/receipt API transactions remains a separate verification gate.
+- Initial implementation CI run `48859261894` passed (77 MariaDB tests / 468 assertions). The in-transit enhancement is awaiting a fresh CI result after resolving MariaDB FK-index migration compatibility and a PHP test syntax issue. End-to-end competing API concurrency tests remain outstanding.
