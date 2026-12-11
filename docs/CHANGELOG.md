@@ -369,3 +369,12 @@ All material repository changes are recorded here. This log does not replace the
 - Added Inventory workspace UI for draft creation, dispatch, receipt, and transfer status listing. Actions follow transfer permissions and warehouse scope.
 - Initial implementation CI run `48859261894` passed (77 MariaDB tests / 468 assertions). In-transit enhancement CI run `48861574134` passed: MariaDB 10.11 ran 77 tests / 470 assertions; Laravel 13/SQLite tests and React lint/build also passed. End-to-end competing API concurrency tests remain outstanding.
 - Reconciliation boundary: the current repository stock ledger uses signed `quantity_delta`, unlike the source baseline's `qty_in`/`qty_out` and stock-dimension model. Transit balances are updated transactionally and traceable through transfer legs, but direct ledger reconciliation across on-hand and in-transit buckets is not yet complete; this needs a separately designed schema alignment.
+
+
+### CHG-INV-004 — Inventory concurrency and idempotency audit
+
+- Added a code-path audit for Reservation, Goods Receipt, Delivery Order, and Stock Transfer locking and transaction boundaries.
+- Documented acceptance criteria for independent-process API concurrency tests; these tests have not yet been implemented.
+- Identified an idempotency crash window between business commit and response persistence. Crash-safe atomicity and failure-injection tests are required before claiming full idempotency guarantees.
+- Documented the Stock Transfer receive warehouse lock-order consideration and current test-harness constraints.
+- Audit/design record only; no production runtime behavior or schema changed.
