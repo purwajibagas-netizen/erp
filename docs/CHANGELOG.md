@@ -12,7 +12,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added transactional outbox events `ApprovalRequestSubmitted` and `ApprovalDecisionRecorded`.
 - Added workflow permission codes and feature tests for serial approval progression and revision resubmission.
 - Documented contract and outstanding policy/integration gaps in `docs/WORKFLOW_APPROVAL.md`.
-- CI verification for the latest hardening commits is pending. SQLite CI does not establish MariaDB compatibility or production worker behavior.
+- Verification: CI run `48829893051` passed 52 Laravel tests / 285 assertions; React lint and production build passed. SQLite CI does not establish MariaDB compatibility or production worker behavior.
 - Department routing, SLA/escalation/delegation, source-document hash verification, material-change invalidation, approval UI and posting integration remain outstanding.
 
 
