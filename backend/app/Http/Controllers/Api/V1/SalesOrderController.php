@@ -108,7 +108,7 @@ class SalesOrderController extends Controller
         foreach ($items as $index => $item) {
             $product = Product::query()->with('baseUnit:id,unit_type')->findOrFail($item['product_id']);
             abort_if(!$product->is_active, 422, 'Produk nonaktif tidak dapat ditambahkan.');
-            abort_if($product->is_sellable, 422, 'Produk tidak diizinkan untuk transaksi ini.');
+            abort_if(!$product->is_sellable, 422, 'Produk tidak diizinkan untuk transaksi ini.');
             $unit = Unit::query()->findOrFail($item['unit_id']);
             abort_if(!$unit->is_active || $unit->unit_type !== $product->baseUnit->unit_type, 422, 'Satuan item harus aktif dan memiliki jenis yang sama dengan satuan dasar produk.');
             if (!empty($item['variant_id'])) {
