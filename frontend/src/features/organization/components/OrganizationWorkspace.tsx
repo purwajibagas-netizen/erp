@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { ApiUser, Row, Profile } from '../types/organization'
+import type { ApiUser, Row, Profile, Field } from '../types/organization'
 import { modules } from '../config/organizationModules'
 import { api } from '../../../lib/api/client'
 
