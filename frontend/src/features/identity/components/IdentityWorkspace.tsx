@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, IdentityRole, IdentityPermission, IdentityUser } from '../types/identity'
+import { api } from '../../../lib/api/client'
 import { useIdentityLoader } from '../hooks/useIdentityLoader'
 import '../styles/identity.css'
 import { endpoints } from '../api/identityEndpoints'
@@ -21,9 +22,9 @@ export function IdentityWorkspace({user}:{user:ApiUser}){
   const [active,setActive]=useState(true);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('')
   const canViewUsers=user.is_super_admin||user.permissions.includes('identity.users.view')
   const canManageUsers=user.is_super_admin||user.permissions.includes('identity.users.manage')
-  const load=useIdentityLoader({canViewUsers,canViewRoles,canManageUsers,setUsers,setRoles,setPermissions,setBranches,setWarehouses,setLoading,setError})
   const canViewRoles=user.is_super_admin||user.permissions.includes('identity.roles.view')
   const canManageRoles=user.is_super_admin||user.permissions.includes('identity.roles.manage')
+  const load=useIdentityLoader({canViewUsers,canViewRoles,canManageUsers,setUsers,setRoles,setPermissions,setBranches,setWarehouses,setLoading,setError})
   function resetUser(){setEditing(null);setName('');setEmail('');setPassword('');setRoleIds([]);setBranchIds([]);setWarehouseIds([]);setActive(true)}
   function editUser(row:IdentityUser){setEditing(row.id);setName(row.name);setEmail(row.email);setPassword('');setRoleIds(row.roles.map(x=>x.id));setBranchIds(row.branches.map(x=>Number(x.id)));setWarehouseIds(row.warehouses.map(x=>Number(x.id)));setActive(row.is_active)}
   function editRole(row:IdentityRole){setEditingRole(row.id);setRoleCode(row.code);setRoleName(row.name);setDescription('');setPermissionIds(row.permissions.map(x=>x.id))}
