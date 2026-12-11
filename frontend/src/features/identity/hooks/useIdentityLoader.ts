@@ -17,7 +17,7 @@ export function useIdentityLoader(args:Args){
       await Promise.all(tasks)
     }catch(e){setError(e instanceof Error?e.message:'Gagal memuat administrasi akses.')}
     finally{setLoading(false)}
-  },[canViewUsers,canViewRoles,canManageUsers])
+  },[canViewUsers,canViewRoles,canManageUsers,setUsers,setRoles,setPermissions,setBranches,setWarehouses,setLoading,setError])
   useEffect(()=>{void load()},[load])
  return load
 }
