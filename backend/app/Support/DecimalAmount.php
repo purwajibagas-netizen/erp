@@ -29,6 +29,14 @@ final class DecimalAmount
         return self::formatScaled($rounded, 4);
     }
 
+    /** Add non-negative quantities represented at scale 6. */
+    public static function addQuantities(string|int|float $left, string|int|float $right): string
+    {
+        $a = self::scaledInteger((string) $left, 6);
+        $b = self::scaledInteger((string) $right, 6);
+        return self::formatScaled(self::addIntegers($a, $b), 6);
+    }
+
     /** Add non-negative decimal amounts represented at scale 4. */
     public static function add(string $left, string $right): string
     {
