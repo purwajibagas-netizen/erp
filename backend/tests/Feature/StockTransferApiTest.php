@@ -55,6 +55,7 @@ class StockTransferApiTest extends TestCase
                 'items' => [['product_id' => $refs['product']->id, 'quantity' => '5.000000']],
             ])->assertCreated()->assertJsonPath('data.stock_transfer.status', 'draft');
         $transferId = (int) \App\Models\StockTransfer::query()->value('id');
+        $lineId = (int) \App\Models\StockTransferLine::query()->where('stock_transfer_id', $transferId)->value('id');
 
         $this->withHeader('Idempotency-Key', 'transfer-dispatch-0001')
             ->postJson("/api/v1/inventory/transfers/{$transferId}/dispatch")
