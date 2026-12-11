@@ -88,6 +88,6 @@ class InventoryStockApiTest extends TestCase
         $role->permissions()->attach(Permission::where('code', 'inventory.stock.view')->first());
         $other->roles()->attach($role, ['assigned_at' => now()]);
         $this->app['auth']->forgetGuards();
-        $this->actingAs($other, 'web')->getJson('/api/v1/inventory/balances')->assertOk()->assertJsonCount(0, 'data.data');
+        $this->actingAs($other, 'web')->getJson('/api/v1/inventory/balances')->assertOk()->assertJsonCount(0, 'data');
     }
 }
