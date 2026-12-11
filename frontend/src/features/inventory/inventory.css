@@ -14,3 +14,5 @@
 .inventory-adjustment label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:650;color:#53677b}
 .inventory-adjustment .primary-button{justify-self:start}
 @media(max-width:760px){.inventory-kpis{grid-template-columns:1fr}.inventory-adjustment{grid-template-columns:1fr}.inventory-adjustment>div:first-child,.inventory-adjustment .inventory-reason{grid-column:auto}.inventory-toolbar{align-items:stretch;flex-direction:column}.inventory-pagination{flex-wrap:wrap;justify-content:flex-start}}
+
+.stock-transfer-panel{padding-top:8px;border-top:1px solid #e4eaf0}.stock-transfer-panel .workspace-toolbar{align-items:center}.stock-transfer-panel .workspace-toolbar p{max-width:680px}.stock-transfer-actions{display:flex;gap:6px;white-space:nowrap}
