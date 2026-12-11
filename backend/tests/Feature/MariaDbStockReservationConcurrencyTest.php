@@ -1,22 +1,22 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Branch;
-use App\\Models\\Currency;
-use App\\Models\\Customer;
-use App\\Models\\CustomerGroup;
-use App\\Models\\Permission;
-use App\\Models\\Product;
-use App\\Models\\ProductCategory;
-use App\\Models\\Role;
-use App\\Models\\StockBalance;
-use App\\Models\\Unit;
-use App\\Models\\User;
-use App\\Models\\Warehouse;
-use Illuminate\\Foundation\\Testing\\DatabaseMigrations;
-use Illuminate\\Support\\Str;
-use Tests\\TestCase;
+use App\Models\Branch;
+use App\Models\Currency;
+use App\Models\Customer;
+use App\Models\CustomerGroup;
+use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Role;
+use App\Models\StockBalance;
+use App\Models\Unit;
+use App\Models\User;
+use App\Models\Warehouse;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Str;
+use Tests\TestCase;
 
 class MariaDbStockReservationConcurrencyTest extends TestCase
 {
@@ -77,7 +77,7 @@ class MariaDbStockReservationConcurrencyTest extends TestCase
             ])->assertCreated();
 
             $orderId = (int) $response->json('data.sales_order.id');
-            $lineId = (int) \\App\\Models\\SalesOrderItem::query()
+            $lineId = (int) \App\Models\SalesOrderItem::query()
                 ->where('sales_order_id', $orderId)->value('id');
 
             return [$orderId, $lineId];
@@ -104,10 +104,10 @@ class MariaDbStockReservationConcurrencyTest extends TestCase
         $workerCode = <<<'PHP'
 require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
-$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $input = json_decode(base64_decode($argv[1]), true, 512, JSON_THROW_ON_ERROR);
 try {
-    $reservation = app(App\\Services\\Inventory\\StockReservationService::class)->reserveSalesOrderLine(
+    $reservation = app(App\Services\Inventory\StockReservationService::class)->reserveSalesOrderLine(
         (int) $input['order_id'],
         (int) $input['line_id'],
         (int) $input['warehouse_id'],
@@ -158,17 +158,17 @@ PHP;
         $this->assertCount(1, $rejected, json_encode($results, JSON_THROW_ON_ERROR));
         $this->assertSame(2, $rejected[0]['exit_code']);
         $this->assertSame(
-            \\Illuminate\\Validation\\ValidationException::class,
+            \Illuminate\Validation\ValidationException::class,
             $rejected[0]['result']['exception'],
             json_encode($results, JSON_THROW_ON_ERROR),
         );
 
         $this->assertSame('5.000000', $balance->fresh()->on_hand);
         $this->assertSame('4.000000', $balance->fresh()->reserved_quantity);
-        $this->assertSame(1, \\App\\Models\\StockReservation::query()->count());
-        $this->assertSame('4.000000', \\App\\Models\\SalesOrderItem::query()
+        $this->assertSame(1, \App\Models\StockReservation::query()->count());
+        $this->assertSame('4.000000', \App\Models\SalesOrderItem::query()
             ->whereIn('sales_order_id', [$firstOrderId, $secondOrderId])->sum('qty_reserved'));
-        $this->assertSame(0, \\App\\Models\\StockLedger::query()->count());
+        $this->assertSame(0, \App\Models\StockLedger::query()->count());
     }
 }
 PHP
