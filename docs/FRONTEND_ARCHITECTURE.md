@@ -120,3 +120,16 @@ Dalam satu batch refactor, lima workspace dipindahkan dari `App.tsx` ke feature 
 - `features/sales-purchasing/` — `SalesPurchasingWorkspace` beserta tipe order line.
 
 Masing-masing memiliki `components/` dan `index.ts`. `App.tsx` menjadi composition root yang mengimpor workspace melalui entrypoint fitur. API transport tetap menggunakan `lib/api/client.ts`. CSS workspace yang masih dipakai lintas fitur tetap berada di stylesheet bersama; pemisahan CSS lanjutan perlu audit selector agar tidak memutus tampilan.
+
+
+## Lapisan internal feature
+
+Setelah workspace dipisahkan, setiap fitur inti mulai memiliki batas internal yang eksplisit:
+
+- `types/` untuk tipe domain dan DTO yang digunakan fitur.
+- `api/` untuk endpoint map atau kontrak akses API fitur; transport HTTP tetap di `lib/api/client.ts`.
+- `config/` untuk konfigurasi domain seperti daftar modul organisasi.
+- `styles/` untuk selector yang benar-benar spesifik fitur; selector umum workspace tetap menjadi shared styling.
+- `components/` untuk komposisi UI fitur.
+
+Pada batch ini, Organization, Master Data, Commercial Master Data, Identity, dan Sales/Purchasing sudah memiliki pemisahan tipe; Master Data, Commercial Master Data, Identity, dan Sales/Purchasing memiliki endpoint map terpisah; konfigurasi modul Organization dipindahkan ke `config/`; style Identity dan Sales/Purchasing dipindahkan ke folder masing-masing. Hook extraction akan dilakukan ketika state/data-loading dapat dipisah tanpa mengubah lifecycle dan request ordering.
