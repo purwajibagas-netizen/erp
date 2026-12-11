@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { ApiUser, Row, Profile, Field, ModuleConfig } from '../types/organization'
 import { api } from '../../../lib/api/client'
 
-type ApiUser = { id:number; name:string; email:string; roles:string[]; permissions:string[]; branch_ids:number[]; warehouse_ids:number[]; is_super_admin:boolean }
-type Row = Record<string, unknown> & { id?: number }
-type Profile = Row & { legal_name?: string; base_currency_id?: number | null }
 
-type Field = { key: string; label: string; type?: string; required?: boolean; options?: { value: string; label: string }[] }
-type ModuleConfig = { title: string; endpoint: string; permission: string; manage: string; fields: Field[]; columns: string[]; labels: Record<string,string>; editable: boolean }
 const modules: Record<string, ModuleConfig> = {
   branches: { title:'Cabang', endpoint:'/api/v1/organization/branches', permission:'organization.branches.view', manage:'organization.branches.manage', editable:true, fields:[{key:'code',label:'Kode cabang',required:true},{key:'name',label:'Nama cabang',required:true},{key:'address',label:'Alamat'},{key:'phone',label:'Telepon'},{key:'email',label:'Email',type:'email'},{key:'is_active',label:'Status',type:'select',options:[{value:'1',label:'Aktif'},{value:'0',label:'Nonaktif'}]}], columns:['code','name','address','is_active'], labels:{code:'Kode',name:'Nama cabang',address:'Alamat',is_active:'Status'} },
   warehouses: { title:'Gudang', endpoint:'/api/v1/organization/warehouses', permission:'organization.warehouses.view', manage:'organization.warehouses.manage', editable:true, fields:[{key:'branch_id',label:'Cabang',type:'branch',required:true},{key:'code',label:'Kode gudang',required:true},{key:'name',label:'Nama gudang',required:true},{key:'address',label:'Alamat'},{key:'is_active',label:'Status',type:'select',options:[{value:'1',label:'Aktif'},{value:'0',label:'Nonaktif'}]}], columns:['code','name','branch','is_active'], labels:{code:'Kode',name:'Gudang',branch:'Cabang',is_active:'Status'} },
