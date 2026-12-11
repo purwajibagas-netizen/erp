@@ -59,4 +59,4 @@ All material repository changes are recorded here. This log does not replace the
 - Replaced manual branch/currency identifiers with API-backed selectors for warehouse and exchange-rate entry.
 - Added server pagination controls and permission-based tab visibility for organization/master data views.
 - Exchange-rate and financial-year update endpoints are not present in the current API and therefore remain create/list only.
-- Latest UI changes require CI and browser integration verification.
+- CI run `48790829152` passed: Laravel tests, React lint and production build. Browser integration and MariaDB verification remain pending.
