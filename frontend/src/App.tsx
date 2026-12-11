@@ -99,7 +99,7 @@ function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) 
     } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal memuat data.') }
     finally { setLoading(false) }
   },[tab,config,selectedYear])
-  useEffect(()=>{void load()},[load])
+  useEffect(()=>{void load()},[load])\n  useEffect(()=>{if(tab==='periods' && selectedYear){api(`/api/v1/organization/financial-years/${selectedYear}/periods`).then(result=>setPeriods((result.data as {periods:Row[]}).periods ?? [])).catch(cause=>setError(cause instanceof Error?cause.message:'Gagal memuat periode.'))}},[tab,selectedYear])
   async function save(event:FormEvent) {
     event.preventDefault(); setBusy(true);setError('');setNotice('')
     try {
