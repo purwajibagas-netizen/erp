@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, OrderLine } from '../types/sales-purchasing'
+import { useSalesPurchasingLoader } from '../hooks/useSalesPurchasingLoader'
 import { api } from '../../../lib/api/client'
 import '../styles/sales-purchasing.css'
 import { endpoints } from '../api/salesPurchasingEndpoints'
@@ -21,24 +22,7 @@ export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjual
  const pendingIdempotency=useRef<{signature:string;key:string}|null>(null)
  const pendingApprovalKeys=useRef<Record<string,{signature:string;key:string}>>({})
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[variantsUnavailable,setVariantsUnavailable]=useState(false)
- const load=useCallback(async()=>{
-  if(!canView)return
-  setLoading(true);setError('')
-  try{
-   setVariantsUnavailable(false)
-   const variantRequest=sales?api('/api/v1/master-data/variants').catch(()=>{setVariantsUnavailable(true);return {data:[] as Row[]}}):Promise.resolve({data:[] as Row[]})
-   const [orders,b,c,p,v,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),variantRequest,api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
-   setRows(Array.isArray(orders.data)?orders.data as Row[]:[])
-   setBranches((Array.isArray(b.data)?b.data as Row[]:[]).filter(x=>x.is_active))
-   setPartners((Array.isArray(c.data)?c.data as Row[]:[]).filter(x=>x.is_active))
-   setProducts((Array.isArray(p.data)?p.data as Row[]:[]).filter(x=>x.is_active&&(sales?x.is_sellable:x.is_purchasable)))
-   setVariants(Array.isArray(v.data)?v.data as Row[]:[])
-   setUnits((Array.isArray(u.data)?u.data as Row[]:[]).filter(x=>x.is_active))
-   setCurrencies((Array.isArray(cur.data)?cur.data as Row[]:[]).filter(x=>x.is_active))
-  }catch(e){setError(e instanceof Error?e.message:'Gagal memuat transaksi dan referensi.')}
-  finally{setLoading(false)}
- },[endpoint,sales,canView])
- useEffect(()=>{void load()},[load])
+ const load=useSalesPurchasingLoader({endpoint,sales,canView,setRows,setBranches,setPartners,setProducts,setVariants,setUnits,setCurrencies,setLoading,setError,setVariantsUnavailable})
  const updateLine=(index:number,key:keyof OrderLine,value:string)=>setItems(v=>v.map((line,i)=>i===index?{...line,[key]:value}:line))
  const estimate=items.reduce((sum,line)=>sum+(Number(line.qty_ordered||0)*Number(line.unit_price||0)*(1-Number(line.discount_rate||0)/100)),0)
  async function save(e:FormEvent){
