@@ -123,6 +123,20 @@ class IdentityAdministrationApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('warehouse_ids');
     }
 
+    public function test_last_active_super_admin_cannot_be_demoted(): void
+    {
+        $superAdmin = $this->actor(true);
+
+        $this->actingAs($superAdmin, 'web')->patchJson("/api/v1/identity/users/{$superAdmin->id}", [
+            'role_ids' => [],
+        ])->assertUnprocessable()->assertJsonValidationErrors('role_ids');
+
+        $this->assertDatabaseHas('role_user', [
+            'user_id' => $superAdmin->id,
+            'role_id' => $superAdmin->roles()->firstOrFail()->id,
+        ]);
+    }
+
     public function test_branch_scoped_manager_cannot_create_a_new_company_branch(): void
     {
         $user = User::create([
