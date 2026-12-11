@@ -151,4 +151,20 @@ class SalesPurchasingOrderController extends Controller
         }
         return $lines;
     }
+    
+    private function success(mixed $data, int $status = 200): JsonResponse
+    {
+        $meta = ['timestamp' => now()->toISOString()];
+        if ($data instanceof LengthAwarePaginator) {
+            $meta['pagination'] = [
+                'current_page' => $data->currentPage(),
+                'per_page' => $data->perPage(),
+                'last_page' => $data->lastPage(),
+                'total' => $data->total(),
+            ];
+            $data = $data->items();
+        }
+
+        return response()->json(['success' => true, 'data' => $data, 'meta' => $meta], $status);
+    }
 }
