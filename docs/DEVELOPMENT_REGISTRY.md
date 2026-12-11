@@ -201,3 +201,11 @@
 - Added all injected state setters to the dependency lists of Master Data, Commercial Master Data, and Identity loader callbacks to satisfy exhaustive dependency checks.
 - Changed Sales/Purchasing date defaults to a lazy `useState` initializer so the current date is computed only for the initial state.
 - Verification: GitHub Actions run #293 passed on commit `93449d3dc96be588e55e9ce2c3e3d41b20ac297de79b39fd48b7c70d24eeee59`: 59 Laravel tests / 322 assertions; frontend lint completed with 2 warnings and 0 errors; TypeScript + Vite production build passed. Remaining warnings are in the root footer year rendering and Organization periods effect.
+
+
+### CHG-FE-008 — Organization loader completion and lint cleanup
+
+- Moved Organization branch/currency reference loading and financial-period loading into `useOrganizationLoader`, retaining endpoints, tab conditions, request cleanup guards, and error messages.
+- Derived visible periods from current tab/year rather than synchronously clearing state inside an effect.
+- Moved footer year calculation out of `App.tsx` render.
+- Verification: GitHub Actions run #295 passed on commit `4517840ff954bcd93e46999ba7badd3ea0434e1990fa96f802ef0544864fb376`: 59 Laravel tests / 322 assertions; frontend lint completed with 0 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E and visual regression remain outstanding.
