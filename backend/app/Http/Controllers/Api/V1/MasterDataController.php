@@ -211,6 +211,6 @@ class MasterDataController extends Controller
 
     private function success(mixed $data, int $status = 200): JsonResponse
     {
-        return response()->json(['success' => true, 'data' => $data, 'meta' => ['timestamp' => now()->toISOString()]], $status);
+        $meta = ['timestamp' => now()->toISOString()];\n        if ($data instanceof LengthAwarePaginator) {\n            $meta['pagination'] = ['current_page' => $data->currentPage(), 'per_page' => $data->perPage(), 'last_page' => $data->lastPage(), 'total' => $data->total()];\n            $data = $data->items();\n        }\n        return response()->json(['success' => true, 'data' => $data, 'meta' => $meta], $status);
     }
 }
