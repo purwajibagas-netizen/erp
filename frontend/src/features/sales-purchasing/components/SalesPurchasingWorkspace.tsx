@@ -16,7 +16,7 @@ export function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjual
  const canSubmitApproval=user.is_super_admin||user.permissions.includes('workflow.requests.submit')
  const endpoint=sales?endpoints.salesOrders:endpoints.purchaseOrders
  const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[variants,setVariants]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
- const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
+ const [form,setForm]=useState(()=>{const today=new Date().toISOString().slice(0,10);return {branch_id:'',partner_id:'',order_date:today,expected_date:today,currency_id:'',exchange_rate:'1'}})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
  const [items,setItems]=useState<OrderLine[]>([emptyLine()])
  const pendingIdempotency=useRef<{signature:string;key:string}|null>(null)
