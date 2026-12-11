@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,9 @@ class RoleController extends Controller
             'permission_ids.*' => ['integer', 'distinct', 'exists:permissions,id'],
         ]);
 
-        $this->guardPermissionDelegation($request->user(), $validated['permission_ids'] ?? []);\n\n        $role = DB::transaction(function () use ($validated): Role {
+        $this->guardPermissionDelegation($request->user(), $validated['permission_ids'] ?? []);
+
+        $role = DB::transaction(function () use ($validated): Role {
             $role = Role::query()->create([
                 'code' => strtoupper($validated['code']),
                 'name' => $validated['name'],
@@ -66,7 +69,11 @@ class RoleController extends Controller
             'permission_ids.*' => ['integer', 'distinct', 'exists:permissions,id'],
         ]);
 
-        if (array_key_exists('permission_ids', $validated)) {\n            $this->guardPermissionDelegation($request->user(), $validated['permission_ids']);\n        }\n\n        DB::transaction(function () use ($role, $validated): void {
+        if (array_key_exists('permission_ids', $validated)) {
+            $this->guardPermissionDelegation($request->user(), $validated['permission_ids']);
+        }
+
+        DB::transaction(function () use ($role, $validated): void {
             $role->update(collect($validated)->only(['code', 'name', 'description'])->all());
             if (array_key_exists('permission_ids', $validated)) {
                 $role->permissions()->sync($validated['permission_ids']);
