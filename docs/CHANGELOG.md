@@ -258,3 +258,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added feature-local data-loading hooks for Organization, Sales/Purchasing, and Approval.
 - Kept mutation/form behavior in workspaces and shared HTTP transport in `lib/api/client.ts`.
 - No intended API or business-rule changes. CI run #291 passed: 59 Laravel tests / 322 assertions; frontend lint and TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+
+### CHG-FE-007 — Hook dependency cleanup
+
+- Completed injected setter dependencies in three feature loader hooks and made Sales/Purchasing date defaults lazy-initialized.
+- CI run #293 passed: 59 Laravel tests / 322 assertions; frontend lint had 2 warnings and 0 errors; TypeScript/Vite production build passed. Two existing warnings remain in App footer rendering and Organization periods effect.
