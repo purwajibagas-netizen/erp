@@ -245,8 +245,8 @@ class MasterDataApiTest extends TestCase
             ->assertJsonPath('data.price_list.id', $priceList['id'])
             ->assertJsonPath('data.price_list.code', 'RETAIL-EDIT')
             ->assertJsonPath('data.price_list.name', 'Retail Revisi')
-            ->assertJsonPath('data.price_list.valid_from', '2026-02-01')
-            ->assertJsonPath('data.price_list.valid_until', '2026-12-31')
+            ->assertJsonPath('data.price_list.valid_from', '2026-02-01T00:00:00.000000Z')
+            ->assertJsonPath('data.price_list.valid_until', '2026-12-31T00:00:00.000000Z')
             ->assertJsonPath('data.price_list.is_active', false);
 
         $this->patchJson('/api/v1/master-data/price-lists/'.$priceList['id'], [
