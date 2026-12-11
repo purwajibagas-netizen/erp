@@ -4,6 +4,14 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-11
 
+
+### CHG-MD-008 — Customer price list item update
+- Added protected `PATCH /api/v1/master-data/price-lists/{priceList}/items/{item}` for product, optional variant, unit, minimum quantity, unit price and discount rate.
+- The endpoint verifies that the item belongs to the requested price list and validates the effective product/variant and product/unit-type relationships on partial updates.
+- Added feature coverage for successful updates, invalid product references and cross-price-list item access.
+- Added item editing to the commercial master data UI. Duplicate-item and quantity-tier overlap policies remain unspecified and are not enforced.
+- CI verification is pending; MariaDB runtime and browser end-to-end verification remain outstanding.
+
 ### CHG-MD-007 — Customer price list header update
 - Added protected `PATCH /api/v1/master-data/price-lists/{priceList}` with partial updates for code, name, currency, validity dates and active status.
 - Validity dates are checked as a combined effective range, including when only one boundary is changed. No duplicate/overlap rule for price list records or items was introduced.
