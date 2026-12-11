@@ -255,6 +255,23 @@ class WorkflowController extends Controller
         return $this->success(['approval_request' => $approval], 201);
     }
 
+    public function resubmit(Request $request, ApprovalRequest $approvalRequest): JsonResponse
+    {
+        Gate::authorize('workflow.requests.submit');
+        abort_unless((int) $approvalRequest->submitted_by === (int) $request->user()->id, 403);
+        abort_unless($approvalRequest->status === 'revision_required', 409, 'Hanya dokumen yang meminta revisi dapat diajukan ulang.');
+
+        $request->merge([
+            'document_type' => $approvalRequest->document_type,
+            'document_id' => $approvalRequest->document_id,
+            'branch_id' => $approvalRequest->branch_id,
+            'amount' => $approvalRequest->amount,
+            'currency_id' => $approvalRequest->currency_id,
+        ]);
+
+        return $this->submit($request);
+    }
+
     public function inbox(Request $request): JsonResponse
     {
         Gate::authorize('workflow.requests.inbox');
