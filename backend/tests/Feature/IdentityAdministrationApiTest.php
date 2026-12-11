@@ -28,7 +28,7 @@ class IdentityAdministrationApiTest extends TestCase
             'is_super_admin' => $superAdmin,
         ]);
         if (! $superAdmin) {
-            $permissions = collect(['identity.users.view', 'identity.users.manage', 'identity.roles.view', 'identity.roles.manage'])
+            $permissions = collect(['identity.users.view', 'identity.users.manage', 'identity.roles.view', 'identity.roles.manage', 'organization.branches.view'])
                 ->map(fn (string $code) => Permission::create([
                     'code' => $code,
                     'name' => $code,
