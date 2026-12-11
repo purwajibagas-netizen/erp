@@ -150,3 +150,11 @@
 - Feature files isolated under `frontend/src/features/notifications/`; shared HTTP transport is `frontend/src/lib/api/client.ts`.
 - `docs/FRONTEND_ARCHITECTURE.md` now makes per-module/per-feature folders mandatory for new work. Existing monolithic workspaces will be extracted incrementally; no mass refactor was performed.
 - Initial CI passed before the final pagination refinement; rerun CI for the latest branch head. Browser E2E remains outstanding.
+
+
+### CHG-FE-002 — Approval feature folder extraction
+
+- Extracted `ApprovalWorkspace` from `frontend/src/App.tsx` into `frontend/src/features/approval/components/ApprovalWorkspace.tsx`.
+- Moved approval-specific styles from `App.css` into `frontend/src/features/approval/styles/approval.css` and added the feature entrypoint `index.ts`.
+- `App.tsx` now composes the feature through its public entrypoint. Existing workflow endpoints, permission checks, approval actions, confirmation prompts, and request payloads were preserved during this structural refactor.
+- Verification: pending CI for the latest branch head. Browser E2E and MariaDB verification remain outstanding.
