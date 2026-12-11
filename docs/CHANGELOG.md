@@ -81,3 +81,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added React Master Data workspace for product/category/brand/unit/global UOM conversion listing and creation.
 - Costing configuration remains intentionally deferred pending DEC-001 (Finance + Inventory decision). No stock ledger, balance, reservation, valuation or posting API is claimed in this milestone.
 - CI run `48795511805` passed: 34 Laravel tests / 115 assertions; React lint and production build passed. Browser end-to-end and MariaDB compatibility remain unverified.
+
+### CHG-MD-002 — Product tracking master data UI and API hardening
+- Added list APIs and frontend workspaces for product variants, barcodes and batch configuration.
+- Added product selection, variant JSON attributes validation, barcode unit selection and batch policy controls.
+- Serialized primary barcode replacement and product-specific UOM conversion overlap validation with product row locks.
+- Added tests for variant creation, barcode creation, batch configuration, list endpoints and overlapping conversion periods.
+- CI run `48796311316` passed: 36 Laravel tests / 130 assertions; React lint and production build passed.
