@@ -167,3 +167,13 @@
 - `App.tsx` now imports and composes these feature boundaries. Shared API transport remains in `frontend/src/lib/api/client.ts`.
 - Shared workspace styling remains in `App.css` where selectors are reused across modules; selector-level CSS isolation is a follow-up requiring visual regression checks.
 - Verification: latest-head CI/build/lint has not yet run. Browser E2E and MariaDB verification remain outstanding.
+
+
+### CHG-FE-004 — Feature API, types, config and styles layers
+
+- Extracted domain types for Organization, Master Data, Commercial Master Data, Identity, and Sales/Purchasing into each feature's `types/` folder.
+- Extracted endpoint maps for Master Data, Commercial Master Data, Identity, and Sales/Purchasing into each feature's `api/` folder; shared HTTP transport remains centralized.
+- Moved Organization module metadata into `features/organization/config/organizationModules.ts`.
+- Moved Identity and Sales/Purchasing specific CSS selectors into their feature `styles/` folders.
+- Kept shared workspace presentation selectors in `App.css` because they are consumed by multiple features. Hook extraction deferred until behavior-preserving boundaries can be identified.
+- CI for this batch is pending.
