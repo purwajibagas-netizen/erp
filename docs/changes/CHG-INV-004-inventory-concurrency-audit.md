@@ -1,0 +1,66 @@
+# CHG-INV-004 — Inventory Concurrency and Idempotency Audit
+
+## Status
+Audit/design record only. No production behavior or database schema is changed by this change record.
+
+## Scope
+Review the current reservation, Goods Receipt, Delivery Order, and Stock Transfer posting paths before adding independent-process API concurrency tests.
+
+## Findings from current implementation
+
+### Reservation
+- `StockReservationService::reserveSalesOrderLine` runs in a database transaction.
+- It locks the warehouse, Sales Order, Sales Order line, product, and the existing stock balance.
+- The Sales Order and balance locks serialize requests sharing the same order or stock balance when the balance row already exists.
+- The service rejects insufficient available stock and does not create a missing balance row.
+- A real concurrent API test is still required to prove that two independent requests cannot reserve more than available stock.
+
+### Goods Receipt
+- `GoodsReceiptController::store` runs in a transaction and locks the Purchase Order, warehouse, and each selected PO line.
+- The Purchase Order lock serializes receipts against the same PO; the PO line lock protects remaining ordered quantity.
+- The stock balance is locked when it exists. When it does not exist, the code creates it; the unique warehouse/product/variant key is the final duplicate-row guard.
+- A real concurrent API test is still required to prove no over-receipt and no duplicate stock balance under competing requests.
+
+### Delivery Order
+- Draft creation locks the warehouse, Sales Order, selected Sales Order lines, and reservation rows.
+- Posting locks the Delivery Order and revalidates the allocations before changing stock and reservation quantities.
+- A real concurrent posting test is still required to prove a delivery order cannot be posted twice and competing delivery orders cannot consume the same reservation.
+
+### Stock Transfer
+- Draft creation locks source and destination warehouses in ascending ID order.
+- Dispatch locks the transfer, source warehouse, and stock balance rows; receipt locks the transfer, destination/source warehouses, and relevant stock balance rows.
+- The transfer row lock serializes repeated commands against one transfer document. The current receive warehouse lock order is destination then source; opposing transfers may contend in opposite order. Transaction retry is configured, but a stable sorted warehouse lock order should be considered to reduce deadlocks.
+- A real concurrent API test is still required to verify dispatch/receipt state transitions, transit quantity, ledger legs, and outbox counts.
+
+## Idempotency risk requiring a dedicated fix
+
+The current `IdempotencyMiddleware` commits the idempotency-key reservation before invoking the controller. The controller then commits its business transaction. The middleware stores the response after the controller returns.
+
+This creates a crash window: if the business transaction commits but the process terminates before the response is persisted to `idempotency_keys`, the key remains incomplete. After the five-minute reclaim threshold, a retry with the same key can execute the command again. That can create a second business document/event even though the first business transaction committed.
+
+The current middleware also responds with HTTP 409 while an identical key is still marked as processing; it does not wait for the first request to finish and replay its eventual response.
+
+### Required follow-up
+- Make idempotency claim, business database effects, and stored successful response atomic on the same database connection/transaction, or introduce an equivalent durable command-execution record with a recoverable terminal state.
+- Verify nested transaction behavior for all routes using the middleware before changing it.
+- Add failure-injection tests for process interruption around business commit/response persistence.
+- Add same-key concurrent request tests and different-key competing-command tests.
+- Preserve the existing payload-hash conflict behavior and 24-hour key retention policy unless a separate decision changes them.
+
+## API concurrency test acceptance criteria
+
+1. Reservation: two independent requests competing for a shared stock balance; final reserved quantity never exceeds on-hand and exactly the permitted request(s) succeed.
+2. Goods Receipt: two independent requests competing for the same remaining PO quantity; total received never exceeds ordered quantity; balance, ledger, receipts, and outbox agree.
+3. Delivery Order: competing posts against the same DO/reservation; only one posting transition is committed; no duplicate ledger/outbox event.
+4. Stock Transfer: competing dispatch and receive commands; status transitions occur once; source on-hand, source in-transit, destination on-hand, transfer legs, ledger, and outbox remain consistent.
+5. Idempotency: same key + same payload never creates duplicate business effects; same key + different payload returns conflict; simulated process interruption cannot permit a second execution after the first business commit.
+
+## Test harness constraints
+- Use MariaDB 10.11, independent OS processes and independent PDO/HTTP connections.
+- Fixture setup must be committed before worker requests start; do not share a forked PDO connection.
+- Use distinct idempotency keys for competing business commands unless the test specifically covers same-key replay.
+- Do not treat the existing `MariaDbWarehouseLockConcurrencyTest` as proof of endpoint-level concurrency; it verifies only the database row-lock primitive.
+
+## Non-goals
+- This change does not implement Stock Dimension, redesign the stock ledger, introduce costing, enable batch/serial tracking, or define Stock Opname lifecycle.
+- No changes to approved reservation, fulfillment, partial delivery, or backorder rules.
