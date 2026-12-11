@@ -326,3 +326,11 @@ All material repository changes are recorded here. This log does not replace the
 - DO posting atomically fulfills reservation quantities, decrements physical on-hand and reserved stock, increments Sales Order delivered quantities, appends delivery-out ledger rows and writes a DeliveryOrderPosted outbox event.
 - Reservation release now protects quantities already allocated to draft Delivery Orders.
 - Added feature coverage for partial fulfillment, ledger/outbox effects, replay safety and over-reservation rejection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency verification remain outstanding.
+
+
+### CHG-INV-003 / CHG-SALES-003 — Inventory and Sales fulfillment UI
+
+- Added the Persediaan workspace for on-hand, reserved and available balances, Stock Ledger browsing, warehouse filtering, and permission-gated manual adjustments.
+- Added the Penjualan fulfillment workspace for Sales Order reservation, explicit reservation release, Delivery Order draft creation and confirmed posting.
+- Added a scoped reservation listing endpoint to support inspection and release from the UI.
+- CI verification is pending on the latest branch head. Browser E2E, responsive/accessibility checks and MariaDB concurrency verification remain outstanding.
