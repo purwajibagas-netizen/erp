@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\OutboxMessage;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\StockBalance;
+use App\Models\StockLedger;
+use App\Models\StockTransfer;
+use App\Models\StockTransferLine;
+use App\Models\Warehouse;
+use App\Support\DecimalAmount;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class StockTransferController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.transfers.view');
+        $query = StockTransfer::query()->with(['sourceWarehouse:id,branch_id,code,name', 'destinationWarehouse:id,branch_id,code,name', 'items.product:id,code,name', 'items.variant:id,sku,variant_name'])
+            ->where(fn ($q) => $q->whereHas('sourceWarehouse', fn ($w) => $w->visibleTo($request->user()))
+                ->orWhereHas('destinationWarehouse', fn ($w) => $w->visibleTo($request->user())));
+        if ($request->filled('status')) $query->where('status', $request->string('status'));
+        return $this->success($query->latest('id')->paginate(50));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.transfers.manage');
+        $data = $request->validate([
+            'source_warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'destination_warehouse_id' => ['required', 'integer', 'different:source_warehouse_id', 'exists:warehouses,id'],
+            'items' => ['required', 'array', 'min:1', 'max:500'],
+            'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'items.*.quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+        ]);
+        abort_unless($request->user()->canAccessWarehouse((int) $data['source_warehouse_id']) && $request->user()->canAccessWarehouse((int) $data['destination_warehouse_id']), 403);
+
+        $transfer = DB::transaction(function () use ($data, $request): StockTransfer {
+            $ids = [(int) $data['source_warehouse_id'], (int) $data['destination_warehouse_id']];
+            sort($ids);
+            $warehouses = Warehouse::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $source = $warehouses->get((int) $data['source_warehouse_id']);
+            $destination = $warehouses->get((int) $data['destination_warehouse_id']);
+            if (!$source || !$destination || !$source->is_active || !$destination->is_active || !$source->branch?->is_active || !$destination->branch?->is_active) {
+                throw ValidationException::withMessages(['warehouse_id' => 'Gudang asal dan tujuan beserta cabangnya harus aktif.']);
+            }
+            $lines = [];
+            foreach ($data['items'] as $item) {
+                $product = Product::query()->findOrFail($item['product_id']);
+                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none') {
+                    throw ValidationException::withMessages(['items' => 'Transfer tahap ini hanya mendukung produk stok aktif tanpa batch/serial tracking.']);
+                }
+                $variantId = $item['variant_id'] ?? null;
+                if ($variantId !== null && !ProductVariant::query()->whereKey($variantId)->where('product_id', $product->id)->where('is_active', true)->exists()) {
+                    throw ValidationException::withMessages(['items' => 'Varian tidak aktif atau bukan milik produk.']);
+                }
+                $lines[] = ['product_id' => $product->id, 'variant_id' => $variantId, 'quantity' => $item['quantity']];
+            }
+            $transfer = StockTransfer::query()->create([
+                'document_no' => 'ST-'.Str::uuid(), 'source_warehouse_id' => $source->id,
+                'destination_warehouse_id' => $destination->id, 'status' => 'draft', 'created_by' => $request->user()->id,
+            ]);
+            $transfer->items()->createMany($lines);
+            return $transfer->load(['sourceWarehouse:id,code,name', 'destinationWarehouse:id,code,name', 'items.product:id,code,name', 'items.variant:id,sku,variant_name']);
+        }, 3);
+        return $this->success(['stock_transfer' => $transfer], 201);
+    }
+
+    public function dispatch(Request $request, StockTransfer $stockTransfer): JsonResponse
+    {
+        Gate::authorize('inventory.transfers.manage');
+        abort_unless($request->user()->canAccessWarehouse((int) $stockTransfer->source_warehouse_id), 403);
+        $transfer = DB::transaction(function () use ($request, $stockTransfer): StockTransfer {
+            $transfer = StockTransfer::query()->lockForUpdate()->with('items')->findOrFail($stockTransfer->id);
+            if ($transfer->status !== 'draft') throw ValidationException::withMessages(['status' => 'Hanya transfer draft yang dapat dikirim.']);
+            $source = Warehouse::query()->lockForUpdate()->findOrFail($transfer->source_warehouse_id);
+            foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d', $line->product_id, $line->variant_id ?? 0)) as $line) {
+                $balance = StockBalance::query()->where('warehouse_id', $source->id)->where('product_id', $line->product_id)->where('variant_key', $line->variant_id ?? 0)->lockForUpdate()->first();
+                if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
+                    throw ValidationException::withMessages(['items' => 'Available stock tidak mencukupi untuk dispatch seluruh transfer.']);
+                }
+                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand >= reserved_quantity + ?', [$line->quantity])->decrement('on_hand', $line->quantity);
+                if ($updated !== 1) throw ValidationException::withMessages(['items' => 'Saldo berubah; transfer dibatalkan. Muat ulang dan coba kembali.']);
+                StockLedger::query()->create([
+                    'event_id' => (string) Str::uuid(), 'warehouse_id' => $source->id, 'product_id' => $line->product_id,
+                    'variant_id' => $line->variant_id, 'movement_type' => 'transfer_dispatch', 'quantity_delta' => '-'.$line->quantity,
+                    'source_type' => 'stock_transfer', 'source_reference' => $transfer->document_no,
+                    'reason' => 'Dispatch transfer ke gudang '.$transfer->destination_warehouse_id,
+                    'created_by' => $request->user()->id, 'occurred_at' => now(),
+                ]);
+            }
+            $transfer->update(['status' => 'in_transit', 'dispatched_by' => $request->user()->id, 'dispatched_at' => now()]);
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(), 'event_type' => 'StockTransferDispatched', 'aggregate_type' => 'stock_transfer',
+                'aggregate_id' => (string) $transfer->id, 'payload' => ['stock_transfer_id' => $transfer->id, 'document_no' => $transfer->document_no],
+                'occurred_at' => now(), 'available_at' => now(),
+            ]);
+            return $transfer->load(['sourceWarehouse:id,code,name', 'destinationWarehouse:id,code,name', 'items.product:id,code,name', 'items.variant:id,sku,variant_name']);
+        }, 3);
+        return $this->success(['stock_transfer' => $transfer]);
+    }
+
+    public function receive(Request $request, StockTransfer $stockTransfer): JsonResponse
+    {
+        Gate::authorize('inventory.transfers.manage');
+        abort_unless($request->user()->canAccessWarehouse((int) $stockTransfer->destination_warehouse_id), 403);
+        $transfer = DB::transaction(function () use ($request, $stockTransfer): StockTransfer {
+            $transfer = StockTransfer::query()->lockForUpdate()->with('items')->findOrFail($stockTransfer->id);
+            if ($transfer->status !== 'in_transit') throw ValidationException::withMessages(['status' => 'Hanya transfer in-transit yang dapat diterima.']);
+            $destination = Warehouse::query()->lockForUpdate()->findOrFail($transfer->destination_warehouse_id);
+            foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d', $line->product_id, $line->variant_id ?? 0)) as $line) {
+                $balance = StockBalance::query()->where('warehouse_id', $destination->id)->where('product_id', $line->product_id)->where('variant_key', $line->variant_id ?? 0)->lockForUpdate()->first();
+                if (!$balance) $balance = StockBalance::query()->create([
+                    'warehouse_id' => $destination->id, 'product_id' => $line->product_id, 'variant_id' => $line->variant_id,
+                    'variant_key' => $line->variant_id ?? 0, 'on_hand' => '0.000000',
+                ]);
+                $balance->increment('on_hand', $line->quantity);
+                StockLedger::query()->create([
+                    'event_id' => (string) Str::uuid(), 'warehouse_id' => $destination->id, 'product_id' => $line->product_id,
+                    'variant_id' => $line->variant_id, 'movement_type' => 'transfer_receipt', 'quantity_delta' => $line->quantity,
+                    'source_type' => 'stock_transfer', 'source_reference' => $transfer->document_no,
+                    'reason' => 'Receipt transfer dari gudang '.$transfer->source_warehouse_id,
+                    'created_by' => $request->user()->id, 'occurred_at' => now(),
+                ]);
+            }
+            $transfer->update(['status' => 'received', 'received_by' => $request->user()->id, 'received_at' => now()]);
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(), 'event_type' => 'StockTransferReceived', 'aggregate_type' => 'stock_transfer',
+                'aggregate_id' => (string) $transfer->id, 'payload' => ['stock_transfer_id' => $transfer->id, 'document_no' => $transfer->document_no],
+                'occurred_at' => now(), 'available_at' => now(),
+            ]);
+            return $transfer->load(['sourceWarehouse:id,code,name', 'destinationWarehouse:id,code,name', 'items.product:id,code,name', 'items.variant:id,sku,variant_name']);
+        }, 3);
+        return $this->success(['stock_transfer' => $transfer]);
+    }
+
+    private function success(mixed $data, int $status = 200): JsonResponse
+    {
+        $meta = ['timestamp' => now()->toISOString()];
+        if ($data instanceof LengthAwarePaginator) { $meta['pagination'] = ['current_page' => $data->currentPage(), 'per_page' => $data->perPage(), 'last_page' => $data->lastPage(), 'total' => $data->total()]; $data = $data->items(); }
+        return response()->json(['success' => true, 'data' => $data, 'meta' => $meta], $status);
+    }
+}
