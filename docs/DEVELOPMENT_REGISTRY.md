@@ -295,6 +295,9 @@
 
 - Implemented source-to-destination warehouse transfer lifecycle: draft → in_transit via DISPATCH → received via RECEIPT.
 - Added transfer header/lines and explicit transfer-leg records, permission-protected API routes, transactional stock ledger and outbox effects, and Inventory workspace controls.
-- Dispatch rejects quantities exceeding available stock after reservations; it reduces source on-hand. Receipt increases destination on-hand. Both operations are atomic and idempotency-protected.
+- Dispatch rejects quantities exceeding available stock after reservations; it reduces source on-hand and increases source-balance `qty_in_transit`. Receipt validates and reduces that transit quantity, then increases destination on-hand. Both operations are atomic and idempotency-protected.
+- Added an additive `qty_in_transit` stock-balance column and per-line transfer-leg references to transfer line, quantity and stock-ledger row. The migration preserves the FK-supporting transfer-header index while replacing header-level leg uniqueness.
+- Inventory UI displays in-transit separately from on-hand, reserved and available; transit is excluded from available quantity.
 - Supported scope is tracking_type=none and full receipt. Partial receipt, batch/serial tracking, valuation, and receipt discrepancy workflows remain deferred.
-- Verification pending latest CI. Multi-process tests currently verify MariaDB row-lock behavior, not all competing API workflows.
+- Initial Stock Transfer CI run `48859261894` passed (77 MariaDB tests / 468 assertions). The in-transit enhancement is undergoing a fresh CI run; prior failed attempts exposed and corrected an FK-index migration issue and a PHP syntax error in the added test. Do not treat those earlier runs as passing evidence.
+- Multi-process tests currently verify MariaDB row-lock behavior, not all competing API workflows; end-to-end concurrent API verification remains outstanding.
