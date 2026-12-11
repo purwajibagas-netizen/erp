@@ -38,6 +38,7 @@ class BranchController extends Controller
     public function store(Request $request): JsonResponse
     {
         Gate::authorize('organization.branches.manage');
+        abort_unless($request->user()->isSuperAdmin(), 403, 'Hanya super administrator yang dapat membuat cabang baru.');
 
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:32', 'alpha_dash', 'unique:branches,code'],
