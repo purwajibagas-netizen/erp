@@ -138,7 +138,7 @@ class StockReservationService
                 ? (DecimalAmount::compareQuantities((string) $reservation->qty_fulfilled, '0') > 0 ? 'fulfilled' : 'released')
                 : 'active';
             $reservation->released_by = $actorId;
-            $reservation->released_at = now();
+            $reservation->released_at = DecimalAmount::compareQuantities($remaining, '0') === 0 ? now() : null;
             $reservation->save();
 
             return $reservation->fresh(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name']);
