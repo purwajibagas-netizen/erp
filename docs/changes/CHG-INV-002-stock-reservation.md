@@ -15,9 +15,13 @@ IN PROGRESS
 1. Additive schema untuk kuantitas reserved dan reservation lifecycle.
 2. Explicit Sales Order reserve command dengan warehouse yang dipilih dan diotorisasi.
 3. Explicit release command untuk melepas sisa reservation.
-4. Explicit fulfillment command yang mengurangi on-hand dan menulis ledger secara atomik.
+4. Explicit Delivery Order posting yang memenuhi reservation, mengurangi on-hand dan menulis ledger secara atomik.
 5. Feature tests untuk invariants, insufficient available stock, scope, and idempotency.
 6. Update development registry and changelog after evidence is available.
+
+## Verification
+- GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed.
+- MariaDB locking/concurrency behavior and browser E2E are not yet verified.
 
 ## Constraints
 - Preserve PR #1 and work on `feature/core-organization-foundation`.
