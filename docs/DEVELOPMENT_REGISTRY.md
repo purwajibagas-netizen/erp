@@ -255,3 +255,13 @@
 - Full/partial receipt updates Purchase Order status to received/partially_received and emits GoodsReceiptPosted outbox event.
 - Initial support excludes batch/serial-tracked items and requires destination warehouse in the PO branch. Cost valuation and invoice matching remain deferred.
 - CI verification pending.
+
+
+### CHG-INV-002 — Sales Order stock reservation and release
+
+- Added an additive reservation schema and StockReservation model; the existing stock balance now exposes reserved_quantity and derived available_quantity.
+- Added explicit, idempotent reserve and release API commands linked to Sales Order lines and a warehouse in the same branch. Reservation uses warehouse-row serialization and exact six-decimal quantity arithmetic; it does not change physical on_hand or append stock ledger movements.
+- Added the inventory.stock.reserve permission. Manual stock issue now checks on_hand >= reserved_quantity + issue_quantity, protecting quantities already allocated to Sales Orders.
+- No automatic expiry or backorder is implemented. Release is explicit and supports partial quantity release.
+- Fulfillment is not yet exposed: the current repository has no Delivery Order posting flow to own the physical stock decrement. It must be integrated there to avoid double posting.
+- Feature tests added for reserve/release invariants, insufficient availability, invalid Sales Order line ownership, and manual issue protection. Verification pending; MariaDB concurrency and runtime behavior remain unverified.
