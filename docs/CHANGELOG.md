@@ -60,3 +60,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added server pagination controls and permission-based tab visibility for organization/master data views.
 - Exchange-rate and financial-year update endpoints are not present in the current API and therefore remain create/list only.
 - CI run `48790829152` passed: Laravel tests, React lint and production build. Browser integration and MariaDB verification remain pending.
+
+### CHG-ID-001 — Identity administration foundation
+- Added protected APIs for user listing, creation, update, role assignment, branch/warehouse scope assignment, role listing, custom-role creation/update, and permission-catalog reads.
+- Added React administration workspace for users, roles, permissions, and organization scope assignments.
+- Protected system roles from API mutation; only super administrators can grant super-admin role; the last active super administrator cannot be demoted or deactivated.
+- Restricted company-wide branch creation to super administrators after authorization audit identified an escalation path for branch-scoped managers.
+- CI run `48793896161` passed: 29 Laravel tests / 100 assertions, React lint, and production build. Browser end-to-end and MariaDB verification remain pending.
