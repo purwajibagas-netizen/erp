@@ -1,0 +1,85 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MasterDataApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function superAdmin(): User
+    {
+        $user = User::create(['name' => 'Master Admin', 'email' => 'master-admin@example.test', 'password' => 'StrongPassword!123']);
+        $role = Role::create(['code' => 'SUPER_ADMIN', 'name' => 'Super Administrator', 'is_system' => true, 'is_super_admin' => true]);
+        $user->roles()->attach($role, ['assigned_at' => now()]);
+        return $user;
+    }
+
+    public function test_super_admin_can_create_catalog_units_and_stock_product(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+
+        $category = $this->postJson('/api/v1/master-data/categories', [
+            'code' => 'RAW-MAT', 'name' => 'Bahan Baku',
+        ])->assertCreated()->json('data.category');
+
+        $brand = $this->postJson('/api/v1/master-data/brands', [
+            'code' => 'ACME', 'name' => 'Acme',
+        ])->assertCreated()->json('data.brand');
+
+        $unit = $this->postJson('/api/v1/master-data/units', [
+            'code' => 'PCS', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0,
+        ])->assertCreated()->json('data.unit');
+
+        $this->postJson('/api/v1/master-data/products', [
+            'code' => 'BOLT-M8', 'name' => 'Baut M8', 'category_id' => $category['id'],
+            'brand_id' => $brand['id'], 'product_type' => 'stock', 'base_unit_id' => $unit['id'],
+            'tracking_type' => 'batch',
+        ])->assertCreated()
+            ->assertJsonPath('data.product.code', 'BOLT-M8')
+            ->assertJsonPath('data.product.tracking_type', 'batch');
+
+        $this->assertDatabaseHas('products', ['code' => 'BOLT-M8', 'is_stock_item' => true]);
+    }
+
+    public function test_unit_conversion_requires_same_unit_type_and_positive_factor(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $quantity = $this->postJson('/api/v1/master-data/units', ['code' => 'KG', 'name' => 'Kilogram', 'unit_type' => 'mass'])->json('data.unit');
+        $length = $this->postJson('/api/v1/master-data/units', ['code' => 'M', 'name' => 'Meter', 'unit_type' => 'length'])->json('data.unit');
+
+        $this->postJson('/api/v1/master-data/unit-conversions', [
+            'from_unit_id' => $quantity['id'], 'to_unit_id' => $length['id'],
+            'factor' => 1000, 'effective_from' => '2026-01-01',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/master-data/unit-conversions', [
+            'from_unit_id' => $quantity['id'], 'to_unit_id' => $quantity['id'],
+            'factor' => 0, 'effective_from' => '2026-01-01',
+        ])->assertUnprocessable();
+    }
+
+    public function test_user_without_master_data_permission_cannot_read_catalog(): void
+    {
+        $user = User::create(['name' => 'Restricted', 'email' => 'restricted-master@example.test', 'password' => 'StrongPassword!123']);
+        $this->actingAs($user, 'web')->getJson('/api/v1/master-data/products')->assertForbidden();
+    }
+
+    public function test_non_stock_product_cannot_enable_inventory_tracking(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'SERVICES', 'name' => 'Jasa'])->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'HOUR', 'name' => 'Hour', 'unit_type' => 'time'])->json('data.unit');
+
+        $this->postJson('/api/v1/master-data/products', [
+            'code' => 'CONSULT', 'name' => 'Consulting', 'category_id' => $category['id'],
+            'product_type' => 'service', 'base_unit_id' => $unit['id'], 'tracking_type' => 'batch',
+        ])->assertCreated()->assertJsonPath('data.product.tracking_type', 'none')
+            ->assertJsonPath('data.product.is_stock_item', false);
+    }
+}
