@@ -135,7 +135,7 @@ class StockReservationService
             $reservation->qty_released = DecimalAmount::addQuantities((string) $reservation->qty_released, $releaseQty);
             $remaining = DecimalAmount::subtractQuantities($outstanding, $releaseQty);
             $reservation->status = DecimalAmount::compareQuantities($remaining, '0') === 0
-                ? (DecimalAmount::compareQuantities((string) $reservation->qty_fulfilled, '0') > 0 ? 'fulfilled' : 'released')
+                ? (DecimalAmount::compareQuantities((string) $reservation->qty_released, '0') > 0 ? 'released' : 'fulfilled')
                 : 'active';
             $reservation->released_by = $actorId;
             $reservation->released_at = DecimalAmount::compareQuantities($remaining, '0') === 0 ? now() : null;
