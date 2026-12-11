@@ -98,11 +98,13 @@ Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.
 
 Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(function (): void {
     Route::get('/orders', [SalesPurchasingOrderController::class, 'salesOrders']);
+    Route::get('/orders/{salesOrder}', [SalesPurchasingOrderController::class, 'showSalesOrder'])->whereNumber('salesOrder');
     Route::post('/orders', [SalesPurchasingOrderController::class, 'storeSalesOrder']);
 });
 
 Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
     Route::get('/orders', [SalesPurchasingOrderController::class, 'purchaseOrders']);
+    Route::get('/orders/{purchaseOrder}', [SalesPurchasingOrderController::class, 'showPurchaseOrder'])->whereNumber('purchaseOrder');
     Route::post('/orders', [SalesPurchasingOrderController::class, 'storePurchaseOrder']);
 });
 
