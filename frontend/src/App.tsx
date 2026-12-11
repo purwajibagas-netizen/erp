@@ -384,6 +384,79 @@ function IdentityWorkspace({user}:{user:ApiUser}){
   </section>
 }
 
+
+type OrderLine = { product_id:string; variant_id:string; qty_ordered:string; unit_id:string; unit_price:string; discount_rate:string }
+function SalesPurchasingWorkspace({user,page}:{user:ApiUser;page:'Penjualan'|'Pembelian'}){
+ const sales=page==='Penjualan'
+ const permission=sales?'sales.orders':'purchasing.orders'
+ const canView=user.is_super_admin||user.permissions.includes(permission+'.view')
+ const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
+ const endpoint=sales?'/api/v1/sales/orders':'/api/v1/purchasing/orders'
+ const [rows,setRows]=useState<Row[]>([]),[branches,setBranches]=useState<Row[]>([]),[partners,setPartners]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[units,setUnits]=useState<Row[]>([]),[currencies,setCurrencies]=useState<Row[]>([])
+ const [form,setForm]=useState({branch_id:'',partner_id:'',order_date:new Date().toISOString().slice(0,10),expected_date:new Date().toISOString().slice(0,10),currency_id:'',exchange_rate:'1'})
+ const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
+ const [items,setItems]=useState<OrderLine[]>([emptyLine()])
+ const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const load=useCallback(async()=>{
+  if(!canView)return
+  setLoading(true);setError('')
+  try{
+   const [orders,b,c,p,u,cur]=await Promise.all([api(endpoint),api('/api/v1/organization/branches'),api(sales?'/api/v1/master-data/customers':'/api/v1/master-data/suppliers'),api('/api/v1/master-data/products'),api('/api/v1/master-data/units'),api('/api/v1/organization/currencies')])
+   setRows(Array.isArray(orders.data)?orders.data as Row[]:[])
+   setBranches((Array.isArray(b.data)?b.data as Row[]:[]).filter(x=>x.is_active))
+   setPartners((Array.isArray(c.data)?c.data as Row[]:[]).filter(x=>x.is_active))
+   setProducts((Array.isArray(p.data)?p.data as Row[]:[]).filter(x=>x.is_active&&(sales?x.is_sellable:x.is_purchasable)))
+   setUnits((Array.isArray(u.data)?u.data as Row[]:[]).filter(x=>x.is_active))
+   setCurrencies((Array.isArray(cur.data)?cur.data as Row[]:[]).filter(x=>x.is_active))
+  }catch(e){setError(e instanceof Error?e.message:'Gagal memuat transaksi dan referensi.')}
+  finally{setLoading(false)}
+ },[endpoint,sales,canView])
+ useEffect(()=>{void load()},[load])
+ const updateLine=(index:number,key:keyof OrderLine,value:string)=>setItems(v=>v.map((line,i)=>i===index?{...line,[key]:value}:line))
+ const estimate=items.reduce((sum,line)=>sum+(Number(line.qty_ordered||0)*Number(line.unit_price||0)*(1-Number(line.discount_rate||0)/100)),0)
+ async function save(e:FormEvent){
+  e.preventDefault();setBusy(true);setError('');setNotice('')
+  try{
+   const payload:Record<string,unknown>={branch_id:Number(form.branch_id),[sales?'customer_id':'supplier_id']:Number(form.partner_id),order_date:form.order_date,currency_id:Number(form.currency_id),exchange_rate:form.exchange_rate,items:items.map(line=>({product_id:Number(line.product_id),...(sales&&line.variant_id?{variant_id:Number(line.variant_id)}:{}),qty_ordered:line.qty_ordered,unit_id:Number(line.unit_id),unit_price:line.unit_price,discount_rate:line.discount_rate}))}
+   if(!sales)payload.expected_date=form.expected_date
+   await api(endpoint,{method:'POST',body:JSON.stringify(payload)})
+   setItems([emptyLine()]);setNotice('Draft berhasil disimpan. Total akhir dikonfirmasi oleh server.');await load()
+  }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan draft.')}
+  finally{setBusy(false)}
+ }
+ const money=(v:unknown)=>Number(v??0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})
+ return <section className="workspace-card">
+  <div className="workspace-toolbar"><div><h2>{sales?'Sales Order':'Purchase Order'}</h2><p>Dokumen draft dengan satu header dan beberapa baris item. Perhitungan final dilakukan oleh server.</p></div><button className="secondary-button" type="button" onClick={()=>void load()}>Muat ulang</button></div>
+  {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
+  {!canView?<div className="empty-table">Akun tidak memiliki izin melihat transaksi ini.</div>:<>
+   <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor draft</th><th>Tanggal</th><th>{sales?'Pelanggan':'Supplier'}</th><th>Cabang</th><th>Baris</th><th>Total</th><th>Status</th></tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}><td>{String(r.document_no??'—')}</td><td>{String(r.order_date??'—')}</td><td>{String(((sales?r.customer:r.supplier) as Row|undefined)?.name??'—')}</td><td>{String((r.branch as Row|undefined)?.name??'—')}</td><td>{Array.isArray(r.items)?r.items.length:0}</td><td>{money(r.grand_total)}</td><td>{String(r.status??'—')}</td></tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada dokumen.</p>}</div>
+   {canManage&&<form className="order-form" onSubmit={save}>
+    <h3>Buat {sales?'Sales Order':'Purchase Order'} draft</h3>
+    <label>Cabang<select required value={form.branch_id} onChange={e=>setForm(v=>({...v,branch_id:e.target.value}))}><option value="">Pilih cabang</option>{branches.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
+    <label>{sales?'Pelanggan':'Supplier'}<select required value={form.partner_id} onChange={e=>setForm(v=>({...v,partner_id:e.target.value}))}><option value="">Pilih {sales?'pelanggan':'supplier'}</option>{partners.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
+    <label>Tanggal order<input type="date" required value={form.order_date} onChange={e=>setForm(v=>({...v,order_date:e.target.value}))}/></label>
+    {!sales&&<label>Perkiraan penerimaan<input type="date" min={form.order_date} required value={form.expected_date} onChange={e=>setForm(v=>({...v,expected_date:e.target.value}))}/></label>}
+    <label>Mata uang<select required value={form.currency_id} onChange={e=>setForm(v=>({...v,currency_id:e.target.value}))}><option value="">Pilih mata uang</option>{currencies.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
+    <label>Kurs<input type="number" min="0.00000001" step="0.00000001" required value={form.exchange_rate} onChange={e=>setForm(v=>({...v,exchange_rate:e.target.value}))}/></label>
+    <div className="order-lines"><div className="order-lines-heading"><h4>Item transaksi</h4><button className="secondary-button" type="button" onClick={()=>setItems(v=>[...v,emptyLine()])}>Tambah baris</button></div>
+     {items.map((line,index)=><div className="order-line" key={index}>
+      <label>Produk<select required value={line.product_id} onChange={e=>{const product=products.find(x=>String(x.id)===e.target.value);updateLine(index,'product_id',e.target.value);updateLine(index,'unit_id',String(product?.base_unit_id??''));}}><option value="">Pilih produk</option>{products.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
+      {sales&&<label>Varian<select value={line.variant_id} onChange={e=>updateLine(index,'variant_id',e.target.value)}><option value="">Tanpa varian</option>{(products.find(x=>String(x.id)===line.product_id)?.variants as Row[]|undefined??[]).map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.sku)} — {String(x.variant_name)}</option>)}</select></label>}
+      <label>Qty<input type="number" min="0.000001" step="0.000001" required value={line.qty_ordered} onChange={e=>updateLine(index,'qty_ordered',e.target.value)}/></label>
+      <label>Satuan<select required value={line.unit_id} onChange={e=>updateLine(index,'unit_id',e.target.value)}><option value="">Pilih satuan</option>{units.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
+      <label>Harga satuan<input type="number" min="0" step="0.0001" required value={line.unit_price} onChange={e=>updateLine(index,'unit_price',e.target.value)}/></label>
+      <label>Diskon (%)<input type="number" min="0" max="100" step="0.0001" value={line.discount_rate} onChange={e=>updateLine(index,'discount_rate',e.target.value)}/></label>
+      <button className="table-action" type="button" disabled={items.length===1} onClick={()=>setItems(v=>v.filter((_,i)=>i!==index))}>Hapus baris</button>
+     </div>)}
+    </div>
+    <div className="order-summary"><span>Estimasi subtotal</span><strong>{money(estimate)}</strong><small>Pajak belum dihitung sampai keputusan DEC-003 ditetapkan. Nilai final berasal dari respons server.</small></div>
+    <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan draft'}</button>
+   </form>}
+  </>}
+  {loading&&<p className="loading-note">Memuat data...</p>}
+ </section>
+}
+
 function App() {
   const [page,setPage]=useState('Ringkasan');const [user,setUser]=useState<ApiUser|null>(null)
   const [checking,setChecking]=useState(true);const [sessionError,setSessionError]=useState('')
@@ -397,7 +470,7 @@ function App() {
   return <div className="app-shell"><aside className="sidebar"><Brand/><div className="workspace-label">WORKSPACE</div><nav aria-label="Navigasi utama">{sections.map(section=><div className="nav-section" key={section}><div className="nav-heading">{section}</div>{nav.filter(item=>item.section===section).map(item=><button className={page===item.label?'nav-item active':'nav-item'} key={item.label} onClick={()=>setPage(item.label)} type="button"><span className="nav-icon">{item.icon}</span>{item.label}</button>)}</div>)}</nav><div className="sidebar-footer"><span className="status-dot"/>Sesi terautentikasi<span className="version">v1</span></div></aside>
     <main className="main-panel"><header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-separator">/</span><strong>{page}</strong></div><div className="user-context"><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
     <div className="page-content"><div className="page-heading"><div><div className="eyebrow">ERP SINGLE COMPANY</div><h1>{page}</h1><p>{page==='Ringkasan'?'Pusat kendali operasional perusahaan.':'Konfigurasi organisasi dan master data perusahaan.'}</p></div><span className="environment-badge">Lingkungan pengembangan</span></div>
-      {page==='Master Data'?<><MasterDataWorkspace user={user}/><CommercialMasterDataWorkspace user={user}/></>:isOrg?<OrganizationWorkspace key={page} page={page} user={user}/>:page==='Pengguna & Akses'?<IdentityWorkspace user={user}/>:page==='Ringkasan'?<><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Fondasi ERP sedang disiapkan.</h2><p>Konfigurasi organisasi dan master data kini dapat dikelola melalui menu terkait. Modul transaksi akan diaktifkan mengikuti dependensi bisnis.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Area kerja</h2><p>Pilih modul untuk melanjutkan konfigurasi.</p></div></div><section className="module-grid">{nav.slice(1).map(item=><button className="module-card" key={item.label} onClick={()=>setPage(item.label)}><span className="module-icon">{item.icon}</span><span className="module-name">{item.label}</span><span className="module-status">{['Organisasi','Master Data','Keuangan'].includes(item.label)?'Konfigurasi tersedia':'Belum diimplementasikan'}</span><span className="module-arrow">↗</span></button>)}</section></>:<section className="empty-module"><span className="empty-icon">◫</span><h2>{page} belum tersedia</h2><p>Modul ini belum memiliki proses bisnis atau data produksi. Implementasi mengikuti urutan dependensi pada Development Registry.</p><button className="back-button" onClick={()=>setPage('Ringkasan')}>Kembali ke ringkasan</button></section>}
+      {page==='Master Data'?<><MasterDataWorkspace user={user}/><CommercialMasterDataWorkspace user={user}/></>:page==='Penjualan'||page==='Pembelian'?<SalesPurchasingWorkspace user={user} page={page}/>:isOrg?<OrganizationWorkspace key={page} page={page} user={user}/>:page==='Pengguna & Akses'?<IdentityWorkspace user={user}/>:page==='Ringkasan'?<><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Fondasi ERP sedang disiapkan.</h2><p>Konfigurasi organisasi dan master data kini dapat dikelola melalui menu terkait. Modul transaksi akan diaktifkan mengikuti dependensi bisnis.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Area kerja</h2><p>Pilih modul untuk melanjutkan konfigurasi.</p></div></div><section className="module-grid">{nav.slice(1).map(item=><button className="module-card" key={item.label} onClick={()=>setPage(item.label)}><span className="module-icon">{item.icon}</span><span className="module-name">{item.label}</span><span className="module-status">{['Organisasi','Master Data','Keuangan'].includes(item.label)?'Konfigurasi tersedia':'Belum diimplementasikan'}</span><span className="module-arrow">↗</span></button>)}</section></>:<section className="empty-module"><span className="empty-icon">◫</span><h2>{page} belum tersedia</h2><p>Modul ini belum memiliki proses bisnis atau data produksi. Implementasi mengikuti urutan dependensi pada Development Registry.</p><button className="back-button" onClick={()=>setPage('Ringkasan')}>Kembali ke ringkasan</button></section>}
       <footer className="page-footer"><span>ERP Single Company</span><span>Platform internal · {new Date().getFullYear()}</span></footer>
     </div></main></div>
 }
