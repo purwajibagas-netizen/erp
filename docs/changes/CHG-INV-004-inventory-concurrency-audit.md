@@ -71,3 +71,8 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 ## Non-goals
 - This change does not implement Stock Dimension, redesign the stock ledger, introduce costing, enable batch/serial tracking, or define Stock Opname lifecycle.
 - No changes to approved reservation, fulfillment, partial delivery, or backorder rules.
+
+
+### Process termination verification
+- Added a MariaDB-only independent-worker test that writes the idempotency claim and a representative business outbox row in one uncommitted transaction, then terminates the worker with SIGKILL. The observer connection must find neither row, demonstrating database rollback when the worker connection is lost before commit.
+- This is a database transaction/process-death test. It does not launch two concurrent HTTP requests through Laravel's middleware; that end-to-end application-worker test remains a separate verification item.
