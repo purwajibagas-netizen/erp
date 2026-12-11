@@ -1,23 +1,23 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Branch;
-use App\\Models\\Currency;
-use App\\Models\\Permission;
-use App\\Models\\Product;
-use App\\Models\\ProductCategory;
-use App\\Models\\PurchaseOrder;
-use App\\Models\\PurchaseOrderItem;
-use App\\Models\\Role;
-use App\\Models\\Supplier;
-use App\\Models\\SupplierGroup;
-use App\\Models\\Unit;
-use App\\Models\\User;
-use App\\Models\\Warehouse;
-use Illuminate\\Foundation\\Testing\\DatabaseMigrations;
-use Illuminate\\Support\\Str;
-use Tests\\TestCase;
+use App\Models\Branch;
+use App\Models\Currency;
+use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\Role;
+use App\Models\Supplier;
+use App\Models\SupplierGroup;
+use App\Models\Unit;
+use App\Models\User;
+use App\Models\Warehouse;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Str;
+use Tests\TestCase;
 
 class MariaDbGoodsReceiptConcurrencyTest extends TestCase
 {
@@ -86,7 +86,7 @@ class MariaDbGoodsReceiptConcurrencyTest extends TestCase
         $workerCode = <<<'PHP'
 require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
-$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $input = json_decode(base64_decode($argv[1]), true, 512, JSON_THROW_ON_ERROR);
 $deadline = microtime(true) + 10;
 while (! is_file($input['barrier'])) {
@@ -97,8 +97,8 @@ while (! is_file($input['barrier'])) {
     usleep(10000);
 }
 try {
-    Illuminate\\Support\\Facades\\Auth::loginUsingId((int) $input['actor_id']);
-    $request = Illuminate\\Http\\Request::create('/api/v1/purchasing/goods-receipts', 'POST', [
+    Illuminate\Support\Facades\Auth::loginUsingId((int) $input['actor_id']);
+    $request = Illuminate\Http\Request::create('/api/v1/purchasing/goods-receipts', 'POST', [
         'purchase_order_id' => $input['order_id'],
         'warehouse_id' => $input['warehouse_id'],
         'received_at' => '2026-12-12',
@@ -107,8 +107,8 @@ try {
             'qty_received' => $input['quantity'],
         ]],
     ]);
-    $request->setUserResolver(fn () => Illuminate\\Support\\Facades\\Auth::user());
-    $response = app(App\\Http\\Controllers\\Api\\V1\\GoodsReceiptController::class)->store($request);
+    $request->setUserResolver(fn () => Illuminate\Support\Facades\Auth::user());
+    $response = app(App\Http\Controllers\Api\V1\GoodsReceiptController::class)->store($request);
     echo json_encode(['ok' => true, 'status' => $response->getStatusCode()], JSON_THROW_ON_ERROR);
 } catch (Throwable $exception) {
     echo json_encode([
@@ -155,7 +155,7 @@ PHP;
         $this->assertCount(1, $rejected, json_encode($results, JSON_THROW_ON_ERROR));
         $this->assertSame(2, $rejected[0]['exit_code']);
         $this->assertSame(
-            \\Illuminate\\Validation\\ValidationException::class,
+            \Illuminate\Validation\ValidationException::class,
             $rejected[0]['result']['exception'],
             json_encode($results, JSON_THROW_ON_ERROR),
         );
@@ -173,4 +173,3 @@ PHP;
         ]);
     }
 }
-PHP
