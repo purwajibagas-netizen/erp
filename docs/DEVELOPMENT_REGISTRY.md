@@ -158,3 +158,12 @@
 - Moved approval-specific styles from `App.css` into `frontend/src/features/approval/styles/approval.css` and added the feature entrypoint `index.ts`.
 - `App.tsx` now composes the feature through its public entrypoint. Existing workflow endpoints, permission checks, approval actions, confirmation prompts, and request payloads were preserved during this structural refactor.
 - Verification: pending CI for the latest branch head. Browser E2E and MariaDB verification remain outstanding.
+
+
+### CHG-FE-003 — Parallel extraction of core workspaces
+
+- Extracted Organization, Master Data, Commercial Master Data, Identity & Access, and Sales/Purchasing workspaces into separate `frontend/src/features/<feature>/` folders in one batch.
+- Each feature now has its own `components/` implementation and `index.ts` entrypoint; feature-specific local types/configuration moved with the relevant component.
+- `App.tsx` now imports and composes these feature boundaries. Shared API transport remains in `frontend/src/lib/api/client.ts`.
+- Shared workspace styling remains in `App.css` where selectors are reused across modules; selector-level CSS isolation is a follow-up requiring visual regression checks.
+- Verification: latest-head CI/build/lint has not yet run. Browser E2E and MariaDB verification remain outstanding.
