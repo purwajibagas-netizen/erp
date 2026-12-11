@@ -32,6 +32,10 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'master-data.units.manage', 'name' => 'Mengelola satuan dan konversi', 'module' => 'master-data'],
             ['code' => 'master-data.products.view', 'name' => 'Melihat produk', 'module' => 'master-data'],
             ['code' => 'master-data.products.manage', 'name' => 'Mengelola produk', 'module' => 'master-data'],
+            ['code' => 'master-data.customers.view', 'name' => 'Melihat pelanggan dan price list', 'module' => 'master-data'],
+            ['code' => 'master-data.customers.manage', 'name' => 'Mengelola pelanggan dan price list', 'module' => 'master-data'],
+            ['code' => 'master-data.suppliers.view', 'name' => 'Melihat supplier dan produk supplier', 'module' => 'master-data'],
+            ['code' => 'master-data.suppliers.manage', 'name' => 'Mengelola supplier dan produk supplier', 'module' => 'master-data'],
         ];
 
         foreach ($permissions as $permission) {
