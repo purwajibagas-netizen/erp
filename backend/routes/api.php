@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\WorkflowController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\InventoryController;
+use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -107,6 +108,8 @@ Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(fu
 });
 
 Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
+    Route::get('/goods-receipts', [GoodsReceiptController::class, 'index'])->name('goods-receipts.index');
+    Route::post('/goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('idempotency')->name('goods-receipts.store');
     Route::get('/orders', [PurchaseOrderController::class, 'purchaseOrders']);
     Route::get('/orders/{purchaseOrder}', [PurchaseOrderController::class, 'showPurchaseOrder'])->whereNumber('purchaseOrder');
     Route::post('/orders', [PurchaseOrderController::class, 'storePurchaseOrder'])->middleware('idempotency');
