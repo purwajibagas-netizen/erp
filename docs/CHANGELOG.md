@@ -193,3 +193,13 @@ All material repository changes are recorded here. This log does not replace the
 - Before each decision, the source is re-locked and re-hashed. A changed source invalidates the request and records `ApprovalRequestInvalidated` in the outbox instead of allowing a stale approval.
 - Added feature coverage for Sales Order submission/approval and Purchase Order amount mismatch rejection. Existing generic workflow tests now use a non-order document type so reserved Sales/Purchase Order adapters cannot be bypassed with synthetic document IDs.
 - CI run `48832314907` passed: 56 Laravel tests / 306 assertions, React lint and production build. This run validates the final source-first locking change. MariaDB runtime and browser end-to-end remain unverified. Approval does not post orders or reserve stock; notification listeners and approval UI remain outstanding.
+
+
+## CHG-WF-003 — Approval inbox and workflow configuration UI
+
+- Added an Approval workspace with a permission-aware inbox, per-task comments, confirmation before approve/reject/request-changes, and explicit empty/loading/error states.
+- Added workflow definition listing, single-role serial/parallel draft creation, immutable version creation and explicit publish action. Role selection uses the existing protected identity roles endpoint and requires `identity.roles.view` in addition to workflow management permission.
+- Added `Ajukan approval` actions to draft Sales/Purchase Order lists. Submission sends source ID, branch, transaction amount and currency; the backend source adapter computes the authoritative document hash.
+- Responsive styles follow the existing ERP workspace patterns. Approval controls remain hidden or disabled according to permissions; backend authorization remains authoritative.
+- Added regression coverage proving that a changed Sales Order snapshot invalidates a pending approval before a decision can be recorded.
+- CI run `48833293963` passed: 57 Laravel tests / 312 assertions, React lint and production build. MariaDB runtime and browser end-to-end verification remain outstanding.
