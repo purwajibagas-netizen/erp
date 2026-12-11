@@ -67,7 +67,7 @@ class PurchaseOrderController extends Controller
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
             $supplier = \App\Models\Supplier::query()->findOrFail($data['supplier_id']);
             abort_if(!$branch->is_active || !$supplier->is_active, 422, 'Cabang dan supplier harus aktif.');
-            $lines = $this->validatedLines($data['items'], true);
+            $lines = $this->validatedLines($data['items']);
             $subtotal = '0.0000';
             foreach ($lines as $line) {
                 $subtotal = DecimalAmount::add($subtotal, $line['line_total']);
@@ -101,7 +101,7 @@ class PurchaseOrderController extends Controller
         }, 3);
         return $this->success(['purchase_order' => $order], 201);
     }
-    private function validatedLines(array $items, bool $purchasing): array
+    private function validatedLines(array $items): array
     {
         $lines = [];
         foreach ($items as $index => $item) {
