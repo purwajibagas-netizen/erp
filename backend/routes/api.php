@@ -107,6 +107,7 @@ Route::middleware('auth:sanctum')->prefix('master-data')->name('api.master-data.
 Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(function (): void {
     Route::get('/orders', [SalesOrderController::class, 'salesOrders']);
     Route::get('/orders/{salesOrder}', [SalesOrderController::class, 'showSalesOrder'])->whereNumber('salesOrder');
+    Route::put('/orders/{salesOrder}', [SalesOrderController::class, 'updateSalesOrder'])->whereNumber('salesOrder')->middleware('idempotency');
     Route::post('/orders', [SalesOrderController::class, 'storeSalesOrder'])->middleware('idempotency');
     Route::post('/orders/{salesOrder}/reserve', [StockReservationController::class, 'reserveSalesOrder'])->whereNumber('salesOrder')->middleware('idempotency')->name('orders.reserve');
     Route::get('/delivery-orders', [DeliveryOrderController::class, 'index'])->name('delivery-orders.index');
@@ -120,6 +121,7 @@ Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')
     Route::post('/goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('idempotency')->name('goods-receipts.store');
     Route::get('/orders', [PurchaseOrderController::class, 'purchaseOrders']);
     Route::get('/orders/{purchaseOrder}', [PurchaseOrderController::class, 'showPurchaseOrder'])->whereNumber('purchaseOrder');
+    Route::put('/orders/{purchaseOrder}', [PurchaseOrderController::class, 'updatePurchaseOrder'])->whereNumber('purchaseOrder')->middleware('idempotency');
     Route::post('/orders', [PurchaseOrderController::class, 'storePurchaseOrder'])->middleware('idempotency');
 });
 
