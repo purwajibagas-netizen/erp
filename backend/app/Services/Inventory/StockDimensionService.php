@@ -23,6 +23,10 @@ class StockDimensionService
             throw ValidationException::withMessages(['product_id' => 'Produk tidak ditemukan.']);
         }
 
+        if (!in_array($product->tracking_type, ['none', 'batch', 'serial'], true)) {
+            throw ValidationException::withMessages(['product_id' => 'Jenis pelacakan produk belum didukung.']);
+        }
+
         if ($variantId !== null && !DB::table('product_variants')
             ->where('id', $variantId)->where('product_id', $productId)->exists()) {
             throw ValidationException::withMessages(['variant_id' => 'Varian bukan milik produk yang dipilih.']);
@@ -48,7 +52,7 @@ class StockDimensionService
 
         if ($batchId !== null && !DB::table('batches')
             ->where('id', $batchId)->where('product_id', $productId)->exists()) {
-            throw ValidationException::withMessages(['batch_id' => 'Batch tidak aktif atau bukan milik produk yang dipilih.']);
+            throw ValidationException::withMessages(['batch_id' => 'Batch bukan milik produk yang dipilih.']);
         }
 
         if ($serialId !== null) {
@@ -57,7 +61,7 @@ class StockDimensionService
                 ->where('product_id', $productId)
                 ->first();
             if (!$serial) {
-                throw ValidationException::withMessages(['serial_id' => 'Serial number tidak tersedia atau bukan milik produk yang dipilih.']);
+                throw ValidationException::withMessages(['serial_id' => 'Serial number tidak ditemukan atau bukan milik produk yang dipilih.']);
             }
             if ($serial->batch_id !== null) {
                 if ($batchId !== null && (int) $batchId !== (int) $serial->batch_id) {
