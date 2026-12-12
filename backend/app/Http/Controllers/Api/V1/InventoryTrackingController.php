@@ -96,7 +96,7 @@ class InventoryTrackingController extends Controller
                             ->from('stock_ledger')
                             ->join('stock_dimensions', 'stock_dimensions.id', '=', 'stock_ledger.stock_dimension_id')
                             ->whereColumn('stock_dimensions.serial_id', 'serial_numbers.id')
-                            ->where('stock_ledger.movement_type', 'delivery_out');
+                            ->whereIn('stock_ledger.movement_type', ['delivery_out', 'transfer_dispatch']);
                     });
             })
             ->orderByDesc('id')
