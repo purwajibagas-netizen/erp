@@ -61,6 +61,10 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'accounting.journals.manage', 'name' => 'Membuat jurnal umum', 'module' => 'accounting'],
             ['code' => 'accounting.journals.post', 'name' => 'Memposting jurnal umum', 'module' => 'accounting'],
             ['code' => 'accounting.journals.reverse', 'name' => 'Membalik jurnal umum', 'module' => 'accounting'],
+            ['code' => 'finance.cash-bank.view', 'name' => 'Melihat akun dan transaksi kas bank', 'module' => 'finance'],
+            ['code' => 'finance.cash-bank.manage', 'name' => 'Mengelola akun dan transaksi kas bank', 'module' => 'finance'],
+            ['code' => 'finance.bank-reconciliation.view', 'name' => 'Melihat rekonsiliasi bank', 'module' => 'finance'],
+            ['code' => 'finance.bank-reconciliation.manage', 'name' => 'Mengelola rekonsiliasi bank', 'module' => 'finance'],
         ];
 
         foreach ($permissions as $permission) {
