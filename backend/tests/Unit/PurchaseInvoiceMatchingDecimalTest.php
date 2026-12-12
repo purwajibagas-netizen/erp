@@ -45,6 +45,14 @@ class PurchaseInvoiceMatchingDecimalTest extends TestCase
         );
     }
 
+
+    public function test_amount_decimal_input_rejects_precision_beyond_four_places(): void
+    {
+        $this->expectException(\\Illuminate\\Validation\\ValidationException::class);
+
+        $this->invokePrivate('assertDecimalFormat', ['10.00001', 'amount', 4]);
+    }
+
     public function test_decimal_input_rejects_excess_precision(): void
     {
         $this->expectException(\Illuminate\Validation\ValidationException::class);
