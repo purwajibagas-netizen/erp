@@ -83,7 +83,6 @@ class PurchaseInvoiceMatchingApiContractTest extends TestCase
         $relation = (new PurchaseInvoice())->matchAllocations();
 
         $this->assertInstanceOf(HasManyThrough::class, $relation);
-        $this->assertSame('purchase_invoice_id', $relation->getQualifiedParentKeyName() === 'purchase_invoices.id' ? 'purchase_invoice_id' : 'purchase_invoice_id');
         $this->assertSame('three_way_match_allocations', $relation->getRelated()->getTable());
     }
 
