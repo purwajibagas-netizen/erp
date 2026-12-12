@@ -625,3 +625,11 @@ Every source submodule above must eventually be split into independently traceab
 - Added manual acceptance checklist at `docs/tests/CHG-FIN-003-finance-workspace-manual-test.md`.
 - No backend posting, cash balance movement, transfer ledger movement, bank statement matching workflow, receipt/payment allocation, GL journal generation, FX calculation, or automatic status policy was added. Existing endpoints are draft/header foundations only.
 - Frontend has no configured automated test runner in `frontend/package.json`; manual acceptance and `npm run build` are pending. No tests/build were run per instruction.
+
+
+### CHG-FIN-004 — Bank reconciliation line matching UI and regression tests
+- Added line-level matching controls to the Finance workspace for existing bank reconciliation lines. Users with reconciliation manage permission can link/unlink a cash-bank transaction and submit the match status through the existing `PATCH /api/v1/finance/bank-reconciliation-lines/{line}/match` endpoint.
+- Transaction dropdown is sourced from the existing cash-bank transaction list when the user also has cash-bank view permission; otherwise the UI allows entering a transaction ID directly.
+- Added backend feature tests for matching a transaction from the same account and rejecting a transaction from a different account. Tests are prepared but not run.
+- Extended manual acceptance checklist. Existing API enforces same-account and statement-date range constraints. No matching tolerance, automatic matching, statement import, duplicate-match rule, or reconciliation close policy was introduced.
+- Frontend build/browser verification remains pending; no tests/build were run.
