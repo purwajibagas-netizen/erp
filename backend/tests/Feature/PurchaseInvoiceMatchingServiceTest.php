@@ -163,6 +163,47 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
     }
 
 
+
+    public function test_matching_caps_shared_purchase_order_and_goods_receipt_across_invoice_lines(): void
+    {
+        $scenario = $this->matchingScenario();
+        $secondInvoiceItem = PurchaseInvoiceItem::query()->create([
+            'purchase_invoice_id' => $scenario['invoice']->id,
+            'line_no' => 2,
+            'product_id' => $scenario['invoiceItem']->product_id,
+            'qty' => '1.000000',
+            'unit_id' => $scenario['invoiceItem']->unit_id,
+            'unit_price' => '100.0000',
+            'line_total' => '100.0000',
+        ]);
+        $service = app(PurchaseInvoiceMatchingService::class);
+
+        $service->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.600000',
+            '60.0000',
+        );
+
+        try {
+            $service->allocate(
+                $secondInvoiceItem->id,
+                $scenario['poItem']->id,
+                $scenario['grItem']->id,
+                '0.500000',
+                '50.0000',
+            );
+            self::fail('Expected shared source quantity to prevent cross-line over-allocation.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('three_way_match_allocations', 1);
+            $this->assertDatabaseHas('three_way_match_allocations', [
+                'purchase_invoice_item_id' => $scenario['invoiceItem']->id,
+                'matched_qty' => '0.600000',
+            ]);
+        }
+    }
+
     public function test_matching_rejects_invoice_from_a_different_branch_and_creates_no_allocation(): void
     {
         $scenario = $this->matchingScenario();
