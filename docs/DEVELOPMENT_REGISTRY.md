@@ -477,3 +477,15 @@ Every source submodule above must eventually be split into independently traceab
 - Added feature tests for draft creation, currency mismatch rejection, and permission enforcement.
 - Scope boundary: invoice source tables/models are not present in the current branch yet, so allocation tables and outstanding balance logic are deferred until Sales Invoice and Purchase Invoice foundations exist. Receipt/payment posting, cash-bank ledger movement, journal integration, FX/base-currency conversion, and automatic document numbering remain deferred. Exchange rate is metadata only.
 - Verification status: tests added but not executed; CI/MariaDB verification pending.
+
+
+### CHG-INV-001 — Sales Invoice & Purchase Invoice schema foundation
+
+- Added sales_invoices and sales_invoice_items with branch/customer, invoice/due dates, currency and exchange-rate snapshots, monetary totals, posting timestamp, and optional journal reference.
+- Added invoice_source_allocations with explicit nullable SO-item and DO-item foreign keys rather than the specification's logical polymorphic source reference. This improves referential integrity, but the exactly-one-source invariant and cumulative over-invoicing checks still require a transactional domain service before allocation writes are enabled.
+- Added purchase_invoices and purchase_invoice_items with supplier invoice reference, due dates, totals, matching status, and optional journal reference.
+- Added three_way_match_allocations with PO item and GR item foreign keys, matched quantities/amounts, variance fields, and result status; added match_disputes for exception handling.
+- Added Eloquent models and relationships for invoice headers, items, source allocations, three-way match allocations, and disputes.
+- Added granular view/manage permissions for Sales Invoice and Purchase Invoice.
+- Scope boundary: no invoice write/posting API is exposed yet. This avoids accepting client-calculated totals, inventing tax/discount formulas, or allowing source allocations without locked cumulative quantity checks. No AR/AP allocation is added in this change.
+- Verification status: migrations/models/permissions are committed; tests and CI have not been executed. MariaDB migration compatibility and constraints remain to be verified.
