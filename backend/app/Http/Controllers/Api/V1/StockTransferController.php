@@ -26,7 +26,7 @@ class StockTransferController extends Controller
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('inventory.transfers.view');
-        $query = StockTransfer::query()->with(['sourceWarehouse:id,branch_id,code,name', 'destinationWarehouse:id,branch_id,code,name', 'items.product:id,code,name', 'items.variant:id,sku,variant_name'])
+        $query = StockTransfer::query()->with(['sourceWarehouse:id,branch_id,code,name', 'destinationWarehouse:id,branch_id,code,name', 'items.product:id,code,name', 'items.batch:id,product_id,batch_no,expiry_date', 'items.variant:id,sku,variant_name'])
             ->where(fn ($q) => $q->whereHas('sourceWarehouse', fn ($w) => $w->visibleTo($request->user()))
                 ->orWhereHas('destinationWarehouse', fn ($w) => $w->visibleTo($request->user())));
         if ($request->filled('status')) $query->where('status', $request->string('status'));
@@ -42,6 +42,7 @@ class StockTransferController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'items.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'items.*.batch_id' => ['nullable', 'integer', 'exists:batches,id'],
             'items.*.quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
         ]);
         abort_unless($request->user()->canAccessWarehouse((int) $data['source_warehouse_id']) && $request->user()->canAccessWarehouse((int) $data['destination_warehouse_id']), 403);
@@ -58,14 +59,22 @@ class StockTransferController extends Controller
             $lines = [];
             foreach ($data['items'] as $item) {
                 $product = Product::query()->findOrFail($item['product_id']);
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none') {
-                    throw ValidationException::withMessages(['items' => 'Transfer tahap ini hanya mendukung produk stok aktif tanpa batch/serial tracking.']);
+                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial') {
+                    throw ValidationException::withMessages(['items' => 'Transfer serial belum tersedia; produk harus aktif dan merupakan item stok.']);
                 }
                 $variantId = $item['variant_id'] ?? null;
                 if ($variantId !== null && !ProductVariant::query()->whereKey($variantId)->where('product_id', $product->id)->where('is_active', true)->exists()) {
                     throw ValidationException::withMessages(['items' => 'Varian tidak aktif atau bukan milik produk.']);
                 }
-                $lines[] = ['product_id' => $product->id, 'variant_id' => $variantId, 'quantity' => $item['quantity']];
+                $batchId = isset($item['batch_id']) ? (int) $item['batch_id'] : null;
+                app(StockDimensionService::class)->getOrCreate(
+                    $source,
+                    (int) $product->id,
+                    $variantId,
+                    (int) $request->user()->id,
+                    batchId: $batchId,
+                );
+                $lines[] = ['product_id' => $product->id, 'batch_id' => $batchId, 'variant_id' => $variantId, 'quantity' => $item['quantity']];
             }
             $transfer = StockTransfer::query()->create([
                 'document_no' => 'ST-'.Str::uuid(), 'source_warehouse_id' => $source->id,
@@ -91,6 +100,7 @@ class StockTransferController extends Controller
                     (int) $line->product_id,
                     $line->variant_id,
                     (int) $request->user()->id,
+                    batchId: $line->batch_id,
                 );
                 $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                 if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
@@ -144,6 +154,7 @@ class StockTransferController extends Controller
                     (int) $line->product_id,
                     $line->variant_id,
                     (int) $request->user()->id,
+                    batchId: $line->batch_id,
                 );
                 $transitBalance = StockBalance::query()->where('stock_dimension_id', $sourceDimension->id)->lockForUpdate()->first();
                 if (!$transitBalance || DecimalAmount::compareQuantities((string) $transitBalance->qty_in_transit, (string) $line->quantity) < 0) {
@@ -155,6 +166,7 @@ class StockTransferController extends Controller
                     (int) $line->product_id,
                     $line->variant_id,
                     (int) $request->user()->id,
+                    batchId: $line->batch_id,
                 );
                 $balance = StockBalance::query()->where('stock_dimension_id', $destinationDimension->id)->lockForUpdate()->first();
                 if (!$balance) $balance = StockBalance::query()->create([
