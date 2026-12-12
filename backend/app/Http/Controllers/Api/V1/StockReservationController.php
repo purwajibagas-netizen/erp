@@ -16,7 +16,7 @@ class StockReservationController extends Controller
     {
         Gate::authorize('inventory.stock.view');
         $query = StockReservation::query()
-            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name'])
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'dimension.batch:id,product_id,batch_no,expiry_date'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('sales_order_id')) {
@@ -55,6 +55,7 @@ class StockReservationController extends Controller
             'sales_order_item_id' => ['required', 'integer', 'exists:sales_order_items,id'],
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+            'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
         ]);
 
         $order = SalesOrder::query()->findOrFail($data['sales_order_id']);
@@ -67,6 +68,7 @@ class StockReservationController extends Controller
             (int) $data['warehouse_id'],
             $data['quantity'],
             (int) $request->user()->id,
+            isset($data['batch_id']) ? (int) $data['batch_id'] : null,
         );
 
         return response()->json([
