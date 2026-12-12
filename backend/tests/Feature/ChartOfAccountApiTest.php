@@ -54,7 +54,7 @@ class ChartOfAccountApiTest extends TestCase
 
         $this->getJson('/api/v1/accounting/chart-of-accounts')
             ->assertOk()
-            ->assertJsonCount(2, 'data.data');
+            ->assertJsonCount(2, 'data');
 
         $this->patchJson('/api/v1/accounting/chart-of-accounts/'.$child->json('data.id'), [
             'account_name' => 'Cash and Cash Equivalents',
