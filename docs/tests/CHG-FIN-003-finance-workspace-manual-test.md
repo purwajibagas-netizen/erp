@@ -42,3 +42,11 @@ Automated frontend test framework is not configured in `frontend/package.json`; 
 - [ ] Match status is passed through to the API as supplied; UI does not impose undocumented status vocabulary.
 - [ ] API validation errors are displayed and the page refreshes after a successful match update.
 - [ ] A transaction from another cash/bank account or outside the statement period is rejected by the backend.
+
+
+## Initial statement line creation
+- [ ] A reconciliation can be created with one initial statement line from the Finance workspace.
+- [ ] Optional statement reference and optional transaction link can be left blank.
+- [ ] Backend rejects a statement line date outside the reconciliation period.
+- [ ] Backend rejects a linked transaction belonging to another cash/bank account or outside the period.
+- [ ] A reconciliation without an initial line can still be created.
