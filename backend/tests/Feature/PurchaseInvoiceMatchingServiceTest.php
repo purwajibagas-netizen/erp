@@ -202,4 +202,76 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             '100.0000',
         );
     }
+
+    public function test_matching_enforces_purchase_order_quantity_cap_independently(): void
+    {
+        $scenario = $this->matchingScenario();
+        $scenario['poItem']->update(['qty_ordered' => '0.500000']);
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.600000',
+            '60.0000',
+        );
+    }
+
+    public function test_matching_enforces_goods_receipt_quantity_cap_independently(): void
+    {
+        $scenario = $this->matchingScenario();
+        $scenario['grItem']->update(['qty_received' => '0.500000']);
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.600000',
+            '60.0000',
+        );
+    }
+
+    public function test_matching_enforces_invoice_line_quantity_cap_independently(): void
+    {
+        $scenario = $this->matchingScenario();
+        $scenario['invoiceItem']->update(['qty' => '0.500000']);
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.600000',
+            '60.0000',
+        );
+    }
+
+    public function test_matching_rejects_goods_receipt_item_linked_to_another_purchase_order_item(): void
+    {
+        $scenario = $this->matchingScenario();
+        $otherPoItem = PurchaseOrderItem::query()->create([
+            'purchase_order_id' => $scenario['order']->id,
+            'line_no' => 2,
+            'product_id' => $scenario['poItem']->product_id,
+            'qty_ordered' => '1.000000',
+            'qty_received' => '1.000000',
+            'qty_invoiced' => '0.000000',
+            'unit_id' => $scenario['poItem']->unit_id,
+            'unit_price' => '100.0000',
+            'discount_rate' => '0.0000',
+            'line_total' => '100.0000',
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $otherPoItem->id,
+            $scenario['grItem']->id,
+            '0.500000',
+            '50.0000',
+        );
+    }
 }
