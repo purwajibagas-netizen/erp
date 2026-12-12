@@ -128,7 +128,7 @@ class SalesOrderController extends Controller
             $order = SalesOrder::query()->lockForUpdate()->findOrFail($salesOrder->id);
             abort_unless($order->status === 'draft', 409, 'Hanya Sales Order berstatus draft yang dapat diubah.');
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
-            $customer = \\App\\Models\\Customer::query()->findOrFail($data['customer_id']);
+            $customer = \App\Models\Customer::query()->findOrFail($data['customer_id']);
             abort_if(!$branch->is_active || !$customer->is_active, 422, 'Cabang dan pelanggan harus aktif.');
 
             $lines = $this->validatedLines($data['items']);
