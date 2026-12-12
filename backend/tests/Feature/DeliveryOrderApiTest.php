@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\Customer;
@@ -104,6 +105,85 @@ class DeliveryOrderApiTest extends TestCase
         return [$orderId, $lineId, (int) $reservation->json('data.reservation.id')];
     }
 
+
+
+    public function test_batch_reservation_is_fulfilled_by_delivery_using_the_selected_dimension(): void
+    {
+        $refs = $this->setupReferences();
+        $refs['product']->update(['tracking_type' => 'batch']);
+        $batch = Batch::query()->create(['product_id' => $refs['product']->id, 'batch_no' => 'DO-BATCH-001']);
+        $this->actingAs($refs['user'], 'web');
+        $orderResponse = $this->withHeader('Idempotency-Key', 'do-batch-order-001')
+            ->postJson('/api/v1/sales/orders', [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-12',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['product']->id,
+                    'qty_ordered' => '2.000000',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100.0000',
+                ]],
+            ])->assertCreated();
+        $orderId = (int) $orderResponse->json('data.sales_order.id');
+        $lineId = (int) SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $balance = $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '2.000000', '0.000000');
+        $dimension = \App\Models\StockDimension::query()->where('id', $balance->stock_dimension_id)->firstOrFail();
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $refs['warehouse'],
+            (int) $refs['product']->id,
+            null,
+            (int) $refs['user']->id,
+            batchId: (int) $batch->id,
+        );
+        $balance->delete();
+        $balance = StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => '2.000000',
+        ]);
+
+        $reservation = $this->withHeader('Idempotency-Key', 'do-batch-reserve-001')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '2.000000',
+                'batch_id' => $batch->id,
+            ])->assertCreated();
+        $reservationId = (int) $reservation->json('data.reservation.id');
+
+        $delivery = $this->withHeader('Idempotency-Key', 'do-batch-create-001')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'delivery_date' => '2026-12-12',
+                'items' => [[
+                    'sales_order_item_id' => $lineId,
+                    'stock_reservation_id' => $reservationId,
+                    'qty' => '2.000000',
+                ]],
+            ])->assertCreated();
+        $deliveryId = (int) $delivery->json('data.delivery_order.id');
+
+        $this->withHeader('Idempotency-Key', 'do-batch-post-001')
+            ->postJson("/api/v1/sales/delivery-orders/{$deliveryId}/post")
+            ->assertOk();
+
+        $this->assertDatabaseHas('stock_balances', [
+            'id' => $balance->id,
+            'on_hand' => '0.000000',
+            'reserved_quantity' => '0.000000',
+        ]);
+        $this->assertDatabaseHas('stock_ledger', [
+            'stock_dimension_id' => $dimension->id,
+            'movement_type' => 'delivery_out',
+            'qty_out' => '2.000000',
+        ]);
+    }
 
     public function test_serial_reservation_is_fulfilled_by_delivery_and_clears_current_dimension(): void
     {
