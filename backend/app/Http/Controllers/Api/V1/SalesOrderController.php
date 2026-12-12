@@ -102,6 +102,76 @@ class SalesOrderController extends Controller
         }, 3);
         return $this->success(['sales_order' => $order], 201);
     }
+
+    public function updateSalesOrder(Request $request, SalesOrder $salesOrder): JsonResponse
+    {
+        Gate::authorize('sales.orders.manage');
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessBranch((int) $salesOrder->branch_id), 403);
+
+        $data = $request->validate([
+            'branch_id' => ['required','integer','exists:branches,id'],
+            'customer_id' => ['required','integer','exists:customers,id'],
+            'order_date' => ['required','date'],
+            'currency_id' => ['required','integer','exists:currencies,id'],
+            'exchange_rate' => ['sometimes','numeric','gt:0','decimal:0,8'],
+            'items' => ['required','array','min:1','max:500'],
+            'items.*.product_id' => ['required','integer','exists:products,id'],
+            'items.*.variant_id' => ['nullable','integer','exists:product_variants,id'],
+            'items.*.qty_ordered' => ['required','string','numeric','gt:0','decimal:0,6'],
+            'items.*.unit_id' => ['required','integer','exists:units,id'],
+            'items.*.unit_price' => ['required','string','numeric','min:0','decimal:0,4'],
+            'items.*.discount_rate' => ['sometimes','string','numeric','between:0,100','decimal:0,4'],
+        ]);
+        abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
+
+        $order = DB::transaction(function () use ($data, $request, $salesOrder): SalesOrder {
+            $order = SalesOrder::query()->lockForUpdate()->findOrFail($salesOrder->id);
+            abort_unless($order->status === 'draft', 409, 'Hanya Sales Order berstatus draft yang dapat diubah.');
+            $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
+            $customer = \\App\\Models\\Customer::query()->findOrFail($data['customer_id']);
+            abort_if(!$branch->is_active || !$customer->is_active, 422, 'Cabang dan pelanggan harus aktif.');
+
+            $lines = $this->validatedLines($data['items']);
+            $subtotal = '0.0000';
+            foreach ($lines as $line) {
+                $subtotal = DecimalAmount::add($subtotal, $line['line_total']);
+            }
+
+            $order->update([
+                'branch_id' => $branch->id,
+                'customer_id' => $customer->id,
+                'order_date' => $data['order_date'],
+                'currency_id' => $data['currency_id'],
+                'exchange_rate' => $data['exchange_rate'] ?? $order->exchange_rate,
+                'subtotal' => $subtotal,
+                'tax_total' => 0,
+                'grand_total' => $subtotal,
+            ]);
+            $order->items()->delete();
+            foreach ($lines as $index => $line) {
+                $order->items()->create($line + ['line_no' => $index + 1]);
+            }
+            OutboxMessage::query()->create([
+                'event_id' => (string) Str::uuid(),
+                'event_type' => 'SalesOrderDraftUpdated',
+                'aggregate_type' => 'sales_order',
+                'aggregate_id' => (string) $order->id,
+                'payload' => [
+                    'sales_order_id' => $order->id,
+                    'document_no' => $order->document_no,
+                    'branch_id' => $order->branch_id,
+                    'updated_by' => $request->user()->id,
+                ],
+                'occurred_at' => now(),
+                'available_at' => now(),
+            ]);
+
+            return $order->load(['items.product:id,code,name','items.variant:id,sku,variant_name','items.unit:id,code,name','customer:id,code,name','branch:id,code,name','currency:id,code']);
+        }, 3);
+
+        return $this->success(['sales_order' => $order]);
+    }
+
     private function validatedLines(array $items): array
     {
         $lines = [];
