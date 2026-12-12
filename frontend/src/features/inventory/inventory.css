@@ -28,3 +28,7 @@
 .inventory-tracking-form .primary-button{align-self:flex-start}
 .inventory-tracking-form p{font-size:10px;color:#82909e;margin:0}
 @media(max-width:900px){.inventory-tracking-grid{grid-template-columns:1fr}}
+
+.inventory-tracking-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.inventory-tracking-list li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:4px;background:#f1f5f8;font-size:10px;color:#53677b}
+.inventory-tracking-list li span{color:#82909e;text-align:right}
