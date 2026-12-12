@@ -170,7 +170,7 @@ class StockTransferController extends Controller
                     'stock_dimension_id' => $destinationDimension->id, 'warehouse_id' => $destination->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->variant_id, 'movement_type' => 'transfer_receipt', 'quantity_delta' => $line->quantity,
                     'qty_in' => $line->quantity, 'qty_out' => '0.000000',
-                    'source_type' => 'stock_transfer', 'source_reference' => $transfer->document_no,
+                    'source_type' => 'stock_transfer', 'source_id' => $transfer->id, 'source_line_id' => $line->id, 'source_reference' => $transfer->document_no,
                     'reason' => 'Receipt transfer dari gudang '.$transfer->source_warehouse_id,
                     'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
                     'transaction_date' => $occurredAt, 'posted_at' => $occurredAt,
