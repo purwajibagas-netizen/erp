@@ -123,9 +123,9 @@ class InventoryController extends Controller
             ->selectRaw('COALESCE(balances.qty_in_transit, 0) AS qty_in_transit')
             ->selectRaw('COALESCE(in_transit_totals.in_transit_quantity, 0) AS transfer_in_transit_quantity')
             ->selectRaw('COALESCE(balances.qty_in_transit, 0) - COALESCE(in_transit_totals.in_transit_quantity, 0) AS in_transit_discrepancy')
-            ->whereRaw('COALESCE(balances.on_hand, 0) <> COALESCE(ledger_totals.ledger_quantity, 0)
+            ->whereRaw('(COALESCE(balances.on_hand, 0) <> COALESCE(ledger_totals.ledger_quantity, 0)
                 OR COALESCE(balances.reserved_quantity, 0) <> COALESCE(reservation_totals.reservation_quantity, 0)
-                OR COALESCE(balances.qty_in_transit, 0) <> COALESCE(in_transit_totals.in_transit_quantity, 0)');
+                OR COALESCE(balances.qty_in_transit, 0) <> COALESCE(in_transit_totals.in_transit_quantity, 0))');
 
         if ($request->filled('warehouse_id')) {
             $query->where('dimensions.warehouse_id', $request->integer('warehouse_id'));
