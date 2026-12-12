@@ -30,7 +30,7 @@ return new class extends Migration
 
         Schema::create('journal_lines', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('journal_entry_id')->constrained('journal_entries')->cascadeOnDelete();
+            $table->foreignId('journal_entry_id')->constrained('journal_entries')->restrictOnDelete();
             $table->unsignedInteger('line_no');
             $table->foreignId('account_id')->constrained('chart_of_accounts')->restrictOnDelete();
             $table->foreignId('branch_id')->nullable()->constrained()->restrictOnDelete();
@@ -40,8 +40,8 @@ return new class extends Migration
             $table->decimal('base_debit', 20, 4)->default(0);
             $table->decimal('base_credit', 20, 4)->default(0);
             $table->string('description', 500)->nullable();
-            $table->unsignedBigInteger('customer_id')->nullable();
-            $table->unsignedBigInteger('supplier_id')->nullable();
+            $table->foreignId('customer_id')->nullable()->constrained('customers')->restrictOnDelete();
+            $table->foreignId('supplier_id')->nullable()->constrained('suppliers')->restrictOnDelete();
             $table->timestamps();
             $table->unique(['journal_entry_id', 'line_no']);
             $table->index(['account_id', 'branch_id']);
