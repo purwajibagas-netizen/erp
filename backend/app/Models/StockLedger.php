@@ -9,8 +9,8 @@ class StockLedger extends Model
 {
     protected static function booted(): void
     {
-        static::updating(fn () => throw new \\LogicException('Stock ledger is immutable; create a reversal or adjustment movement instead.'));
-        static::deleting(fn () => throw new \\LogicException('Stock ledger is immutable and cannot be deleted.'));
+        static::updating(fn () => throw new \LogicException('Stock ledger is immutable; create a reversal or adjustment movement instead.'));
+        static::deleting(fn () => throw new \LogicException('Stock ledger is immutable and cannot be deleted.'));
     }
 
     protected $table = 'stock_ledger';
