@@ -108,6 +108,7 @@ class InventoryController extends Controller
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
             'direction' => ['required', 'in:in,out'],
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -125,8 +126,8 @@ class InventoryController extends Controller
             if (!$warehouse->is_active || !$warehouse->branch->is_active || !$product->is_active || !$product->is_stock_item) {
                 throw ValidationException::withMessages(['product_id' => 'Gudang, cabang, dan produk stok harus aktif.']);
             }
-            if ($product->tracking_type !== 'none') {
-                throw ValidationException::withMessages(['product_id' => 'Produk dengan pelacakan batch/serial belum dapat disesuaikan melalui endpoint ini.']);
+            if ($product->tracking_type === 'serial') {
+                throw ValidationException::withMessages(['product_id' => 'Penyesuaian produk serial belum tersedia karena kebijakan lifecycle serial belum ditetapkan.']);
             }
 
             $variantId = $data['variant_id'] ?? null;
@@ -142,6 +143,7 @@ class InventoryController extends Controller
                 $product->id,
                 $variantId,
                 (int) $request->user()->id,
+                batchId: isset($data['batch_id']) ? (int) $data['batch_id'] : null,
             );
             $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)
                 ->lockForUpdate()->first();
