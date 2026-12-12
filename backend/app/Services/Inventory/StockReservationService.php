@@ -18,9 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 class StockReservationService
 {
-    public function reserveSalesOrderLine(int $salesOrderId, int $salesOrderItemId, int $warehouseId, string $quantity, int $actorId, ?int $batchId = null, ?int $serialId = null): StockReservation
+    public function reserveSalesOrderLine(int $salesOrderId, int $salesOrderItemId, int $warehouseId, string $quantity, int $actorId, ?int $batchId = null, ?int $serialId = null, ?int $locationId = null): StockReservation
     {
-        return DB::transaction(function () use ($salesOrderId, $salesOrderItemId, $warehouseId, $quantity, $actorId, $batchId, $serialId): StockReservation {
+        return DB::transaction(function () use ($salesOrderId, $salesOrderItemId, $warehouseId, $quantity, $actorId, $batchId, $serialId, $locationId): StockReservation {
             $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($warehouseId);
             $order = SalesOrder::query()->lockForUpdate()->findOrFail($salesOrderId);
             $line = SalesOrderItem::query()->whereKey($salesOrderItemId)->where('sales_order_id', $order->id)->lockForUpdate()->firstOrFail();
@@ -44,19 +44,28 @@ class StockReservationService
                 throw ValidationException::withMessages(['variant_id' => 'Varian tidak aktif atau bukan milik produk pada baris Sales Order.']);
             }
 
-            $dimension = app(StockDimensionService::class)->getOrCreate(
-                $warehouse,
-                $product->id,
-                $variantId,
-                $actorId,
-                batchId: $batchId,
-                serialId: $serialId,
-            );
             if ($serialId !== null) {
                 $serial = DB::table('serial_numbers')->where('id', $serialId)->where('product_id', $product->id)->lockForUpdate()->first();
-                if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
-                    throw ValidationException::withMessages(['serial_id' => 'Serial number tidak berada pada gudang dan produk yang dipilih.']);
+                $serialDimension = $serial?->current_stock_dimension_id
+                    ? DB::table('stock_dimensions')->where('id', $serial->current_stock_dimension_id)
+                        ->where('warehouse_id', $warehouse->id)
+                        ->where('product_id', $product->id)
+                        ->where('serial_id', $serialId)
+                        ->first()
+                    : null;
+                if (!$serialDimension || ($locationId !== null && (int) $serialDimension->location_id !== $locationId)) {
+                    throw ValidationException::withMessages(['serial_id' => 'Serial number tidak berada pada gudang, lokasi dan produk yang dipilih.']);
                 }
+                $dimension = \\App\\Models\\StockDimension::query()->findOrFail($serialDimension->id);
+            } else {
+                $dimension = app(StockDimensionService::class)->getOrCreate(
+                    $warehouse,
+                    $product->id,
+                    $variantId,
+                    $actorId,
+                    locationId: $locationId,
+                    batchId: $batchId,
+                );
             }
             $balance = StockBalance::query()
                 ->where('stock_dimension_id', $dimension->id)
