@@ -26,7 +26,7 @@ class StockTransferController extends Controller
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('inventory.transfers.view');
-        $query = StockTransfer::query()->with(['sourceWarehouse:id,branch_id,code,name', 'destinationWarehouse:id,branch_id,code,name', 'items.product:id,code,name', 'items.batch:id,product_id,batch_no,expiry_date', 'items.variant:id,sku,variant_name'])
+        $query = StockTransfer::query()->with(['sourceWarehouse:id,branch_id,code,name', 'destinationWarehouse:id,branch_id,code,name', 'items.product:id,code,name', 'items.batch:id,product_id,batch_no,expiry_date', 'items.serial:id,product_id,serial_no', 'items.variant:id,sku,variant_name'])
             ->where(fn ($q) => $q->whereHas('sourceWarehouse', fn ($w) => $w->visibleTo($request->user()))
                 ->orWhereHas('destinationWarehouse', fn ($w) => $w->visibleTo($request->user())));
         if ($request->filled('status')) $query->where('status', $request->string('status'));
@@ -40,9 +40,10 @@ class StockTransferController extends Controller
             'source_warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'destination_warehouse_id' => ['required', 'integer', 'different:source_warehouse_id', 'exists:warehouses,id'],
             'items' => ['required', 'array', 'min:1', 'max:500'],
-            'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'items.*.batch_id' => ['nullable', 'integer', 'exists:batches,id'],
+            'items.*.serial_id' => ['nullable', 'integer', 'distinct', 'exists:serial_numbers,id'],
             'items.*.quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
         ]);
         abort_unless($request->user()->canAccessWarehouse((int) $data['source_warehouse_id']) && $request->user()->canAccessWarehouse((int) $data['destination_warehouse_id']), 403);
@@ -59,22 +60,37 @@ class StockTransferController extends Controller
             $lines = [];
             foreach ($data['items'] as $item) {
                 $product = Product::query()->findOrFail($item['product_id']);
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial') {
-                    throw ValidationException::withMessages(['items' => 'Transfer serial belum tersedia; produk harus aktif dan merupakan item stok.']);
+                if (!$product->is_active || !$product->is_stock_item) {
+                    throw ValidationException::withMessages(['items' => 'Produk transfer harus aktif dan merupakan item stok.']);
                 }
                 $variantId = $item['variant_id'] ?? null;
                 if ($variantId !== null && !ProductVariant::query()->whereKey($variantId)->where('product_id', $product->id)->where('is_active', true)->exists()) {
                     throw ValidationException::withMessages(['items' => 'Varian tidak aktif atau bukan milik produk.']);
                 }
                 $batchId = isset($item['batch_id']) ? (int) $item['batch_id'] : null;
-                app(StockDimensionService::class)->getOrCreate(
+                $serialId = isset($item['serial_id']) ? (int) $item['serial_id'] : null;
+                if ($product->tracking_type === 'serial') {
+                    if ($serialId === null || $batchId !== null || DecimalAmount::compareQuantities($item['quantity'], '1.000000') !== 0) {
+                        throw ValidationException::withMessages(['items' => 'Transfer serial harus menunjuk satu serial number dan kuantitas tepat satu.']);
+                    }
+                } elseif ($serialId !== null) {
+                    throw ValidationException::withMessages(['items' => 'Serial number hanya dapat dipilih untuk produk serial-tracked.']);
+                }
+                $dimension = app(StockDimensionService::class)->getOrCreate(
                     $source,
                     (int) $product->id,
                     $variantId,
                     (int) $request->user()->id,
                     batchId: $batchId,
+                    serialId: $serialId,
                 );
-                $lines[] = ['product_id' => $product->id, 'batch_id' => $batchId, 'variant_id' => $variantId, 'quantity' => $item['quantity']];
+                if ($serialId !== null) {
+                    $serial = DB::table('serial_numbers')->where('id', $serialId)->where('product_id', $product->id)->lockForUpdate()->first();
+                    if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
+                        throw ValidationException::withMessages(['items' => 'Serial number tidak berada pada gudang asal transfer.']);
+                    }
+                }
+                $lines[] = ['product_id' => $product->id, 'batch_id' => $batchId, 'serial_id' => $serialId, 'variant_id' => $variantId, 'quantity' => $item['quantity']];
             }
             $transfer = StockTransfer::query()->create([
                 'document_no' => 'ST-'.Str::uuid(), 'source_warehouse_id' => $source->id,
@@ -94,13 +110,14 @@ class StockTransferController extends Controller
             $transfer = StockTransfer::query()->lockForUpdate()->with('items')->findOrFail($stockTransfer->id);
             if ($transfer->status !== 'draft') throw ValidationException::withMessages(['status' => 'Hanya transfer draft yang dapat dikirim.']);
             $source = Warehouse::query()->lockForUpdate()->findOrFail($transfer->source_warehouse_id);
-            foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d', $line->product_id, $line->variant_id ?? 0)) as $line) {
+            foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d-%020d', $line->product_id, $line->variant_id ?? 0, $line->id)) as $line) {
                 $dimension = app(StockDimensionService::class)->getOrCreate(
                     $source,
                     (int) $line->product_id,
                     $line->variant_id,
                     (int) $request->user()->id,
                     batchId: $line->batch_id,
+                    serialId: $line->serial_id,
                 );
                 $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                 if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
@@ -155,6 +172,7 @@ class StockTransferController extends Controller
                     $line->variant_id,
                     (int) $request->user()->id,
                     batchId: $line->batch_id,
+                    serialId: $line->serial_id,
                 );
                 $transitBalance = StockBalance::query()->where('stock_dimension_id', $sourceDimension->id)->lockForUpdate()->first();
                 if (!$transitBalance || DecimalAmount::compareQuantities((string) $transitBalance->qty_in_transit, (string) $line->quantity) < 0) {
@@ -167,6 +185,7 @@ class StockTransferController extends Controller
                     $line->variant_id,
                     (int) $request->user()->id,
                     batchId: $line->batch_id,
+                    serialId: $line->serial_id,
                 );
                 $balance = StockBalance::query()->where('stock_dimension_id', $destinationDimension->id)->lockForUpdate()->first();
                 if (!$balance) $balance = StockBalance::query()->create([
@@ -175,6 +194,13 @@ class StockTransferController extends Controller
                     'variant_key' => $line->variant_id ?? 0, 'on_hand' => '0.000000',
                 ]);
                 $balance->increment('on_hand', $line->quantity);
+                if ($line->serial_id !== null) {
+                    DB::table('serial_numbers')->where('id', $line->serial_id)->update([
+                        'current_stock_dimension_id' => $destinationDimension->id,
+                        'updated_by' => $request->user()->id,
+                        'updated_at' => now(),
+                    ]);
+                }
                 $eventId = (string) Str::uuid();
                 $occurredAt = now();
                 $ledger = StockLedger::query()->create([
