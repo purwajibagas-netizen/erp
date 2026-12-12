@@ -67,6 +67,10 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'finance.bank-reconciliation.manage', 'name' => 'Mengelola rekonsiliasi bank', 'module' => 'finance'],
             ['code' => 'finance.receipts-payments.view', 'name' => 'Melihat receipt dan supplier payment', 'module' => 'finance'],
             ['code' => 'finance.receipts-payments.manage', 'name' => 'Mengelola receipt dan supplier payment', 'module' => 'finance'],
+            ['code' => 'sales.invoices.view', 'name' => 'Melihat Sales Invoice', 'module' => 'sales'],
+            ['code' => 'sales.invoices.manage', 'name' => 'Mengelola Sales Invoice', 'module' => 'sales'],
+            ['code' => 'purchasing.invoices.view', 'name' => 'Melihat Purchase Invoice', 'module' => 'purchasing'],
+            ['code' => 'purchasing.invoices.manage', 'name' => 'Mengelola Purchase Invoice', 'module' => 'purchasing'],
         ];
 
         foreach ($permissions as $permission) {
