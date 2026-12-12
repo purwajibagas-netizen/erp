@@ -63,7 +63,6 @@ class InventoryTrackingController extends Controller
 
             return Batch::query()->create([
                 ...$data,
-                'status' => 'active',
                 'created_by' => $request->user()->id,
                 'updated_by' => $request->user()->id,
             ]);
@@ -112,13 +111,12 @@ class InventoryTrackingController extends Controller
                 throw ValidationException::withMessages(['serial_no' => 'Serial number sudah digunakan untuk produk ini.']);
             }
             if (!empty($data['batch_id']) && !Batch::query()
-                ->whereKey($data['batch_id'])->where('product_id', $product->id)->where('status', 'active')->exists()) {
+                ->whereKey($data['batch_id'])->where('product_id', $product->id)->exists()) {
                 throw ValidationException::withMessages(['batch_id' => 'Batch tidak aktif atau bukan milik produk yang dipilih.']);
             }
 
             return SerialNumber::query()->create([
                 ...$data,
-                'status' => 'available',
                 'created_by' => $request->user()->id,
                 'updated_by' => $request->user()->id,
             ]);
