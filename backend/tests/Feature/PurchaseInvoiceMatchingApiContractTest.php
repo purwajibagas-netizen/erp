@@ -41,6 +41,27 @@ class PurchaseInvoiceMatchingApiContractTest extends TestCase
         }
     }
 
+
+    public function test_purchase_invoice_routes_constrain_invoice_route_parameters_to_numeric_ids(): void
+    {
+        foreach ([
+            'api.purchasing.invoices.show',
+            'api.purchasing.invoices.match-allocations.store',
+            'api.purchasing.invoices.disputes.store',
+        ] as $name) {
+            $route = $this->route($name);
+
+            $this->assertSame('[0-9]+', $route->wheres['purchaseInvoice'] ?? null, $name);
+        }
+    }
+
+    public function test_purchase_invoice_index_route_is_read_only_get(): void
+    {
+        $route = $this->route('api.purchasing.invoices.index');
+
+        $this->assertContains('GET', $route->methods());
+    }
+
     private function route(string $name): ?Route
     {
         return app('router')->getRoutes()->getByName($name);
