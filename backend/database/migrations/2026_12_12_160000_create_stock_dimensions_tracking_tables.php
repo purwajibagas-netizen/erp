@@ -233,9 +233,13 @@ return new class extends Migration
 
         Schema::table('stock_ledger', function (Blueprint $table): void {
             $table->dropUnique('stock_ledger_transaction_uuid_unique');
+            $table->dropIndex('stock_ledger_source_document_idx');
+            // Preserve the FK-supporting leading indexes until their columns
+            // are removed; the dedicated indexes disappear with those columns.
+            $table->index('branch_id', 'stock_ledger_branch_id_idx');
+            $table->index('stock_dimension_id', 'stock_ledger_dimension_id_idx');
             $table->dropIndex('stock_ledger_branch_date_idx');
             $table->dropIndex('stock_ledger_dimension_date_idx');
-            $table->dropIndex('stock_ledger_source_document_idx');
             $table->dropConstrainedForeignId('stock_dimension_id');
             $table->dropConstrainedForeignId('branch_id');
             $table->dropColumn(['transaction_uuid', 'qty_in', 'qty_out', 'unit_cost', 'total_cost', 'source_id', 'source_line_id', 'transaction_date', 'posted_at']);
@@ -243,6 +247,7 @@ return new class extends Migration
 
         Schema::table('stock_balances', function (Blueprint $table): void {
             $table->dropUnique('stock_balances_dimension_unique');
+            $table->index('stock_dimension_id', 'stock_balance_dimension_id_idx');
             $table->dropIndex('stock_balance_dimension_quantity_idx');
             // Restore the old leading warehouse_id index before removing the
             // dedicated index that currently supports its foreign key.
