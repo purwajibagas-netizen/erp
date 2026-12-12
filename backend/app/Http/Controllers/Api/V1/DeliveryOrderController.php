@@ -218,9 +218,7 @@ class DeliveryOrderController extends Controller
                 }
 
                 $balance = StockBalance::query()
-                    ->where('warehouse_id', $warehouse->id)
-                    ->where('product_id', $item->product_id)
-                    ->where('variant_key', $item->variant_id ?? 0)
+                    ->where('stock_dimension_id', $reservation->stock_dimension_id)
                     ->lockForUpdate()
                     ->firstOrFail();
 
@@ -245,18 +243,27 @@ class DeliveryOrderController extends Controller
                 $line->qty_delivered = DecimalAmount::addQuantities((string) $line->qty_delivered, (string) $item->qty);
                 $line->save();
 
+                $eventId = (string) Str::uuid();
+                $occurredAt = now();
                 StockLedger::query()->create([
-                    'event_id' => (string) Str::uuid(),
+                    'event_id' => $eventId,
+                    'transaction_uuid' => $eventId,
+                    'branch_id' => $document->branch_id,
+                    'stock_dimension_id' => $balance->stock_dimension_id,
                     'warehouse_id' => $warehouse->id,
                     'product_id' => $item->product_id,
                     'variant_id' => $item->variant_id,
                     'movement_type' => 'delivery_out',
                     'quantity_delta' => '-'.$item->qty,
+                    'qty_in' => '0.000000',
+                    'qty_out' => $item->qty,
                     'source_type' => 'delivery_order',
                     'source_reference' => $document->document_no,
                     'reason' => 'Pengiriman untuk Sales Order '.$order->document_no,
                     'created_by' => $request->user()->id,
-                    'occurred_at' => now(),
+                    'occurred_at' => $occurredAt,
+                    'transaction_date' => $occurredAt,
+                    'posted_at' => $occurredAt,
                 ]);
             }
 
