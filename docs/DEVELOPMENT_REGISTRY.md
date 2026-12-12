@@ -425,3 +425,10 @@ Every source submodule above must eventually be split into independently traceab
 - This is a master-data foundation only. Journal entries/posting, accounting mappings, reports, base-currency conversion, and frontend workspace remain outstanding.
 - The source dictionary does not define allowed values for account_type/normal_balance; validation intentionally does not invent enumerations. Employee-based actor audit FK is deferred until employee identity exists; it must not be replaced with users.id.
 - Verification status: tests added, execution/CI pending. Do not mark the COA feature completed until CI, MariaDB, and browser acceptance pass.
+
+
+#### Verification correction — CHG-ACC-001
+
+- Initial PR CI exposed a malformed route declaration in `backend/routes/api.php` (escaped newline characters and missing controller import). The route declaration and import have since been corrected in subsequent branch commits.
+- The COA list response and feature assertion were aligned to the existing API pagination envelope (`data` items plus `meta.pagination`).
+- React lint/build passed in the initial CI run. Laravel 13 stopped during Composer's `artisan package:discover` because of the route parse error; the feature test suite did not execute in that job. A fresh CI result on the corrected head is still required.
