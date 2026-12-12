@@ -36,6 +36,13 @@ class ReceiptPaymentApiTest extends TestCase
         return $user;
     }
 
+    public function test_allocation_service_rejects_malformed_decimal_before_loading_records(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        app(PaymentAllocationService::class)->allocateCustomerReceipt(999999, 999999, '1e3');
+    }
+
     public function test_customer_receipt_and_supplier_payment_draft_can_be_created(): void
     {
         $user = $this->actor();
