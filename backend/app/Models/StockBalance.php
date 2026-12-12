@@ -7,13 +7,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockBalance extends Model
 {
-    protected $fillable = ['warehouse_id', 'product_id', 'variant_id', 'variant_key', 'on_hand', 'qty_in_transit', 'reserved_quantity'];
+    protected $fillable = ['stock_dimension_id', 'warehouse_id', 'product_id', 'variant_id', 'variant_key', 'on_hand', 'qty_in_transit', 'reserved_quantity', 'qty_quarantine', 'qty_damaged'];
 
     protected $appends = ['available_quantity'];
 
     protected function casts(): array
     {
         return [
+            'stock_dimension_id' => 'integer',
             'warehouse_id' => 'integer',
             'product_id' => 'integer',
             'variant_id' => 'integer',
@@ -21,6 +22,8 @@ class StockBalance extends Model
             'on_hand' => 'decimal:6',
             'qty_in_transit' => 'decimal:6',
             'reserved_quantity' => 'decimal:6',
+            'qty_quarantine' => 'decimal:6',
+            'qty_damaged' => 'decimal:6',
         ];
     }
 
@@ -32,6 +35,7 @@ class StockBalance extends Model
         );
     }
 
+    public function dimension(): BelongsTo { return $this->belongsTo(StockDimension::class, 'stock_dimension_id'); }
     public function warehouse(): BelongsTo { return $this->belongsTo(Warehouse::class); }
     public function product(): BelongsTo { return $this->belongsTo(Product::class); }
     public function variant(): BelongsTo { return $this->belongsTo(ProductVariant::class, 'variant_id'); }
