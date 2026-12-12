@@ -537,3 +537,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added frontend controls to link/unlink cash-bank transactions against existing bank statement lines using the existing match endpoint.
 - Added regression tests for same-account matching and rejection of cross-account transactions; tests prepared but not run.
 - No automatic matching, tolerance, import, duplicate-match policy or reconciliation close workflow was added.
+
+
+### CHG-FIN-005 — Initial bank statement line entry
+- Reconciliation creation form now supports an optional initial bank statement line.
+- Added a feature test for persistence of the initial line; test prepared but not run.
+- No matching tolerance or reconciliation completion policy introduced.
