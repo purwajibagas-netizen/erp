@@ -19,6 +19,10 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
   const [serials, setSerials] = useState<Row[]>([])
   const [batchId, setBatchId] = useState('')
   const [serialId, setSerialId] = useState('')
+  const [sourceLocationId, setSourceLocationId] = useState('')
+  const [destinationLocationId, setDestinationLocationId] = useState('')
+  const [sourceLocations, setSourceLocations] = useState<Row[]>([])
+  const [destinationLocations, setDestinationLocations] = useState<Row[]>([])
   const [source, setSource] = useState('')
   const [destination, setDestination] = useState('')
   const [product, setProduct] = useState('')
@@ -47,6 +51,22 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
   useEffect(() => { void load() }, [load])
 
   useEffect(() => {
+    setSourceLocationId('')
+    if (!source) { setSourceLocations([]); return }
+    api('/api/v1/inventory/locations?warehouse_id=' + encodeURIComponent(source) + '&per_page=100')
+      .then(response => setSourceLocations(rows(response.data)))
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat lokasi gudang asal.'))
+  }, [source])
+
+  useEffect(() => {
+    setDestinationLocationId('')
+    if (!destination) { setDestinationLocations([]); return }
+    api('/api/v1/inventory/locations?warehouse_id=' + encodeURIComponent(destination) + '&per_page=100')
+      .then(response => setDestinationLocations(rows(response.data)))
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat lokasi gudang tujuan.'))
+  }, [destination])
+
+  useEffect(() => {
     setBatchId(''); setSerialId(''); setBatches([]); setSerials([])
     if (!product) return
     Promise.all([
@@ -66,9 +86,9 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
     try {
       await api('/api/v1/inventory/transfers', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ source_warehouse_id: Number(source), destination_warehouse_id: Number(destination), items: [{ product_id: Number(product), quantity: selectedProduct?.tracking_type === 'serial' ? '1.000000' : quantity, ...(batchId ? { batch_id: Number(batchId) } : {}), ...(serialId ? { serial_id: Number(serialId) } : {}) }] }),
+        body: JSON.stringify({ source_warehouse_id: Number(source), destination_warehouse_id: Number(destination), items: [{ product_id: Number(product), quantity: selectedProduct?.tracking_type === 'serial' ? '1.000000' : quantity, ...(batchId ? { batch_id: Number(batchId) } : {}), ...(serialId ? { serial_id: Number(serialId) } : {}), ...(sourceLocationId ? { source_location_id: Number(sourceLocationId) } : {}), ...(destinationLocationId ? { destination_location_id: Number(destinationLocationId) } : {}) }] }),
       })
-      setQuantity(''); setBatchId(''); setSerialId(''); setNotice('Draft transfer berhasil dibuat. Stok belum berubah sebelum Dispatch.')
+      setQuantity(''); setBatchId(''); setSerialId(''); setSourceLocationId(''); setDestinationLocationId(''); setNotice('Draft transfer berhasil dibuat. Stok belum berubah sebelum Dispatch.')
       await load()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal membuat transfer.') }
     finally { setBusy(false) }
@@ -95,7 +115,9 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
     {canCreate && <form className="inventory-adjustment" onSubmit={createDraft}>
       <div><h3>Buat Draft Transfer</h3><p>Batch dipilih sesuai kebijakan produk; serial dipindahkan satu unit per nomor seri.</p></div>
       <label>Gudang asal<select required value={source} onChange={event => setSource(event.target.value)}><option value="">Pilih gudang asal</option>{warehouses.map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
+      <label>Lokasi asal (opsional)<select value={sourceLocationId} onChange={event => setSourceLocationId(event.target.value)}><option value="">Lokasi default / serial saat ini</option>{sourceLocations.map(row => <option key={row.id} value={String(row.id)}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
       <label>Gudang tujuan<select required value={destination} onChange={event => setDestination(event.target.value)}><option value="">Pilih gudang tujuan</option>{warehouses.filter(row => String(row.id) !== source).map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
+      <label>Lokasi tujuan (opsional)<select value={destinationLocationId} onChange={event => setDestinationLocationId(event.target.value)}><option value="">Lokasi default gudang</option>{destinationLocations.map(row => <option key={row.id} value={String(row.id)}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
       <label>Produk<select required value={product} onChange={event => setProduct(event.target.value)}><option value="">Pilih produk</option>{products.map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)} · {label(row.tracking_type)}</option>)}</select></label>
       {selectedProduct?.tracking_type === 'batch' && <label>Batch<select value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">Pilih batch (jika diwajibkan konfigurasi)</option>{batches.map(row => <option key={row.id} value={row.id}>{label(row.batch_no)} · {label(row.expiry_date ?? 'tanpa expiry')}</option>)}</select></label>}{selectedProduct?.tracking_type === 'serial' ? <label>Serial number<select required value={serialId} onChange={event => { setSerialId(event.target.value); setQuantity('1.000000') }}><option value="">Pilih serial di gudang asal</option>{serials.map(row => <option key={row.id} value={row.id}>{label(row.serial_no)}</option>)}</select></label> : <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={quantity} onChange={event => setQuantity(event.target.value)}/></label>}
       <button className="primary-button" disabled={busy || !source || !destination || source === destination || !product || (selectedProduct?.tracking_type === 'serial' && !serialId)}>{busy ? 'Memproses...' : 'Simpan Draft Transfer'}</button>
