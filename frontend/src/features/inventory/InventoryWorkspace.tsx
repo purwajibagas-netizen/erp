@@ -166,7 +166,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
             <label>Tanggal Produksi<input type="date" value={batchForm.manufacture_date} onChange={event => setBatchForm(value => ({ ...value, manufacture_date: event.target.value }))}/></label>
             <label>Tanggal Kedaluwarsa<input type="date" value={batchForm.expiry_date} onChange={event => setBatchForm(value => ({ ...value, expiry_date: event.target.value }))}/></label>
             <button className="primary-button" disabled={busy || !batchForm.product_id || !batchForm.batch_no}>Simpan Batch</button>
-            <p>{batches.length} batch terbaru dimuat.</p>
+            <p>{batches.length} batch terbaru dimuat.</p><ul className="inventory-tracking-list">{batches.slice(0,5).map(batch => <li key={batch.id}><strong>{String(batch.batch_no ?? '—')}</strong><span>{String(((batch.product as Row | undefined)?.code ?? ''))} · {String(batch.expiry_date ?? 'tanpa expiry')}</span></li>)}{!batches.length && <li>Belum ada batch.</li>}</ul>
           </form>
           <form className="inventory-tracking-form" onSubmit={submitSerial}>
             <h4>Daftarkan Serial Number</h4>
@@ -174,7 +174,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
             <label>Nomor Serial<input required maxLength={100} value={serialForm.serial_no} onChange={event => setSerialForm(value => ({ ...value, serial_no: event.target.value }))}/></label>
             <label>Batch (opsional)<select value={serialForm.batch_id} onChange={event => setSerialForm(value => ({ ...value, batch_id: event.target.value }))}><option value="">Tanpa batch</option>{batches.filter(batch => Number(batch.product_id) === Number(serialForm.product_id)).map(batch => <option key={batch.id} value={batch.id}>{String(batch.batch_no)}</option>)}</select></label>
             <button className="primary-button" disabled={busy || !serialForm.product_id || !serialForm.serial_no}>Simpan Serial</button>
-            <p>{serialNumbers.length} serial number terbaru dimuat.</p>
+            <p>{serialNumbers.length} serial number terbaru dimuat.</p><ul className="inventory-tracking-list">{serialNumbers.slice(0,5).map(serial => <li key={serial.id}><strong>{String(serial.serial_no ?? '—')}</strong><span>{String(((serial.product as Row | undefined)?.code ?? ''))} · {String(serial.status ?? '—')}</span></li>)}{!serialNumbers.length && <li>Belum ada serial number.</li>}</ul>
           </form>
           <form className="inventory-tracking-form" onSubmit={submitLocation}>
             <h4>Tambah Lokasi Gudang</h4>
@@ -183,7 +183,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
             <label>Nama Lokasi<input required maxLength={150} value={locationForm.name} onChange={event => setLocationForm(value => ({ ...value, name: event.target.value }))}/></label>
             <label>Tipe Lokasi<select value={locationForm.location_type} onChange={event => setLocationForm(value => ({ ...value, location_type: event.target.value }))}><option value="storage">Storage</option><option value="zone">Zone</option><option value="rack">Rack</option><option value="bin">Bin</option></select></label>
             <button className="primary-button" disabled={busy || !locationForm.warehouse_id || !locationForm.code || !locationForm.name}>Simpan Lokasi</button>
-            <p>{locations.length} lokasi pada filter gudang dimuat.</p>
+            <p>{locations.length} lokasi pada filter gudang dimuat.</p><ul className="inventory-tracking-list">{locations.slice(0,5).map(location => <li key={location.id}><strong>{String(location.code ?? '—')}</strong><span>{String(location.name ?? '')} · {String(location.location_type ?? 'storage')}</span></li>)}{!locations.length && <li>Pilih filter gudang untuk melihat lokasi.</li>}</ul>
           </form>
         </div>
       </section>}
