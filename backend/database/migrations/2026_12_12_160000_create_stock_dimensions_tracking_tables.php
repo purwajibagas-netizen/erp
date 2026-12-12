@@ -236,14 +236,17 @@ return new class extends Migration
         Schema::table('stock_ledger', function (Blueprint $table): void {
             $table->dropUnique('stock_ledger_transaction_uuid_unique');
             $table->dropIndex('stock_ledger_source_document_idx');
-            // Preserve the FK-supporting leading indexes until their columns
-            // are removed; the dedicated indexes disappear with those columns.
+            // Preserve FK-supporting indexes while the composite indexes are
+            // removed, then drop each FK and its temporary index explicitly.
             $table->index('branch_id', 'stock_ledger_branch_id_idx');
             $table->index('stock_dimension_id', 'stock_ledger_dimension_id_idx');
             $table->dropIndex('stock_ledger_branch_date_idx');
             $table->dropIndex('stock_ledger_dimension_date_idx');
-            $table->dropConstrainedForeignId('stock_dimension_id');
-            $table->dropConstrainedForeignId('branch_id');
+            $table->dropForeign(['stock_dimension_id']);
+            $table->dropForeign(['branch_id']);
+            $table->dropIndex('stock_ledger_dimension_id_idx');
+            $table->dropIndex('stock_ledger_branch_id_idx');
+            $table->dropColumn(['stock_dimension_id', 'branch_id']);
             $table->dropColumn(['transaction_uuid', 'qty_in', 'qty_out', 'unit_cost', 'total_cost', 'source_id', 'source_line_id', 'transaction_date', 'posted_at']);
         });
 
