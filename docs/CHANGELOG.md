@@ -447,3 +447,11 @@ All material repository changes are recorded here. This log does not replace the
 - Applied directly to `feature/core-organization-foundation` (PR #1 branch), commit `d9ef0a60404c7406adb06af3cdead8e479553551015743ae47e80d728b0afe9b`.
 - No production application behavior, schema, API contract, or business rule changed.
 - Verification: pending CI for this branch head. Do not mark concurrent HTTP idempotency acceptance as passed until MariaDB executes the test successfully.
+
+## CHG-INV-009 — Stock dimension integrity and ledger source traceability
+- Enforced canonical stock dimension resolution across branch, warehouse, product, variant, location, batch and serial.
+- Validated batch/serial tracking rules against product configuration and serial availability; serial dimensions inherit the serial's batch where applicable.
+- Added source document and source line identifiers to Stock Ledger entries produced by Goods Receipt, Delivery Order, and Stock Transfer dispatch/receipt.
+- Updated inventory test fixtures and added regression coverage for canonical batch/serial dimensions.
+- Corrected dimension migration index naming and rollback ordering, including foreign-key-supporting indexes.
+- Verification on branch CI run `48905352644`: Laravel 13 suite passed; React/TypeScript checks passed; MariaDB 10.11 remains in progress. No MariaDB pass is claimed until the job completes.
