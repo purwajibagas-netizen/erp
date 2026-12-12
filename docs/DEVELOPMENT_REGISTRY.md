@@ -517,7 +517,7 @@ Every source submodule above must eventually be split into independently traceab
 
 - Added `PurchaseInvoiceMatchingService` to allocate Purchase Invoice item quantities against a Purchase Order item and its related Goods Receipt item.
 - Matching is transactional and locks the invoice line, invoice, PO line, PO header, GR line, and GR header. The PO line lock serializes allocations across multiple Goods Receipt lines for the same PO line.
-- Validates draft invoice state, posted Goods Receipt state, PO/GR item linkage, same branch and supplier, and product/unit consistency.
+- Validates draft invoice state, posted Goods Receipt state, PO/GR item linkage, same branch, supplier and transaction currency, and product/unit consistency.
 - Enforces cumulative quantity caps independently for the invoice line, PO line, and GR line; partial allocations are supported.
 - Added an explicit dispute-opening operation scoped to the owning Purchase Invoice.
 - Added the missing `PurchaseOrderItem::purchaseOrder()` relationship.
