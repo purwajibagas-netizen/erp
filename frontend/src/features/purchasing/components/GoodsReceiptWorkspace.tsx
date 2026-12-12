@@ -8,6 +8,7 @@ type ReceiptLine = {
   product_id: string
   product_name: string
   tracking_type: string
+  requires_batch: boolean
   remaining: string
   qty_received: string
   batch_id: string
@@ -67,6 +68,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
         product_id: String(item.product_id ?? product?.id ?? ''),
         product_name: String(product?.name ?? item.product_id ?? 'Produk'),
         tracking_type: String(product?.tracking_type ?? 'none'),
+        requires_batch: product?.tracking_type === 'batch' ? Boolean((product.batch_config as Row | undefined)?.require_batch ?? true) : false,
         remaining: remaining.toFixed(6),
         qty_received: remaining > 0 ? remaining.toFixed(6) : '0.000000',
         batch_id: '',
@@ -163,7 +165,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
           <label>Sisa PO<input readOnly value={line.remaining} /></label>
           <label>Qty diterima<input type="number" min="0" max={line.remaining} step="0.000001" required value={line.qty_received} onChange={event => updateLine(index, { qty_received: event.target.value })} /></label>
           {line.tracking_type === 'batch' && <label>Batch
-            <select value={line.batch_id} onChange={event => updateLine(index, { batch_id: event.target.value })}>
+            <select required={line.requires_batch} value={line.batch_id} onChange={event => updateLine(index, { batch_id: event.target.value })}>
               <option value="">Pilih batch (jika diwajibkan konfigurasi produk)</option>
               {(batchesByProduct[line.product_id] ?? []).map(batch => <option key={String(batch.id)} value={String(batch.id)}>{String(batch.batch_no ?? '—')} · {String(batch.expiry_date ?? 'tanpa expiry')}</option>)}
             </select>
