@@ -122,7 +122,7 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             'line_total' => '100.0000',
         ]);
 
-        return compact('invoice', 'invoiceItem', 'order', 'poItem', 'receipt', 'grItem', 'currency', 'otherCurrency');
+        return compact('branch', 'supplier', 'invoice', 'invoiceItem', 'order', 'poItem', 'receipt', 'grItem', 'currency', 'otherCurrency');
     }
 
     public function test_matching_allocates_partial_quantity_and_rejects_over_allocation(): void
@@ -158,6 +158,51 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             '0.000001',
             '0.0001',
         );
+    }
+
+
+    public function test_matching_rejects_invoice_from_a_different_branch_and_creates_no_allocation(): void
+    {
+        $scenario = $this->matchingScenario();
+        $otherBranch = Branch::query()->create(['code' => 'MATCH-OTHER', 'name' => 'Other Branch']);
+        $scenario['invoice']->update(['branch_id' => $otherBranch->id]);
+
+        try {
+            app(PurchaseInvoiceMatchingService::class)->allocate(
+                $scenario['invoiceItem']->id,
+                $scenario['poItem']->id,
+                $scenario['grItem']->id,
+                '1.000000',
+                '100.0000',
+            );
+            self::fail('Expected branch mismatch to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('three_way_match_allocations', 0);
+        }
+    }
+
+    public function test_matching_rejects_invoice_from_a_different_supplier_and_creates_no_allocation(): void
+    {
+        $scenario = $this->matchingScenario();
+        $otherSupplier = Supplier::query()->create([
+            'code' => 'MATCH-OTHER-SUP',
+            'name' => 'Other Matching Supplier',
+            'supplier_group_id' => $scenario['supplier']->supplier_group_id,
+        ]);
+        $scenario['invoice']->update(['supplier_id' => $otherSupplier->id]);
+
+        try {
+            app(PurchaseInvoiceMatchingService::class)->allocate(
+                $scenario['invoiceItem']->id,
+                $scenario['poItem']->id,
+                $scenario['grItem']->id,
+                '1.000000',
+                '100.0000',
+            );
+            self::fail('Expected supplier mismatch to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('three_way_match_allocations', 0);
+        }
     }
 
     public function test_matching_rejects_invoice_currency_that_differs_from_purchase_order(): void
