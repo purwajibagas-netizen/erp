@@ -25,6 +25,8 @@ class SalesInvoiceSourceAllocationService
 
             $this->assertPositiveDecimal($quantity, 'quantity', 6);
             $this->assertNonNegativeDecimal($amount, 'amount', 4);
+            $this->assertDraftInvoice($invoice);
+            $this->assertInvoiceLineRemaining($invoiceItem, $quantity);
             $this->assertSameInvoiceLine($invoiceItem, $source->product_id, $source->variant_id, $source->unit_id);
 
             if ((int) $invoice->branch_id !== (int) $order->branch_id
@@ -64,6 +66,8 @@ class SalesInvoiceSourceAllocationService
 
             $this->assertPositiveDecimal($quantity, 'quantity', 6);
             $this->assertNonNegativeDecimal($amount, 'amount', 4);
+            $this->assertDraftInvoice($invoice);
+            $this->assertInvoiceLineRemaining($invoiceItem, $quantity);
 
             if ($delivery->status !== 'posted') {
                 throw ValidationException::withMessages(['source' => 'Only a posted Delivery Order can be invoiced.']);
@@ -98,6 +102,19 @@ class SalesInvoiceSourceAllocationService
                 'allocated_amount' => $amount,
             ]);
         }, 3);
+    }
+
+    private function assertDraftInvoice(\App\Models\SalesInvoice $invoice): void
+    {
+        if ($invoice->status !== 'draft') {
+            throw ValidationException::withMessages(['invoice' => 'Source allocations can only be changed while the invoice is draft.']);
+        }
+    }
+
+    private function assertInvoiceLineRemaining(SalesInvoiceItem $invoiceItem, string $quantity): void
+    {
+        $allocated = $invoiceItem->sourceAllocations()->sum('allocated_qty');
+        $this->assertWithinRemaining((string) $invoiceItem->qty, (string) $allocated, $quantity, 'Sales Invoice line');
     }
 
     private function assertSameInvoiceLine(
