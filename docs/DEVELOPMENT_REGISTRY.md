@@ -663,3 +663,12 @@ Every source submodule above must eventually be split into independently traceab
 - Added feature assertions for customer receipt allocation and supplier payment allocation, including rejection when exceeding invoice outstanding. Tests prepared but not run.
 - Posting lifecycle, reversals/unallocation, FX conversion, realized FX, payment-to-cash-bank movement, journal generation, and AR/AP control-account reconciliation remain unimplemented. No automatic outstanding report endpoint/UI in this change.
 - No tests/build were run; frontend is unchanged for this change.
+
+
+### CHG-FIN-008 — AR/AP outstanding API and workspace
+- Added read-only `GET /api/v1/finance/ar/outstanding` and `GET /api/v1/finance/ap/outstanding` endpoints. Both require `finance.receipts-payments.view`, scope results to actor branch access, support branch/counterparty/date filters and pagination, and include invoice total, posted allocation total, and outstanding amount.
+- Outstanding calculations include allocations attached to posted receipts/payments only; only posted invoices with positive outstanding are returned. No FX conversion or base-currency aggregation is performed; displayed amounts remain in invoice currency.
+- Added AR/AP Outstanding tab in Finance workspace with customer/supplier invoice tables.
+- Extended `ReceiptPaymentApiTest` to assert outstanding after partial customer receipt and supplier payment allocations. Tests prepared but not run.
+- Static source review found literal escaped newline sequences in the two invoice model relation declarations, route declarations, and test imports from earlier allocation changes; these were corrected to actual line breaks in this change.
+- No tests/build were run; browser verification pending.
