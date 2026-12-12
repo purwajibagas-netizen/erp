@@ -185,12 +185,13 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
     </form>}
     <div className="data-table-wrap">
       <h3>Riwayat penerimaan</h3>
-      <table className="data-table"><thead><tr><th>Nomor GR</th><th>Purchase Order</th><th>Gudang</th><th>Tanggal</th><th>Status</th></tr></thead>
+      <table className="data-table"><thead><tr><th>Nomor GR</th><th>Purchase Order</th><th>Gudang</th><th>Tanggal</th><th>Serial</th><th>Status</th></tr></thead>
         <tbody>{receipts.map((receipt, index) => <tr key={String(receipt.id ?? index)}>
           <td>{String(receipt.document_no ?? '—')}</td>
           <td>{String((receipt.purchase_order as Row | undefined)?.document_no ?? '—')}</td>
           <td>{String((receipt.warehouse as Row | undefined)?.name ?? '—')}</td>
           <td>{String(receipt.received_at ?? '—')}</td>
+          <td>{(Array.isArray(receipt.items) ? receipt.items as Row[] : []).flatMap(item => Array.isArray(item.serial_links) ? (item.serial_links as Row[]).map(link => String(((link.serial as Row | undefined)?.serial_no) ?? '')) : []).filter(Boolean).join(', ') || '—'}</td>
           <td>{String(receipt.status ?? '—')}</td>
         </tr>)}</tbody>
       </table>
