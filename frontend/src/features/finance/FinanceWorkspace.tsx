@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { api } from '../../lib/api/client'
+
+type User = { permissions: string[]; is_super_admin: boolean }
+type Row = Record<string, unknown> & { id: number }
+type PageData = { data?: Row[]; meta?: { pagination?: { current_page: number; last_page: number; total: number } } }
+type FormValues = Record<string, string>
+
+const blank = (keys: string[]) => Object.fromEntries(keys.map(key => [key, ''])) as FormValues
+const money = (value: unknown) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(value ?? 0))
+const text = (value: unknown) => value === null || value === undefined || value === '' ? '—' : String(value)
+
+export function FinanceWorkspace({ user }: { user: User }) {
+  const canViewCash = user.is_super_admin || user.permissions.includes('finance.cash-bank.view')
+  const canManageCash = user.is_super_admin || user.permissions.includes('finance.cash-bank.manage')
+  const canViewRecon = user.is_super_admin || user.permissions.includes('finance.bank-reconciliation.view')
+  const canManageRecon = user.is_super_admin || user.permissions.includes('finance.bank-reconciliation.manage')
+  const canViewReceipts = user.is_super_admin || user.permissions.includes('finance.receipts-payments.view')
+  const canManageReceipts = user.is_super_admin || user.permissions.includes('finance.receipts-payments.manage')
+  const [tab, setTab] = useState(canViewCash ? 'cash' : canViewReceipts ? 'receipts' : 'reconciliation')
+  const [accounts, setAccounts] = useState<Row[]>([])
+  const [transactions, setTransactions] = useState<Row[]>([])
+  const [transfers, setTransfers] = useState<Row[]>([])
+  const [reconciliations, setReconciliations] = useState<Row[]>([])
+  const [receipts, setReceipts] = useState<Row[]>([])
+  const [payments, setPayments] = useState<Row[]>([])
+  const [methods, setMethods] = useState<Row[]>([])
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [accountForm, setAccountForm] = useState(blank(['code','name','account_type','branch_id','currency_id','gl_account_id']))
+  const [transactionForm, setTransactionForm] = useState(blank(['transaction_no','account_id','transaction_type','transaction_date','currency_id','amount','base_amount','status']))
+  const [transferForm, setTransferForm] = useState(blank(['transfer_no','from_account_id','to_account_id','transfer_date','currency_id','amount','fee_amount','status']))
+  const [reconForm, setReconForm] = useState(blank(['account_id','statement_start','statement_end','opening_balance','closing_balance','status']))
+  const [receiptForm, setReceiptForm] = useState(blank(['document_no','branch_id','customer_id','receipt_date','payment_method_id','cash_bank_account_id','currency_id','amount','reference_no']))
+  const [paymentForm, setPaymentForm] = useState(blank(['document_no','branch_id','supplier_id','payment_date','payment_method_id','cash_bank_account_id','currency_id','amount','reference_no']))
+  const [methodForm, setMethodForm] = useState(blank(['code','name','method_type']))
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('')
+    try {
+      const requests: Promise<unknown>[] = []
+      if (canViewCash) requests.push(api('/api/v1/finance/cash-bank/accounts').then(r => setAccounts((r.data as Row[]) ?? [])))
+      if (canViewCash) requests.push(api('/api/v1/finance/cash-bank/transactions').then(r => setTransactions((r.data as Row[]) ?? [])))
+      if (canViewCash) requests.push(api('/api/v1/finance/bank-transfers').then(r => setTransfers((r.data as Row[]) ?? [])))
+      if (canViewRecon) requests.push(api('/api/v1/finance/bank-reconciliations').then(r => setReconciliations((r.data as Row[]) ?? [])))
+      if (canViewReceipts) {
+        requests.push(api('/api/v1/finance/customer-receipts').then(r => setReceipts((r.data as Row[]) ?? [])))
+        requests.push(api('/api/v1/finance/supplier-payments').then(r => setPayments((r.data as Row[]) ?? [])))
+        requests.push(api('/api/v1/finance/payment-methods').then(r => setMethods((r.data as Row[]) ?? [])))
+      }
+      await Promise.all(requests)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data keuangan.') }
+    finally { setLoading(false) }
+  }, [canViewCash, canViewRecon, canViewReceipts])
+
+  useEffect(() => { void load() }, [load])
+
+  async function submit(event: FormEvent<HTMLFormElement>, path: string, values: FormValues, reset: (value: FormValues) => void, keys: string[]) {
+    event.preventDefault(); setSaving(true); setError(''); setNotice('')
+    try {
+      const payload = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim() === '' ? undefined : value]))
+      await api(path, { method: 'POST', body: JSON.stringify(payload) })
+      reset(blank(keys)); setNotice('Data berhasil disimpan.'); await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data.') }
+    finally { setSaving(false) }
+  }
+
+  if (!canViewCash && !canViewRecon && !canViewReceipts) return <section className="workspace-card"><h2>Akses tidak tersedia</h2><p>Akun ini tidak memiliki izin untuk mengakses modul Finance.</p></section>
+
+  const tabs = [
+    ...(canViewCash ? [{ id: 'cash', label: 'Kas & Bank' }, { id: 'transfers', label: 'Transfer Bank' }] : []),
+    ...(canViewRecon ? [{ id: 'reconciliation', label: 'Rekonsiliasi' }] : []),
+    ...(canViewReceipts ? [{ id: 'receipts', label: 'Penerimaan & Pembayaran' }] : []),
+  ]
+  const field = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, type = 'text', required = true) => <label key={key}>{label}<input type={type} required={required} value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })} /></label>
+  const selectField = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, options: Row[], optionLabel: (row: Row) => string) => <label key={key}>{label}<select required value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })}><option value="">Pilih</option>{options.map(row => <option key={row.id} value={row.id}>{optionLabel(row)}</option>)}</select></label>
+  const formActions = <div className="form-actions"><button className="primary-button" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan draft/data'}</button></div>
+
+  return <div className="finance-workspace">
+    <section className="workspace-card">
+      <div className="workspace-toolbar"><div><h2>Finance</h2><p>Pengelolaan akun kas/bank, transaksi, transfer, rekonsiliasi, penerimaan pelanggan, dan pembayaran supplier.</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>{loading ? 'Memuat...' : 'Muat ulang'}</button></div>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      {notice && <div className="form-notice" role="status">{notice}</div>}
+      <div className="workspace-tabs" role="tablist" aria-label="Area Finance">{tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'workspace-tab active' : 'workspace-tab'} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
+    </section>
+
+    {tab === 'cash' && canViewCash && <>
+      <section className="workspace-card"><h3>Akun Kas & Bank</h3>
+        <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Cabang</th><th>Mata uang</th><th>Akun GL</th><th>Status</th></tr></thead><tbody>{accounts.map(row => <tr key={row.id}><td>{text(row.code)}</td><td>{text(row.name)}</td><td>{text(row.account_type)}</td><td>{text((row.branch as Row | null)?.name)}</td><td>{text((row.currency as Row | null)?.code)}</td><td>{text((row.gl_account as Row | null)?.account_code)}</td><td>{row.is_active ? 'Aktif' : 'Nonaktif'}</td></tr>)}</tbody></table>{accounts.length === 0 && <p className="empty-table">Belum ada akun kas/bank.</p>}</div>
+        {canManageCash && <form className="data-form compact-form" onSubmit={event => void submit(event,'/api/v1/finance/cash-bank/accounts',accountForm,setAccountForm,['code','name','account_type','branch_id','currency_id','gl_account_id'])}><h3>Tambah akun kas/bank</h3>{field('Kode','code',accountForm,setAccountForm)}{field('Nama','name',accountForm,setAccountForm)}{field('Jenis akun','account_type',accountForm,setAccountForm)}{field('ID cabang (opsional)','branch_id',accountForm,setAccountForm,'number',false)}{field('ID mata uang','currency_id',accountForm,setAccountForm,'number')}{field('ID akun GL','gl_account_id',accountForm,setAccountForm,'number')}{formActions}<p className="field-hint">ID master diisi dari data cabang, mata uang, dan Chart of Accounts yang sudah terdaftar.</p></form>}
+      </section>
+      <section className="workspace-card"><h3>Transaksi Kas & Bank</h3>
+        <div className="data-table-wrap"><table className="data-table"><thead><tr><th>No. transaksi</th><th>Tanggal</th><th>Akun</th><th>Jenis</th><th>Mata uang</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>{transactions.map(row => <tr key={row.id}><td>{text(row.transaction_no)}</td><td>{text(row.transaction_date)}</td><td>{text((row.account as Row | null)?.code)}</td><td>{text(row.transaction_type)}</td><td>{text((row.currency as Row | null)?.code)}</td><td>{money(row.amount)}</td><td>{text(row.status)}</td></tr>)}</tbody></table>{transactions.length === 0 && <p className="empty-table">Belum ada transaksi kas/bank.</p>}</div>
+        {canManageCash && <form className="data-form compact-form" onSubmit={event => void submit(event,'/api/v1/finance/cash-bank/transactions',transactionForm,setTransactionForm,['transaction_no','account_id','transaction_type','transaction_date','currency_id','amount','base_amount','status'])}><h3>Catat transaksi kas/bank</h3>{field('Nomor transaksi','transaction_no',transactionForm,setTransactionForm)}{selectField('Akun kas/bank','account_id',transactionForm,setTransactionForm,accounts,row=>String(row.code)+' — '+String(row.name))}{field('Jenis transaksi','transaction_type',transactionForm,setTransactionForm)}{field('Tanggal','transaction_date',transactionForm,setTransactionForm,'date')}{field('ID mata uang','currency_id',transactionForm,setTransactionForm,'number')}{field('Jumlah transaksi','amount',transactionForm,setTransactionForm,'number')}{field('Jumlah base currency','base_amount',transactionForm,setTransactionForm,'number')}{field('Status','status',transactionForm,setTransactionForm)}{formActions}<p className="field-hint">Status, base amount, dan exchange rate mengikuti nilai yang dimasukkan serta validasi API; belum ada proses posting jurnal otomatis.</p></form>}
+      </section>
+    </>}
+
+    {tab === 'transfers' && canViewCash && <section className="workspace-card"><h3>Transfer Antar Akun</h3>
+      <div className="data-table-wrap"><table className="data-table"><thead><tr><th>No. transfer</th><th>Tanggal</th><th>Dari</th><th>Ke</th><th>Mata uang</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>{transfers.map(row => <tr key={row.id}><td>{text(row.transfer_no)}</td><td>{text(row.transfer_date)}</td><td>{text((row.from_account as Row | null)?.code)}</td><td>{text((row.to_account as Row | null)?.code)}</td><td>{text((row.currency as Row | null)?.code)}</td><td>{money(row.amount)}</td><td>{text(row.status)}</td></tr>)}</tbody></table>{transfers.length === 0 && <p className="empty-table">Belum ada transfer.</p>}</div>
+      {canManageCash && <form className="data-form compact-form" onSubmit={event => void submit(event,'/api/v1/finance/bank-transfers',transferForm,setTransferForm,['transfer_no','from_account_id','to_account_id','transfer_date','currency_id','amount','fee_amount','status'])}><h3>Buat transfer</h3>{field('Nomor transfer','transfer_no',transferForm,setTransferForm)}{selectField('Akun sumber','from_account_id',transferForm,setTransferForm,accounts,row=>String(row.code)+' — '+String(row.name))}{selectField('Akun tujuan','to_account_id',transferForm,setTransferForm,accounts,row=>String(row.code)+' — '+String(row.name))}{field('Tanggal transfer','transfer_date',transferForm,setTransferForm,'date')}{field('ID mata uang','currency_id',transferForm,setTransferForm,'number')}{field('Jumlah','amount',transferForm,setTransferForm,'number')}{field('Biaya (opsional)','fee_amount',transferForm,setTransferForm,'number',false)}{field('Status','status',transferForm,setTransferForm)}{formActions}<p className="field-hint">Endpoint saat ini mencatat header transfer; belum memindahkan saldo atau membuat jurnal.</p></form>}
+    </section>}
+
+    {tab === 'reconciliation' && canViewRecon && <section className="workspace-card"><h3>Rekonsiliasi Bank</h3>
+      <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Akun</th><th>Periode</th><th>Saldo awal</th><th>Saldo akhir</th><th>Status</th><th>Baris</th></tr></thead><tbody>{reconciliations.map(row => <tr key={row.id}><td>{text((row.account as Row | null)?.code)}</td><td>{text(row.statement_start)} – {text(row.statement_end)}</td><td>{money(row.opening_balance)}</td><td>{money(row.closing_balance)}</td><td>{text(row.status)}</td><td>{Array.isArray(row.lines) ? row.lines.length : 0}</td></tr>)}</tbody></table>{reconciliations.length === 0 && <p className="empty-table">Belum ada rekonsiliasi bank.</p>}</div>
+      {canManageRecon && <form className="data-form compact-form" onSubmit={event => void submit(event,'/api/v1/finance/bank-reconciliations',reconForm,setReconForm,['account_id','statement_start','statement_end','opening_balance','closing_balance','status'])}><h3>Buat rekonsiliasi</h3>{selectField('Akun kas/bank','account_id',reconForm,setReconForm,accounts,row=>String(row.code)+' — '+String(row.name))}{field('Tanggal awal','statement_start',reconForm,setReconForm,'date')}{field('Tanggal akhir','statement_end',reconForm,setReconForm,'date')}{field('Saldo awal rekening koran','opening_balance',reconForm,setReconForm,'number')}{field('Saldo akhir rekening koran','closing_balance',reconForm,setReconForm,'number')}{field('Status','status',reconForm,setReconForm)}{formActions}<p className="field-hint">Pembuatan header rekonsiliasi tersedia. Pencocokan baris dan penyelesaian rekonsiliasi belum diaktifkan di formulir ini.</p></form>}
+    </section>}
+
+    {tab === 'receipts' && canViewReceipts && <>
+      <section className="workspace-card"><h3>Metode Pembayaran</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Status</th></tr></thead><tbody>{methods.map(row=><tr key={row.id}><td>{text(row.code)}</td><td>{text(row.name)}</td><td>{text(row.method_type)}</td><td>{row.is_active?'Aktif':'Nonaktif'}</td></tr>)}</tbody></table>{methods.length===0&&<p className="empty-table">Belum ada metode pembayaran aktif.</p>}</div>
+      {canManageReceipts&&<form className="data-form compact-form" onSubmit={event=>void submit(event,'/api/v1/finance/payment-methods',methodForm,setMethodForm,['code','name','method_type'])}><h3>Tambah metode pembayaran</h3>{field('Kode','code',methodForm,setMethodForm)}{field('Nama','name',methodForm,setMethodForm)}{field('Jenis metode','method_type',methodForm,setMethodForm)}{formActions}</form>}</section>
+      <section className="workspace-card"><h3>Customer Receipt</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Cabang</th><th>Metode</th><th>Akun</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>{receipts.map(row=><tr key={row.id}><td>{text(row.document_no)}</td><td>{text(row.receipt_date)}</td><td>{text((row.customer as Row|null)?.name)}</td><td>{text((row.branch as Row|null)?.code)}</td><td>{text((row.payment_method as Row|null)?.name)}</td><td>{text((row.cash_bank_account as Row|null)?.code)}</td><td>{money(row.amount)}</td><td>{text(row.status)}</td></tr>)}</tbody></table>{receipts.length===0&&<p className="empty-table">Belum ada customer receipt.</p>}</div>
+      {canManageReceipts&&<form className="data-form compact-form" onSubmit={event=>void submit(event,'/api/v1/finance/customer-receipts',receiptForm,setReceiptForm,['document_no','branch_id','customer_id','receipt_date','payment_method_id','cash_bank_account_id','currency_id','amount','reference_no'])}><h3>Buat customer receipt (draft)</h3>{field('Nomor dokumen','document_no',receiptForm,setReceiptForm)}{field('ID cabang','branch_id',receiptForm,setReceiptForm,'number')}{field('ID pelanggan','customer_id',receiptForm,setReceiptForm,'number')}{field('Tanggal receipt','receipt_date',receiptForm,setReceiptForm,'date')}{selectField('Metode pembayaran','payment_method_id',receiptForm,setReceiptForm,methods,row=>String(row.name))}{selectField('Akun kas/bank','cash_bank_account_id',receiptForm,setReceiptForm,accounts,row=>String(row.code)+' — '+String(row.name))}{field('ID mata uang','currency_id',receiptForm,setReceiptForm,'number')}{field('Jumlah','amount',receiptForm,setReceiptForm,'number')}{field('Referensi (opsional)','reference_no',receiptForm,setReceiptForm,'text',false)}{formActions}</form>}</section>
+      <section className="workspace-card"><h3>Supplier Payment</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Cabang</th><th>Metode</th><th>Akun</th><th>Jumlah</th><th>Status</th></tr></thead><tbody>{payments.map(row=><tr key={row.id}><td>{text(row.document_no)}</td><td>{text(row.payment_date)}</td><td>{text((row.supplier as Row|null)?.name)}</td><td>{text((row.branch as Row|null)?.code)}</td><td>{text((row.payment_method as Row|null)?.name)}</td><td>{text((row.cash_bank_account as Row|null)?.code)}</td><td>{money(row.amount)}</td><td>{text(row.status)}</td></tr>)}</tbody></table>{payments.length===0&&<p className="empty-table">Belum ada supplier payment.</p>}</div>
+      {canManageReceipts&&<form className="data-form compact-form" onSubmit={event=>void submit(event,'/api/v1/finance/supplier-payments',paymentForm,setPaymentForm,['document_no','branch_id','supplier_id','payment_date','payment_method_id','cash_bank_account_id','currency_id','amount','reference_no'])}><h3>Buat supplier payment (draft)</h3>{field('Nomor dokumen','document_no',paymentForm,setPaymentForm)}{field('ID cabang','branch_id',paymentForm,setPaymentForm,'number')}{field('ID supplier','supplier_id',paymentForm,setPaymentForm,'number')}{field('Tanggal payment','payment_date',paymentForm,setPaymentForm,'date')}{selectField('Metode pembayaran','payment_method_id',paymentForm,setPaymentForm,methods,row=>String(row.name))}{selectField('Akun kas/bank','cash_bank_account_id',paymentForm,setPaymentForm,accounts,row=>String(row.code)+' — '+String(row.name))}{field('ID mata uang','currency_id',paymentForm,setPaymentForm,'number')}{field('Jumlah','amount',paymentForm,setPaymentForm,'number')}{field('Referensi (opsional)','reference_no',paymentForm,setPaymentForm,'text',false)}{formActions}</form>}</section>
+    </>}
+  </div>
+}
