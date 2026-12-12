@@ -2,6 +2,15 @@
 
 All material repository changes are recorded here. This log does not replace the detailed Development Registry.
 
+## 2026-12-13
+
+### CHG-ACC-006 — Chart of Accounts server-side search
+- Added optional server-side search by account code or account name to the existing Chart of Accounts list API, retaining authorization, sort order, parent relation data, and pagination metadata.
+- Added the corresponding Accounting workspace search form, reset action, and distinct no-result message. The frontend requests filtered pages from the backend instead of filtering only the current page in memory.
+- Added a feature regression test for both code and name matching.
+- No database schema or accounting business policy changed.
+- Verification status: test prepared but **not executed**; frontend lint/build and browser integration were not run. No GitHub Actions workflow was triggered.
+
 ## 2026-12-12
 
 ### CHG-SO-002 — Sales and Purchasing draft maintenance
