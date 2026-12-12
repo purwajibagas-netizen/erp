@@ -12,6 +12,7 @@ use App\Models\PurchaseOrderItem;
 use App\Models\StockBalance;
 use App\Models\StockLedger;
 use App\Models\Warehouse;
+use App\Services\Inventory\StockDimensionService;
 use App\Support\DecimalAmount;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -106,28 +107,45 @@ class GoodsReceiptController extends Controller
                     'qty_received' => $quantity,
                 ]);
 
-                $balance = StockBalance::query()->where('warehouse_id', $warehouse->id)
-                    ->where('product_id', $product->id)->where('variant_key', 0)->lockForUpdate()->first();
+                $dimension = app(StockDimensionService::class)->getOrCreate(
+                    $warehouse,
+                    $product->id,
+                    null,
+                    (int) $request->user()->id,
+                );
+                $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                 if (!$balance) {
                     $balance = StockBalance::query()->create([
-                        'warehouse_id' => $warehouse->id, 'product_id' => $product->id,
-                        'variant_id' => null, 'variant_key' => 0, 'on_hand' => '0.000000',
+                        'stock_dimension_id' => $dimension->id,
+                        'warehouse_id' => $warehouse->id,
+                        'product_id' => $product->id,
+                        'variant_id' => null,
+                        'variant_key' => 0,
+                        'on_hand' => '0.000000',
                     ]);
                 }
                 $balance->increment('on_hand', $quantity);
 
+                $eventId = (string) Str::uuid();
                 StockLedger::query()->create([
-                    'event_id' => (string) Str::uuid(),
+                    'event_id' => $eventId,
+                    'transaction_uuid' => $eventId,
+                    'branch_id' => $order->branch_id,
+                    'stock_dimension_id' => $dimension->id,
                     'warehouse_id' => $warehouse->id,
                     'product_id' => $product->id,
                     'variant_id' => null,
                     'movement_type' => 'goods_receipt',
                     'quantity_delta' => $quantity,
+                    'qty_in' => $quantity,
+                    'qty_out' => '0.000000',
                     'source_type' => 'goods_receipt',
                     'source_reference' => $receipt->document_no,
                     'reason' => 'Penerimaan dari Purchase Order '.$order->document_no,
                     'created_by' => $request->user()->id,
                     'occurred_at' => $data['received_at'],
+                    'transaction_date' => $data['received_at'],
+                    'posted_at' => now(),
                 ]);
             }
 
