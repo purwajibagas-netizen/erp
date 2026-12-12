@@ -415,3 +415,13 @@ Every source submodule above must eventually be split into independently traceab
 - Updated Inventory feature fixtures to create balances through the canonical dimension service and added batch/serial dimension regression coverage.
 - Migration rollback now removes foreign keys and dependent indexes in a deliberate order so SQLite and MariaDB can reverse the schema safely.
 - Verification: CI run `48905352644` passed all jobs. MariaDB 10.11 suite: 90 tests passed (613 assertions), including the Inventory and concurrency regressions; Laravel 13 and React/TypeScript checks also passed.
+
+
+### CHG-ACC-001 — Finance & Accounting: Chart of Accounts foundation
+
+- Added additive `chart_of_accounts` schema with unique account code, parent hierarchy FK, account name/type/normal balance, control-account and active flags, timestamps, and indexes.
+- Added `ChartOfAccount` model and protected list/create/update API at `/api/v1/accounting/chart-of-accounts`.
+- Added granular `accounting.coa.view` and `accounting.coa.manage` permissions and feature tests for CRUD, duplicate account code, hierarchy cycle prevention, and authorization.
+- This is a master-data foundation only. Journal entries/posting, accounting mappings, reports, base-currency conversion, and frontend workspace remain outstanding.
+- The source dictionary does not define allowed values for account_type/normal_balance; validation intentionally does not invent enumerations. Employee-based actor audit FK is deferred until employee identity exists; it must not be replaced with users.id.
+- Verification status: tests added, execution/CI pending. Do not mark the COA feature completed until CI, MariaDB, and browser acceptance pass.
