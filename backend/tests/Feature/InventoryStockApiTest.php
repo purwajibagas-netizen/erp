@@ -70,7 +70,7 @@ class InventoryStockApiTest extends TestCase
             'qty_in_transit' => '2.000000',
         ]);
 
-        \Illuminate\Support\\Facades\\DB::table('stock_reservations')->insert([
+        \Illuminate\Support\Facades\DB::table('stock_reservations')->insert([
             'reservation_no' => 'RSV-RECON-001',
             'branch_id' => $refs['branch']->id,
             'warehouse_id' => $refs['warehouse']->id,
@@ -90,8 +90,8 @@ class InventoryStockApiTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        $eventId = (string) \Illuminate\Support\\Str::uuid();
-        \Illuminate\Support\\Facades\\DB::table('stock_ledger')->insert([
+        $eventId = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\DB::table('stock_ledger')->insert([
             'event_id' => $eventId,
             'branch_id' => $refs['branch']->id,
             'stock_dimension_id' => $balance->stock_dimension_id,
