@@ -19,9 +19,10 @@ All material repository changes are recorded here. This log does not replace the
 - Linked stock balances, stock reservations and stock ledger rows to stock_dimension_id. Stock balances now use dimension uniqueness and include quarantine/damaged quantities; stock ledger includes branch, unique transaction UUID, qty_in/qty_out, source document/line identifiers, transaction/posted timestamps and nullable cost columns.
 - Updated manual adjustment, reservation, Goods Receipt, Delivery Order and Stock Transfer posting to resolve and persist canonical dimensions. Tracked products remain blocked in posting workflows until batch/serial data is carried end-to-end; the schema foundation alone is not considered operational batch/serial support.
 - Enforced append-only behavior at the StockLedger Eloquent model boundary. Available quantity excludes quarantine, damaged and reserved stock; in-transit remains separate.
-- Updated Inventory Workspace to display location, batch, serial, quarantine and damaged values and to show qty_in/qty_out in the ledger.
+- Added GET/POST inventory APIs for batches, serial numbers and warehouse locations. Batch creation validates tracking type and expiry-required configuration; serial creation validates product and batch ownership; location access is scoped to warehouse access. All writes use idempotency middleware.
+- Added Inventory Workspace forms and recent-record lists for batch, serial and warehouse-location master data. Tracked-product movements remain blocked until the complete receiving, reservation, transfer and delivery lifecycle can carry these identifiers and update serial status atomically.
 - DEC-001 remains open. unit_cost and total_cost are nullable; no FIFO or Moving Weighted Average costing behavior was invented.
-- Verification: CI run 48905516908 passed all jobs. Laravel 13: 82 passed / 505 assertions; MariaDB 10.11: 90 passed / 613 assertions; React lint and production build passed.
+- Verification: CI run 48906429487 passed all jobs. Laravel 13: 86 passed / 533 assertions; MariaDB 10.11 suite passed; React lint and production build passed.
 - Remaining acceptance gates: batch/serial receipt, reservation, transfer and delivery workflows; Stock Opname; ledger-to-balance reconciliation; valuation/cost adjustment; warehouse picking/packing/tasks; browser E2E and UAT.
 
 ## 2026-12-11
