@@ -453,3 +453,15 @@ Every source submodule above must eventually be split into independently traceab
 - Branch-level visibility and access checks are applied to branch-specific journals.
 - Scope boundaries: automatic source-document journal generation/idempotency links, approval workflow integration, journal number sequencing, foreign-currency conversion/base-currency policy, ledger/reporting, and UI workspace remain outstanding. Currency and exchange-rate inputs are retained as metadata only; no FX calculation is inferred.
 - Verification status: tests added but not executed in this environment; CI and MariaDB verification pending.
+
+
+### CHG-FIN-001 — Cash & Bank foundation
+
+- Added cash_bank_accounts, cash_bank_transactions, bank_transfers, bank_reconciliations, and bank_reconciliation_lines using the physical dictionary fields in the master ERP specification.
+- Added Eloquent models and protected APIs to list/create cash-bank accounts, append cash-bank ledger transactions, create/list transfer headers, create/list reconciliation headers with statement lines, and update a reconciliation line's match assignment/status.
+- Cash-bank account records reference branch, currency, and GL control account. Account creation rejects inactive GL accounts. Branch visibility is scoped for non-super-admin users.
+- Transaction creation validates active account and matching account currency. Transfer creation locks both accounts in a DB transaction, rejects same-account transfers, inactive accounts, and cross-currency transfers. Transfer header creation does not yet create ledger movements or journals; status lifecycle is intentionally not inferred.
+- Reconciliation matching records statement-to-ledger matching metadata without updating the underlying cash-bank transaction. Statement dates and linked transaction account/date ranges are validated.
+- Added granular finance.cash-bank and finance.bank-reconciliation permissions and feature tests for account, transaction, transfer, reconciliation creation and authorization.
+- Scope boundaries: customer receipts, supplier payments, payment allocation, automatic journal integration, bank statement import, reconciliation completion/balance algorithm, transfer posting/ledger pair, document sequence, FX policy, and frontend remain outstanding.
+- Verification status: tests added but not executed; no current CI or MariaDB verification has been recorded.
