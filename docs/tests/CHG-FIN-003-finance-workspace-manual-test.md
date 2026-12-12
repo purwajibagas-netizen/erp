@@ -83,3 +83,13 @@ Automated frontend test framework is not configured in `frontend/package.json`; 
 - [ ] Allocation is rejected when it exceeds invoice outstanding.
 - [ ] Repeated partial allocations for the same payment/invoice pair accumulate without creating duplicate pair rows.
 - [ ] Actor must have branch access to both payment and invoice.
+
+
+## AR/AP Outstanding
+- [ ] AR Outstanding shows only posted Sales Invoices with positive outstanding.
+- [ ] AP Outstanding shows only posted Purchase Invoices with positive outstanding.
+- [ ] Allocated totals include allocations linked to posted receipts/payments only.
+- [ ] Outstanding equals invoice grand total less posted allocation total at invoice currency precision.
+- [ ] Users only see invoices in branches they can access.
+- [ ] Branch and customer/supplier filters constrain results; pagination respects the requested page size.
+- [ ] Fully allocated invoices are omitted; partially allocated invoices remain visible.
