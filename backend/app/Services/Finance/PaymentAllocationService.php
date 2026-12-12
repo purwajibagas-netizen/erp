@@ -39,6 +39,17 @@ class PaymentAllocationService
                 throw ValidationException::withMessages(['allocated_amount' => ['Alokasi melebihi outstanding Sales Invoice.']]);
             }
 
+            $allocation = CustomerReceiptAllocation::query()
+                ->where('customer_receipt_id', $receipt->id)
+                ->where('sales_invoice_id', $invoice->id)
+                ->lockForUpdate()
+                ->first();
+            if ($allocation) {
+                $allocation->allocated_amount = bcadd((string) $allocation->allocated_amount, $amount, 4);
+                $allocation->save();
+                return $allocation;
+            }
+
             return CustomerReceiptAllocation::query()->create([
                 'customer_receipt_id' => $receipt->id,
                 'sales_invoice_id' => $invoice->id,
@@ -71,6 +82,17 @@ class PaymentAllocationService
             }
             if (bccomp($amount, $invoiceOutstanding, 4) > 0) {
                 throw ValidationException::withMessages(['allocated_amount' => ['Alokasi melebihi outstanding Purchase Invoice.']]);
+            }
+
+            $allocation = SupplierPaymentAllocation::query()
+                ->where('supplier_payment_id', $payment->id)
+                ->where('purchase_invoice_id', $invoice->id)
+                ->lockForUpdate()
+                ->first();
+            if ($allocation) {
+                $allocation->allocated_amount = bcadd((string) $allocation->allocated_amount, $amount, 4);
+                $allocation->save();
+                return $allocation;
             }
 
             return SupplierPaymentAllocation::query()->create([
