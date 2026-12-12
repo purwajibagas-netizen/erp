@@ -17,12 +17,20 @@ class PurchaseInvoiceMatchingController extends Controller
     {
         Gate::authorize('purchasing.invoices.view');
 
+        $filters = $request->validate([
+            'status' => ['sometimes', 'string', 'max:24'],
+            'supplier_id' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
         $query = PurchaseInvoice::query()
             ->with([
                 'branch:id,code,name',
                 'supplier:id,code,name',
                 'currency:id,code',
                 'items.product:id,code,name',
+                'items.unit:id,code,name',
+                'items.unit:id,code,name',
                 'items.matchAllocations.purchaseOrderItem.purchaseOrder:id,document_no',
                 'items.matchAllocations.goodsReceiptItem.goodsReceipt:id,document_no,status',
                 'matchDisputes',
@@ -32,15 +40,15 @@ class PurchaseInvoiceMatchingController extends Controller
             $query->whereIn('branch_id', $request->user()->branchAccess()->select('branches.id'));
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if (isset($filters['status'])) {
+            $query->where('status', $filters['status']);
         }
-        if ($request->filled('supplier_id')) {
-            $query->where('supplier_id', $request->integer('supplier_id'));
+        if (isset($filters['supplier_id'])) {
+            $query->where('supplier_id', $filters['supplier_id']);
         }
 
         $rows = $query->orderByDesc('invoice_date')->orderByDesc('id')
-            ->paginate(min(max($request->integer('per_page', 25), 1), 100));
+            ->paginate($filters['per_page'] ?? 25);
 
         return response()->json([
             'success' => true,
