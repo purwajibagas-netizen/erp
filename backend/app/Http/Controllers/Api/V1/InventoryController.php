@@ -71,6 +71,7 @@ class InventoryController extends Controller
             ->join('products', 'products.id', '=', 'dimensions.product_id')
             ->whereIn('dimensions.warehouse_id', Warehouse::query()->visibleTo($request->user())->select('id'))
             ->select([
+                'dimensions.id as id',
                 'dimensions.id as stock_dimension_id',
                 'dimensions.branch_id',
                 'dimensions.warehouse_id',
