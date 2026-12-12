@@ -1,0 +1,89 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\CashBankAccount;
+use App\Models\ChartOfAccount;
+use App\Models\Currency;
+use App\Models\Customer;
+use App\Models\CustomerGroup;
+use App\Models\PaymentMethod;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Supplier;
+use App\Models\SupplierGroup;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ReceiptPaymentApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function actor(): User
+    {
+        $user = User::create(['name' => 'Finance Operator', 'email' => 'finance-operator@example.test', 'password' => 'StrongPassword!123']);
+        $role = Role::create(['code' => 'FINANCE-OP', 'name' => 'Finance Operator']);
+        foreach (['finance.receipts-payments.view', 'finance.receipts-payments.manage'] as $code) {
+            $permission = Permission::create(['code' => $code, 'name' => $code, 'module' => 'finance']);
+            $role->permissions()->attach($permission);
+        }
+        $user->roles()->attach($role, ['assigned_at' => now()]);
+        return $user;
+    }
+
+    public function test_customer_receipt_and_supplier_payment_draft_can_be_created(): void
+    {
+        $user = $this->actor();
+        $branch = \App\Models\Branch::query()->create(['code' => 'FIN-01', 'name' => 'Finance Branch']);
+        $user->branchAccess()->attach($branch, ['assigned_at' => now()]);
+        $currency = Currency::query()->create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 2]);
+        $customerGroup = CustomerGroup::query()->create(['code' => 'CG', 'name' => 'Customer']);
+        $supplierGroup = SupplierGroup::query()->create(['code' => 'SG', 'name' => 'Supplier']);
+        $customer = Customer::query()->create(['code' => 'C-01', 'name' => 'Customer A', 'customer_group_id' => $customerGroup->id]);
+        $supplier = Supplier::query()->create(['code' => 'S-01', 'name' => 'Supplier A', 'supplier_group_id' => $supplierGroup->id]);
+        $gl = ChartOfAccount::query()->create(['account_code' => '1000', 'account_name' => 'Cash', 'account_type' => 'asset', 'normal_balance' => 'debit']);
+        $account = CashBankAccount::query()->create(['branch_id' => $branch->id, 'code' => 'CASH-01', 'name' => 'Cash', 'account_type' => 'cash', 'currency_id' => $currency->id, 'gl_account_id' => $gl->id]);
+        $method = PaymentMethod::query()->create(['code' => 'TRANSFER', 'name' => 'Bank Transfer', 'method_type' => 'bank']);
+        $this->actingAs($user, 'web');
+
+        $this->postJson('/api/v1/finance/customer-receipts', [
+            'document_no' => 'CR-0001', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
+            'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $account->id,
+            'currency_id' => $currency->id, 'amount' => '150.0000',
+        ])->assertCreated()->assertJsonPath('data.status', 'draft');
+
+        $this->postJson('/api/v1/finance/supplier-payments', [
+            'document_no' => 'SP-0001', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+            'payment_date' => '2027-01-11', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $account->id,
+            'currency_id' => $currency->id, 'amount' => '75.0000',
+        ])->assertCreated()->assertJsonPath('data.status', 'draft');
+        $this->getJson('/api/v1/finance/customer-receipts')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/finance/supplier-payments')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_receipt_rejects_account_currency_mismatch(): void
+    {
+        $user = $this->actor();
+        $branch = \App\Models\Branch::query()->create(['code' => 'FIN-02', 'name' => 'Finance Branch 2']);
+        $user->branchAccess()->attach($branch, ['assigned_at' => now()]);
+        $currency = Currency::query()->create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 2]);
+        $otherCurrency = Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
+        $group = CustomerGroup::query()->create(['code' => 'CG2', 'name' => 'Customer']);
+        $customer = Customer::query()->create(['code' => 'C-02', 'name' => 'Customer B', 'customer_group_id' => $group->id]);
+        $gl = ChartOfAccount::query()->create(['account_code' => '1001', 'account_name' => 'Cash', 'account_type' => 'asset', 'normal_balance' => 'debit']);
+        $account = CashBankAccount::query()->create(['branch_id' => $branch->id, 'code' => 'CASH-02', 'name' => 'Cash', 'account_type' => 'cash', 'currency_id' => $currency->id, 'gl_account_id' => $gl->id]);
+        $method = PaymentMethod::query()->create(['code' => 'CASH', 'name' => 'Cash', 'method_type' => 'cash']);
+        $this->actingAs($user, 'web')->postJson('/api/v1/finance/customer-receipts', [
+            'document_no' => 'CR-0002', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
+            'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $account->id,
+            'currency_id' => $otherCurrency->id, 'amount' => '10.0000',
+        ])->assertUnprocessable();
+    }
+
+    public function test_receipt_payment_endpoints_require_permissions(): void
+    {
+        $user = User::create(['name' => 'No finance access', 'email' => 'no-finance@example.test', 'password' => 'StrongPassword!123']);
+        $this->actingAs($user, 'web')->getJson('/api/v1/finance/customer-receipts')->assertForbidden();
+    }
+}
