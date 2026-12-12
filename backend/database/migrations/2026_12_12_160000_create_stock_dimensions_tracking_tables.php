@@ -100,8 +100,9 @@ return new class extends Migration
 
         Schema::table('goods_receipt_items', function (Blueprint $table): void {
             $table->foreignId('batch_id')->nullable()->after('product_id')->constrained('batches');
+            $table->foreignId('serial_id')->nullable()->after('batch_id')->constrained('serial_numbers');
             $table->foreignId('stock_dimension_id')->nullable()->after('batch_id')->constrained('stock_dimensions');
-            $table->index(['batch_id', 'stock_dimension_id'], 'goods_receipt_items_stock_dimension_idx');
+            $table->index(['batch_id', 'serial_id', 'stock_dimension_id'], 'goods_receipt_items_stock_dimension_idx');
         });
 
         Schema::table('stock_reservations', function (Blueprint $table): void {
@@ -244,6 +245,7 @@ return new class extends Migration
         Schema::table('goods_receipt_items', function (Blueprint $table): void {
             $table->dropIndex('goods_receipt_items_stock_dimension_idx');
             $table->dropConstrainedForeignId('stock_dimension_id');
+            $table->dropConstrainedForeignId('serial_id');
             $table->dropConstrainedForeignId('batch_id');
         });
 
