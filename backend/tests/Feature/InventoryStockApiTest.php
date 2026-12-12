@@ -46,6 +46,38 @@ class InventoryStockApiTest extends TestCase
         return compact('user', 'branch', 'warehouse', 'product');
     }
 
+    public function test_reconciliation_reports_only_stock_dimension_balance_differences_without_mutating_stock(): void
+    {
+        $refs = $this->setupInventoryActor();
+
+        $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'inventory-reconcile-0001')
+            ->postJson('/api/v1/inventory/adjustments', [
+                'warehouse_id' => $refs['warehouse']->id,
+                'product_id' => $refs['product']->id,
+                'direction' => 'in',
+                'quantity' => '10.000000',
+                'reason' => 'Opening stock for reconciliation',
+            ])->assertCreated();
+
+        $this->getJson('/api/v1/inventory/reconciliation')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $balance = StockBalance::query()->firstOrFail();
+        $balance->update(['on_hand' => '9.000000']);
+
+        $response = $this->getJson('/api/v1/inventory/reconciliation')->assertOk();
+        $response->assertJsonCount(1, 'data');
+        $item = $response->json('data.0');
+
+        $this->assertSame($balance->stock_dimension_id, (int) $item['stock_dimension_id']);
+        $this->assertEquals(9.0, (float) $item['on_hand']);
+        $this->assertEquals(10.0, (float) $item['ledger_quantity']);
+        $this->assertEquals(-1.0, (float) $item['discrepancy']);
+        $this->assertSame(1, StockLedger::query()->count());
+        $this->assertDatabaseHas('stock_balances', ['id' => $balance->id, 'on_hand' => '9.000000']);
+    }
+
     public function test_adjustment_in_and_out_update_balance_and_append_ledger(): void
     {
         $refs = $this->setupInventoryActor();
