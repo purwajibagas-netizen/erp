@@ -159,20 +159,30 @@ class GoodsReceiptController extends Controller
                 /** @var Product $product */
                 $product = $entry['product'];
                 $line->increment('qty_received', $entry['quantity']);
+                $serialTracked = $product->tracking_type === 'serial';
+                $receiptItem = GoodsReceiptItem::query()->create([
+                    'goods_receipt_id' => $receipt->id,
+                    'purchase_order_item_id' => $line->id,
+                    'product_id' => $product->id,
+                    'unit_id' => $line->unit_id,
+                    'batch_id' => $serialTracked ? null : $entry['units'][0]['batch_id'],
+                    'stock_dimension_id' => $serialTracked ? null : $entry['units'][0]['dimension']->id,
+                    'qty_received' => $entry['quantity'],
+                ]);
 
                 foreach ($entry['units'] as $unit) {
                     /** @var \\App\\Models\\StockDimension $dimension */
                     $dimension = $unit['dimension'];
                     $quantity = $unit['quantity'];
-                    $receiptItem = GoodsReceiptItem::query()->create([
-                        'goods_receipt_id' => $receipt->id,
-                        'purchase_order_item_id' => $line->id,
-                        'product_id' => $product->id,
-                        'unit_id' => $line->unit_id,
-                        'batch_id' => $unit['batch_id'],
-                        'stock_dimension_id' => $dimension->id,
-                        'qty_received' => $quantity,
-                    ]);
+                    if ($unit['serial_id'] !== null) {
+                        DB::table('goods_receipt_item_serials')->insert([
+                            'goods_receipt_item_id' => $receiptItem->id,
+                            'serial_id' => $unit['serial_id'],
+                            'stock_dimension_id' => $dimension->id,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
                     $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                     if (!$balance) {
                         $balance = StockBalance::query()->create([
