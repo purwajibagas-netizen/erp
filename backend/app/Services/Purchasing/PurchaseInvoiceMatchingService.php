@@ -149,7 +149,7 @@ class PurchaseInvoiceMatchingService
     private function assertBcmathAvailable(): void
     {
         if (! extension_loaded('bcmath')) {
-            throw new RuntimeException('The BCMath PHP extension is required for exact ERP decimal matching.');
+            throw new \RuntimeException('The BCMath PHP extension is required for exact ERP decimal matching.');
         }
     }
 
