@@ -20,7 +20,12 @@ class ChartOfAccountController extends Controller
             ->orderBy('account_code')
             ->paginate(min(max((int) request('per_page', 50), 1), 100));
 
-        return $this->success($rows);
+        return $this->success($rows->items(), [
+            'current_page' => $rows->currentPage(),
+            'per_page' => $rows->perPage(),
+            'last_page' => $rows->lastPage(),
+            'total' => $rows->total(),
+        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -85,12 +90,15 @@ class ChartOfAccountController extends Controller
         return $ids;
     }
 
-    private function success(mixed $data, int $status = 200): JsonResponse
+    private function success(mixed $data, array $pagination = [], int $status = 200): JsonResponse
     {
         return response()->json([
             'success' => true,
             'data' => $data,
-            'meta' => ['timestamp' => now()->toISOString()],
+            'meta' => array_filter([
+                'pagination' => $pagination ?: null,
+                'timestamp' => now()->toISOString(),
+            ]),
         ], $status);
     }
 }
