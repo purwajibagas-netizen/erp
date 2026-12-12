@@ -18,9 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 class StockReservationService
 {
-    public function reserveSalesOrderLine(int $salesOrderId, int $salesOrderItemId, int $warehouseId, string $quantity, int $actorId): StockReservation
+    public function reserveSalesOrderLine(int $salesOrderId, int $salesOrderItemId, int $warehouseId, string $quantity, int $actorId, ?int $batchId = null): StockReservation
     {
-        return DB::transaction(function () use ($salesOrderId, $salesOrderItemId, $warehouseId, $quantity, $actorId): StockReservation {
+        return DB::transaction(function () use ($salesOrderId, $salesOrderItemId, $warehouseId, $quantity, $actorId, $batchId): StockReservation {
             $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($warehouseId);
             $order = SalesOrder::query()->lockForUpdate()->findOrFail($salesOrderId);
             $line = SalesOrderItem::query()->whereKey($salesOrderItemId)->where('sales_order_id', $order->id)->lockForUpdate()->firstOrFail();
@@ -29,8 +29,8 @@ class StockReservationService
             if (!$warehouse->is_active || !$warehouse->branch->is_active || (int) $warehouse->branch_id !== (int) $order->branch_id) {
                 throw ValidationException::withMessages(['warehouse_id' => 'Gudang harus aktif dan berada pada cabang Sales Order.']);
             }
-            if (!$product->is_active || !$product->is_stock_item || !$product->is_sellable || $product->tracking_type !== 'none') {
-                throw ValidationException::withMessages(['product_id' => 'Produk harus aktif, dapat dijual, merupakan item stok, dan belum menggunakan pelacakan batch/serial.']);
+            if (!$product->is_active || !$product->is_stock_item || !$product->is_sellable || $product->tracking_type === 'serial') {
+                throw ValidationException::withMessages(['product_id' => 'Produk harus aktif, dapat dijual dan merupakan item stok; pelacakan serial belum didukung pada reservasi.']);
             }
 
             $variantId = $line->variant_id;
@@ -43,6 +43,7 @@ class StockReservationService
                 $product->id,
                 $variantId,
                 $actorId,
+                batchId: $batchId,
             );
             $balance = StockBalance::query()
                 ->where('stock_dimension_id', $dimension->id)
@@ -61,7 +62,7 @@ class StockReservationService
                 throw ValidationException::withMessages(['quantity' => 'Kuantitas melebihi sisa Sales Order yang belum dipenuhi atau direservasi.']);
             }
 
-            $available = DecimalAmount::subtractQuantities((string) $balance->on_hand, (string) $balance->reserved_quantity);
+            $available = (string) $balance->available_quantity;
             if (DecimalAmount::compareQuantities($quantity, $available) > 0) {
                 throw ValidationException::withMessages(['quantity' => 'Stok tersedia tidak mencukupi. Backorder tidak diizinkan.']);
             }
@@ -135,7 +136,12 @@ class StockReservationService
             }
 
             $draftDeliveryAllocation = DeliveryOrderItem::query()
-                ->where('sales_order_item_id', $reservation->source_line_id)
+                ->where(function ($query) use ($reservation): void {
+                    $query->where('stock_reservation_id', $reservation->id)
+                        ->orWhere(function ($legacy) use ($reservation): void {
+                            $legacy->whereNull('stock_reservation_id')->where('sales_order_item_id', $reservation->source_line_id);
+                        });
+                })
                 ->whereHas('deliveryOrder', fn ($query) => $query->where('warehouse_id', $warehouse->id)->where('status', 'draft'))
                 ->sum('qty');
             $remainingAfterRelease = DecimalAmount::subtractQuantities($outstanding, $releaseQty);
