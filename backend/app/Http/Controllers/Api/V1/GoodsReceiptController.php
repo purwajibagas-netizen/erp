@@ -167,16 +167,23 @@ class GoodsReceiptController extends Controller
                 $serialTracked = $product->tracking_type === 'serial';
                 $receiptUnits = [];
                 if ($serialTracked) {
+                    $receiptItem = GoodsReceiptItem::query()->create([
+                        'goods_receipt_id' => $receipt->id,
+                        'purchase_order_item_id' => $line->id,
+                        'product_id' => $product->id,
+                        'unit_id' => $line->unit_id,
+                        'batch_id' => null,
+                        'serial_id' => count($entry['units']) === 1 ? $entry['units'][0]['serial_id'] : null,
+                        'stock_dimension_id' => null,
+                        'qty_received' => $entry['quantity'],
+                    ]);
                     foreach ($entry['units'] as $unit) {
-                        $receiptItem = GoodsReceiptItem::query()->create([
-                            'goods_receipt_id' => $receipt->id,
-                            'purchase_order_item_id' => $line->id,
-                            'product_id' => $product->id,
-                            'unit_id' => $line->unit_id,
-                            'batch_id' => $unit['dimension']->batch_id,
+                        DB::table('goods_receipt_item_serials')->insert([
+                            'goods_receipt_item_id' => $receiptItem->id,
                             'serial_id' => $unit['serial_id'],
                             'stock_dimension_id' => $unit['dimension']->id,
-                            'qty_received' => '1.000000',
+                            'created_at' => now(),
+                            'updated_at' => now(),
                         ]);
                         $receiptUnits[] = ['receipt_item' => $receiptItem, 'unit' => $unit];
                     }
