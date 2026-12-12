@@ -549,3 +549,9 @@ All material repository changes are recorded here. This log does not replace the
 - Reconciliation creation form supports an optional initial bank statement line.
 - Added a feature test for persistence of the initial line; test prepared but not run.
 - No matching tolerance or reconciliation completion policy introduced.
+
+
+### CHG-FIN-006 — Receipt/payment exchange-rate input
+- Customer Receipt and Supplier Payment draft forms now expose the optional exchange-rate field already supported by the API.
+- Added regression assertion for customer receipt exchange-rate persistence; test prepared but not run.
+- FX conversion and base-currency policy remain out of scope.
