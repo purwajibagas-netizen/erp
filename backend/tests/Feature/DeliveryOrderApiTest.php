@@ -25,6 +25,27 @@ class DeliveryOrderApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000'): StockBalance
+    {
+        $dimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+        ]);
+    }
+
+
     private function setupReferences(): array
     {
         $branch = Branch::create(['code' => 'DO-BR', 'name' => 'Delivery Branch']);
@@ -70,10 +91,7 @@ class DeliveryOrderApiTest extends TestCase
 
         $orderId = (int) $created->json('data.sales_order.id');
         $lineId = (int) SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
-        StockBalance::query()->create([
-            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-            'variant_key' => 0, 'on_hand' => '8.000000', 'reserved_quantity' => '0.000000',
-        ]);
+        $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '8.000000');
 
         $reservation = $this->withHeader('Idempotency-Key', 'do-reserve-stock-001')
             ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
@@ -179,13 +197,7 @@ class DeliveryOrderApiTest extends TestCase
             'line_total' => '200.0000',
         ]);
 
-        $secondBalance = StockBalance::query()->create([
-            'warehouse_id' => $refs['warehouse']->id,
-            'product_id' => $secondProduct->id,
-            'variant_key' => 0,
-            'on_hand' => '2.000000',
-            'reserved_quantity' => '0.000000',
-        ]);
+        $secondBalance = $this->createStockBalance($refs['warehouse'], $secondProduct, $refs['user']->id, '2.000000');
 
         $secondReservationResponse = $this->withHeader('Idempotency-Key', 'do-reserve-second-line-001')
             ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
