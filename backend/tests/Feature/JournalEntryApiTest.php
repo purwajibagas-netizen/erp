@@ -66,9 +66,17 @@ class JournalEntryApiTest extends TestCase
         $this->postJson("/api/v1/accounting/journals/{$id}/post")
             ->assertOk()->assertJsonPath('data.status', 'posted');
 
+        // A posted journal must not be posted a second time.
+        $this->postJson("/api/v1/accounting/journals/{$id}/post")->assertUnprocessable();
+
         $this->postJson("/api/v1/accounting/journals/{$id}/reverse", [
             'reason' => 'Correction', 'journal_no' => 'JV-2027-0002',
         ])->assertCreated()->assertJsonPath('data.status', 'posted');
+
+        // Only one reversal may be created for an original journal.
+        $this->postJson("/api/v1/accounting/journals/{$id}/reverse", [
+            'reason' => 'Duplicate correction', 'journal_no' => 'JV-2027-0003',
+        ])->assertUnprocessable();
 
         $this->assertDatabaseHas('journal_reversals', ['original_journal_id' => $id]);
         $this->assertDatabaseHas('journal_entries', ['id' => $id, 'status' => 'posted']);
