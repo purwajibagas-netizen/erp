@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\GeneralLedgerController;
+use App\Http\Controllers\Api\V1\TrialBalanceController;
 use App\Http\Controllers\Api\V1\FinanceCashBankController;
 use App\Http\Controllers\Api\V1\ReceiptPaymentController;
 use App\Http\Controllers\Api\V1\PurchaseInvoiceMatchingController;
@@ -159,6 +160,7 @@ Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')
 
 Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
     Route::get('/general-ledger', [GeneralLedgerController::class, 'show'])->name('general-ledger.show');
+    Route::get('/trial-balance', [TrialBalanceController::class, 'index'])->name('trial-balance.index');
 });
 
 Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
