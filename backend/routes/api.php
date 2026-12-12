@@ -141,6 +141,7 @@ Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->gr
 Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
     Route::get('/balances', [InventoryController::class, 'balances'])->name('balances.index');
     Route::get('/ledger', [InventoryController::class, 'ledger'])->name('ledger.index');
+    Route::get('/reconciliation', [InventoryController::class, 'reconciliation'])->name('reconciliation.index');
     Route::post('/adjustments', [InventoryController::class, 'adjust'])->middleware('idempotency')->name('adjustments.store');
     Route::get('/reservations', [StockReservationController::class, 'index'])->name('reservations.index');
     Route::post('/reservations', [StockReservationController::class, 'store'])->middleware('idempotency')->name('reservations.store');
