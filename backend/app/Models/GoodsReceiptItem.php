@@ -7,15 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GoodsReceiptItem extends Model
 {
-    protected $fillable = ['goods_receipt_id', 'purchase_order_item_id', 'product_id', 'unit_id', 'qty_received'];
+    protected $fillable = ['goods_receipt_id', 'purchase_order_item_id', 'product_id', 'unit_id', 'batch_id', 'stock_dimension_id', 'qty_received'];
 
     protected function casts(): array
     {
-        return ['goods_receipt_id' => 'integer', 'purchase_order_item_id' => 'integer', 'product_id' => 'integer', 'unit_id' => 'integer', 'qty_received' => 'decimal:6'];
+        return ['goods_receipt_id' => 'integer', 'purchase_order_item_id' => 'integer', 'product_id' => 'integer', 'unit_id' => 'integer', 'batch_id' => 'integer', 'stock_dimension_id' => 'integer', 'qty_received' => 'decimal:6'];
     }
 
     public function goodsReceipt(): BelongsTo { return $this->belongsTo(GoodsReceipt::class); }
     public function purchaseOrderItem(): BelongsTo { return $this->belongsTo(PurchaseOrderItem::class); }
     public function product(): BelongsTo { return $this->belongsTo(Product::class); }
     public function unit(): BelongsTo { return $this->belongsTo(Unit::class); }
+    public function batch(): BelongsTo { return $this->belongsTo(Batch::class); }
+    public function stockDimension(): BelongsTo { return $this->belongsTo(StockDimension::class, 'stock_dimension_id'); }
 }
