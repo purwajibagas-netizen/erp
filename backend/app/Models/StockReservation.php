@@ -9,7 +9,7 @@ class StockReservation extends Model
 {
     protected $fillable = [
         'reservation_no', 'branch_id', 'warehouse_id', 'source_type', 'source_id',
-        'source_line_id', 'stock_balance_id', 'product_id', 'variant_id', 'variant_key',
+        'source_line_id', 'stock_balance_id', 'stock_dimension_id', 'product_id', 'variant_id', 'variant_key',
         'qty_reserved', 'qty_fulfilled', 'qty_released', 'status', 'created_by',
         'released_by', 'released_at', 'last_fulfilled_at',
     ];
@@ -22,6 +22,7 @@ class StockReservation extends Model
             'source_id' => 'integer',
             'source_line_id' => 'integer',
             'stock_balance_id' => 'integer',
+            'stock_dimension_id' => 'integer',
             'product_id' => 'integer',
             'variant_id' => 'integer',
             'variant_key' => 'integer',
@@ -36,6 +37,7 @@ class StockReservation extends Model
     public function warehouse(): BelongsTo { return $this->belongsTo(Warehouse::class); }
     public function product(): BelongsTo { return $this->belongsTo(Product::class); }
     public function variant(): BelongsTo { return $this->belongsTo(ProductVariant::class, 'variant_id'); }
+    public function dimension(): BelongsTo { return $this->belongsTo(StockDimension::class, 'stock_dimension_id'); }
     public function balance(): BelongsTo { return $this->belongsTo(StockBalance::class, 'stock_balance_id'); }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
 }
