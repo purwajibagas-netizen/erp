@@ -524,3 +524,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added optional branch filtering and inactive-account inclusion, account-level totals, grand debit/credit and difference.
 - Added `accounting.trial-balance.view` permission and feature tests (prepared, not run).
 - No FX translation, normal-balance sign presentation, financial statements, closing journals or exports are included.
+
+
+### CHG-FIN-003 — Finance operations frontend foundation
+- Added Finance workspace and navigation integration for existing Cash & Bank, transfer, reconciliation, payment method, Customer Receipt and Supplier Payment APIs.
+- Added permission-aware tabs/forms, list views, validation error handling, refresh, and manual acceptance checklist.
+- Explicitly preserves current backend limits: no posting, ledger movements, allocation, automatic journals, FX policy or reconciliation completion algorithm.
+- Automated frontend test runner is not configured; manual acceptance and build are pending. Tests/build were not run.
