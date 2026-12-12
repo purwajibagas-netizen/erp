@@ -633,3 +633,10 @@ Every source submodule above must eventually be split into independently traceab
 - Added backend feature tests for matching a transaction from the same account and rejecting a transaction from a different account. Tests are prepared but not run.
 - Extended manual acceptance checklist. Existing API enforces same-account and statement-date range constraints. No matching tolerance, automatic matching, statement import, duplicate-match rule, or reconciliation close policy was introduced.
 - Frontend build/browser verification remains pending; no tests/build were run.
+
+
+### CHG-FIN-005 — Initial bank statement line entry
+- Extended reconciliation creation UI to optionally submit one initial statement line through the existing `lines` request array. The user can enter statement date, optional bank reference, amount, match status, and optional cash-bank transaction ID.
+- Backend feature test added for creating a reconciliation with an initial statement line. Test prepared but not run.
+- Existing backend validates line date within statement range and linked transaction account/date constraints. UI does not add status vocabulary, matching tolerances, import, or close policy.
+- Frontend build/browser verification pending; no tests/build were run.
