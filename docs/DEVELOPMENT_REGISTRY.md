@@ -685,3 +685,10 @@ Every source submodule above must eventually be split into independently traceab
 - `PaymentAllocationService` now validates allocation amount format and positivity at the service boundary before loading/locking receipt, payment, or invoice records. Accepted format: up to 16 integer digits and 4 fractional digits, consistent with the allocation API validation contract.
 - Prevents malformed direct service calls (for example scientific notation) from reaching BCMath operations and failing with low-level numeric errors.
 - Added feature regression test for malformed service input. Tests prepared but not run.
+
+### CHG-FIN-011 — Bank reconciliation date-range regression coverage
+
+- Fixed a duplicate PHPUnit test method declaration in `backend/tests/Feature/FinanceCashBankApiTest.php` by giving the second initial-statement-line persistence scenario a unique method name.
+- Added a feature regression scenario asserting that a statement line dated outside the reconciliation statement period returns HTTP 422 and that the enclosing reconciliation and line are not persisted.
+- No production behavior or business policy was changed.
+- Test files were prepared but **not executed**. Per instruction, no GitHub Actions workflow was run for this change; runtime/database verification remains pending.
