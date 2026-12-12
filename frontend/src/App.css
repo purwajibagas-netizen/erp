@@ -99,3 +99,7 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .number-cell{text-align:right!important;font-variant-numeric:tabular-nums}
 @media(max-width:850px){.ledger-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.ledger-summary-grid{grid-template-columns:1fr 1fr}.ledger-account-heading{align-items:flex-start;flex-direction:column}}
+
+
+.ledger-summary-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:560px){.ledger-summary-three{grid-template-columns:1fr 1fr}}
