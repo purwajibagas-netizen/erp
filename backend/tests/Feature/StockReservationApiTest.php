@@ -249,12 +249,12 @@ class StockReservationApiTest extends TestCase
         $refs['product']->update(['tracking_type' => 'serial']);
         $this->actingAs($refs['user'], 'web');
         $orderId = $this->createSalesOrder($refs, '2.000000');
-        $lineId = (int) \\App\\Models\\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $lineId = (int) \App\Models\\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
         $serial = SerialNumber::query()->create([
             'product_id' => $refs['product']->id,
             'serial_no' => 'RSV-SERIAL-001',
         ]);
-        $dimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+        $dimension = app(\App\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
             $refs['warehouse'],
             (int) $refs['product']->id,
             null,
