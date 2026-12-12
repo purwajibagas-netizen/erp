@@ -59,6 +59,34 @@ class FinanceCashBankApiTest extends TestCase
         $this->assertDatabaseHas('bank_reconciliation_lines', ['reconciliation_id' => $created->json('data.id'), 'match_status' => 'unmatched']);
     }
 
+    public function test_reconciliation_can_be_created_with_initial_statement_line(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+
+        $response = $this->postJson('/api/v1/finance/bank-reconciliations', [
+            'account_id' => $account->id,
+            'statement_start' => '2027-02-01',
+            'statement_end' => '2027-02-28',
+            'opening_balance' => '10.0000',
+            'closing_balance' => '35.0000',
+            'status' => 'draft',
+            'lines' => [[
+                'statement_date' => '2027-02-12',
+                'statement_ref' => 'STMT-2027-02-12',
+                'statement_amount' => '25.0000',
+                'match_status' => 'unmatched',
+            ]],
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('bank_reconciliation_lines', [
+            'reconciliation_id' => $response->json('data.id'),
+            'statement_ref' => 'STMT-2027-02-12',
+            'statement_amount' => '25.0000',
+            'match_status' => 'unmatched',
+        ]);
+    }
+
     public function test_reconciliation_line_can_be_matched_to_transaction_from_same_account(): void
     {
         $this->actingAs($this->actor(), 'web');
