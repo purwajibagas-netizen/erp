@@ -107,7 +107,7 @@ class StockTransferController extends Controller
                     'stock_dimension_id' => $dimension->id, 'warehouse_id' => $source->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->variant_id, 'movement_type' => 'transfer_dispatch', 'quantity_delta' => '-'.$line->quantity,
                     'qty_in' => '0.000000', 'qty_out' => $line->quantity,
-                    'source_type' => 'stock_transfer', 'source_reference' => $transfer->document_no,
+                    'source_type' => 'stock_transfer', 'source_id' => $transfer->id, 'source_line_id' => $line->id, 'source_reference' => $transfer->document_no,
                     'reason' => 'Dispatch transfer ke gudang '.$transfer->destination_warehouse_id,
                     'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
                     'transaction_date' => $occurredAt, 'posted_at' => $occurredAt,
