@@ -139,7 +139,7 @@ Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->gr
     Route::post('/approval-requests/{approvalRequest}/request-changes', [WorkflowController::class, 'requestChanges'])->name('requests.request-changes');
 });
 
-Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
+Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {\n    Route::get('/chart-of-accounts', [ChartOfAccountController::class, 'index'])->name('chart-of-accounts.index');\n    Route::post('/chart-of-accounts', [ChartOfAccountController::class, 'store'])->name('chart-of-accounts.store');\n    Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('chart-of-accounts.update');\n});\n\nRoute::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
     Route::get('/locations', [InventoryTrackingController::class, 'locations'])->name('locations.index');
     Route::post('/locations', [InventoryTrackingController::class, 'storeLocation'])->middleware('idempotency')->name('locations.store');
     Route::get('/batches', [InventoryTrackingController::class, 'batches'])->name('batches.index');
