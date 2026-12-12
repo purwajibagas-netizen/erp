@@ -289,6 +289,8 @@ class StockReservationApiTest extends TestCase
             'qty_reserved' => '1.000000',
             'status' => 'active',
         ]);
+        $this->getJson('/api/v1/inventory/serial-numbers?product_id='.$refs['product']->id.'&available_for_reservation=1')
+            ->assertOk()->assertJsonCount(0, 'data');
 
         $this->withHeader('Idempotency-Key', 'reservation-serial-0002')
             ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
