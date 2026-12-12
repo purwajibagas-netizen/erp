@@ -699,3 +699,11 @@ Every source submodule above must eventually be split into independently traceab
 - Extended the same lifecycle scenario to assert that a second reversal for the same original journal is rejected with HTTP 422.
 - These assertions codify the existing `JournalPostingService` state checks and one-reversal constraint; no production behavior or journal policy was changed.
 - Tests were prepared but **not executed**. No GitHub Actions workflow was run; database/runtime verification remains pending.
+
+### CHG-INV-006 — Stock transfer lifecycle duplicate-action regression coverage
+
+- Extended `backend/tests/Feature/StockTransferApiTest.php` to verify that dispatching an already in-transit transfer with a new idempotency key is rejected with HTTP 422.
+- Extended the same lifecycle scenario to verify that receiving an already received transfer with a new idempotency key is rejected with HTTP 422.
+- Assertions verify duplicate requests do not append extra stock ledger rows, transfer legs, or outbox messages.
+- No production behavior, transfer state vocabulary, or inventory policy was changed.
+- Tests were prepared but **not executed**. No GitHub Actions workflow was run; MariaDB runtime verification remains pending.
