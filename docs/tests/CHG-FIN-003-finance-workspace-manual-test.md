@@ -33,3 +33,12 @@ Automated frontend test framework is not configured in `frontend/package.json`; 
 - [ ] Tabs are keyboard-operable and expose selected state.
 - [ ] Tables are horizontally scrollable on narrow screens.
 - [ ] Loading, empty, success and error states are readable.
+
+
+## Bank reconciliation line matching extension
+- [ ] Reconciliation viewer sees statement lines and their linked cash/bank transaction, if any.
+- [ ] Reconciliation manager can link a line to a transaction belonging to the same cash/bank account and within the reconciliation date range.
+- [ ] Reconciliation manager can clear a transaction link by selecting the empty option or submitting a blank transaction ID.
+- [ ] Match status is passed through to the API as supplied; UI does not impose undocumented status vocabulary.
+- [ ] API validation errors are displayed and the page refreshes after a successful match update.
+- [ ] A transaction from another cash/bank account or outside the statement period is rejected by the backend.
