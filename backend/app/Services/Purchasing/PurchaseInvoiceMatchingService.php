@@ -56,19 +56,19 @@ class PurchaseInvoiceMatchingService
 
             $this->assertWithinRemaining(
                 (string) $invoiceItem->qty,
-                (string) $invoiceItem->matchAllocations()->sum('matched_qty'),
+                $this->sumAllocatedQuantity($invoiceItem->matchAllocations()->pluck('matched_qty')->all()),
                 $quantity,
                 'Purchase Invoice line',
             );
             $this->assertWithinRemaining(
                 (string) $poItem->qty_ordered,
-                (string) $this->allocatedAgainstPurchaseOrder($poItem->id),
+                $this->allocatedAgainstPurchaseOrder($poItem->id),
                 $quantity,
                 'Purchase Order line',
             );
             $this->assertWithinRemaining(
                 (string) $grItem->qty_received,
-                (string) ThreeWayMatchAllocation::query()->where('goods_receipt_item_id', $grItem->id)->sum('matched_qty'),
+                $this->sumAllocatedQuantity(ThreeWayMatchAllocation::query()->where('goods_receipt_item_id', $grItem->id)->pluck('matched_qty')->all()),
                 $quantity,
                 'Goods Receipt line',
             );
@@ -121,9 +121,36 @@ class PurchaseInvoiceMatchingService
 
     private function allocatedAgainstPurchaseOrder(int $purchaseOrderItemId): string
     {
-        return (string) ThreeWayMatchAllocation::query()
-            ->where('purchase_order_item_id', $purchaseOrderItemId)
-            ->sum('matched_qty');
+        return $this->sumAllocatedQuantity(
+            ThreeWayMatchAllocation::query()
+                ->where('purchase_order_item_id', $purchaseOrderItemId)
+                ->pluck('matched_qty')
+                ->all()
+        );
+    }
+
+    /**
+     * Aggregate DECIMAL values as strings. SQL SUM on SQLite can coerce DECIMAL
+     * values to binary floating point; BCMath avoids introducing another
+     * rounding error in application-side remaining-quantity checks.
+     */
+    private function sumAllocatedQuantity(array $values): string
+    {
+        $this->assertBcmathAvailable();
+        $total = '0.000000';
+
+        foreach ($values as $value) {
+            $total = bcadd($total, (string) $value, 6);
+        }
+
+        return $total;
+    }
+
+    private function assertBcmathAvailable(): void
+    {
+        if (! extension_loaded('bcmath')) {
+            throw new RuntimeException('The BCMath PHP extension is required for exact ERP decimal matching.');
+        }
     }
 
     private function assertWithinRemaining(string $sourceQuantity, string $allocatedQuantity, string $requestedQuantity, string $sourceName): void
@@ -161,17 +188,15 @@ class PurchaseInvoiceMatchingService
 
     private function decimalCompare(string $left, string $right, int $scale): int
     {
-        $sql = 'SELECT CASE WHEN CAST(? AS DECIMAL(20, ' . $scale . ')) > CAST(? AS DECIMAL(20, ' . $scale . ')) THEN 1 WHEN CAST(? AS DECIMAL(20, ' . $scale . ')) < CAST(? AS DECIMAL(20, ' . $scale . ')) THEN -1 ELSE 0 END AS comparison';
-        $result = DB::selectOne($sql, [$left, $right, $left, $right]);
+        $this->assertBcmathAvailable();
 
-        return (int) $result->comparison;
+        return bccomp($left, $right, $scale);
     }
 
     private function decimalSubtract(string $left, string $right, int $scale): string
     {
-        $sql = 'SELECT CAST(CAST(? AS DECIMAL(20, ' . $scale . ')) - CAST(? AS DECIMAL(20, ' . $scale . ')) AS DECIMAL(20, ' . $scale . ')) AS difference';
-        $result = DB::selectOne($sql, [$left, $right]);
+        $this->assertBcmathAvailable();
 
-        return (string) $result->difference;
+        return bcsub($left, $right, $scale);
     }
 }
