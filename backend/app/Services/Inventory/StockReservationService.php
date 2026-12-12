@@ -56,7 +56,7 @@ class StockReservationService
                 if (!$serialDimension || ($locationId !== null && (int) $serialDimension->location_id !== $locationId)) {
                     throw ValidationException::withMessages(['serial_id' => 'Serial number tidak berada pada gudang, lokasi dan produk yang dipilih.']);
                 }
-                $dimension = \\App\\Models\\StockDimension::query()->findOrFail($serialDimension->id);
+                $dimension = \App\Models\StockDimension::query()->findOrFail($serialDimension->id);
             } else {
                 $dimension = app(StockDimensionService::class)->getOrCreate(
                     $warehouse,
