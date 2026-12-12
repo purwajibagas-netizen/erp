@@ -23,7 +23,7 @@ class InventoryController extends Controller
     {
         Gate::authorize('inventory.stock.view');
         $query = StockBalance::query()
-            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name,base_unit_id', 'variant:id,sku,variant_name'])
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name,base_unit_id', 'variant:id,sku,variant_name', 'dimension.location:id,warehouse_id,code,name,location_type', 'dimension.batch:id,product_id,batch_no,expiry_date', 'dimension.serial:id,product_id,serial_no,status'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('warehouse_id')) {
@@ -40,7 +40,7 @@ class InventoryController extends Controller
     {
         Gate::authorize('inventory.stock.view');
         $query = StockLedger::query()
-            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'creator:id,name'])
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'dimension.location:id,warehouse_id,code,name,location_type', 'dimension.batch:id,product_id,batch_no,expiry_date', 'dimension.serial:id,product_id,serial_no,status', 'creator:id,name'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('warehouse_id')) {
