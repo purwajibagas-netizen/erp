@@ -21,6 +21,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
   const [receipts, setReceipts] = useState<Row[]>([])
   const [batchesByProduct, setBatchesByProduct] = useState<Record<string, Row[]>>({})
   const [serialsByProduct, setSerialsByProduct] = useState<Record<string, Row[]>>({})
+  const [locations, setLocations] = useState<Row[]>([])
   const [orderId, setOrderId] = useState('')
   const [warehouseId, setWarehouseId] = useState('')
   const [receivedAt, setReceivedAt] = useState(new Date().toISOString().slice(0, 10))
@@ -51,6 +52,13 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
 
   useEffect(() => { void load() }, [])
 
+  useEffect(() => {
+    if (!warehouseId) { setLocations([]); return }
+    api('/api/v1/inventory/locations?warehouse_id=' + encodeURIComponent(warehouseId) + '&per_page=100')
+      .then(response => setLocations(Array.isArray(response.data) ? response.data as Row[] : []))
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat lokasi gudang.'))
+  }, [warehouseId])
+
   const selectedOrder = useMemo(() => orders.find(order => String(order.id) === orderId), [orders, orderId])
 
   async function selectOrder(value: string) {
@@ -72,6 +80,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
         remaining: remaining.toFixed(6),
         qty_received: remaining > 0 ? remaining.toFixed(6) : '0.000000',
         batch_id: '',
+        location_id: '',
         serial_ids: [],
       }
     }).filter(line => Number(line.remaining) > 0)
@@ -120,6 +129,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
             purchase_order_item_id: Number(line.purchase_order_item_id),
             qty_received: line.qty_received,
             ...(line.batch_id ? { batch_id: Number(line.batch_id) } : {}),
+            ...(line.location_id ? { location_id: Number(line.location_id) } : {}),
             ...(line.serial_ids.length ? { serial_ids: line.serial_ids.map(Number) } : {}),
           })),
         }),
@@ -170,6 +180,12 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
               {(batchesByProduct[line.product_id] ?? []).map(batch => <option key={String(batch.id)} value={String(batch.id)}>{String(batch.batch_no ?? '—')} · {String(batch.expiry_date ?? 'tanpa expiry')}</option>)}
             </select>
           </label>}
+          <label>Lokasi penerimaan (opsional)
+            <select value={line.location_id} onChange={event => updateLine(index, { location_id: event.target.value })}>
+              <option value="">Lokasi default gudang</option>
+              {locations.map(location => <option key={String(location.id)} value={String(location.id)}>{String(location.code)} — {String(location.name)}</option>)}
+            </select>
+          </label>
           {line.tracking_type === 'serial' && <label>Serial number (pilih sejumlah qty)
             <select multiple size={Math.min(5, Math.max(3, (serialsByProduct[line.product_id] ?? []).length))} value={line.serial_ids} onChange={event => {
               const serialIds = Array.from(event.currentTarget.selectedOptions).map(option => option.value)
