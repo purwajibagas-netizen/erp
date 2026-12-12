@@ -18,9 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 class StockReservationService
 {
-    public function reserveSalesOrderLine(int $salesOrderId, int $salesOrderItemId, int $warehouseId, string $quantity, int $actorId, ?int $batchId = null): StockReservation
+    public function reserveSalesOrderLine(int $salesOrderId, int $salesOrderItemId, int $warehouseId, string $quantity, int $actorId, ?int $batchId = null, ?int $serialId = null): StockReservation
     {
-        return DB::transaction(function () use ($salesOrderId, $salesOrderItemId, $warehouseId, $quantity, $actorId, $batchId): StockReservation {
+        return DB::transaction(function () use ($salesOrderId, $salesOrderItemId, $warehouseId, $quantity, $actorId, $batchId, $serialId): StockReservation {
             $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($warehouseId);
             $order = SalesOrder::query()->lockForUpdate()->findOrFail($salesOrderId);
             $line = SalesOrderItem::query()->whereKey($salesOrderItemId)->where('sales_order_id', $order->id)->lockForUpdate()->firstOrFail();
@@ -29,8 +29,14 @@ class StockReservationService
             if (!$warehouse->is_active || !$warehouse->branch->is_active || (int) $warehouse->branch_id !== (int) $order->branch_id) {
                 throw ValidationException::withMessages(['warehouse_id' => 'Gudang harus aktif dan berada pada cabang Sales Order.']);
             }
-            if (!$product->is_active || !$product->is_stock_item || !$product->is_sellable || $product->tracking_type === 'serial') {
-                throw ValidationException::withMessages(['product_id' => 'Produk harus aktif, dapat dijual dan merupakan item stok; pelacakan serial belum didukung pada reservasi.']);
+            if (!$product->is_active || !$product->is_stock_item || !$product->is_sellable) {
+                throw ValidationException::withMessages(['product_id' => 'Produk harus aktif, dapat dijual dan merupakan item stok.']);
+            }
+            if ($product->tracking_type === 'serial' && ($serialId === null || DecimalAmount::compareQuantities($quantity, '1.000000') !== 0)) {
+                throw ValidationException::withMessages(['serial_id' => 'Produk serial-tracked harus direservasi satu unit untuk setiap serial number.']);
+            }
+            if ($product->tracking_type !== 'serial' && $serialId !== null) {
+                throw ValidationException::withMessages(['serial_id' => 'Serial number hanya dapat dipilih untuk produk serial-tracked.']);
             }
 
             $variantId = $line->variant_id;
@@ -44,7 +50,14 @@ class StockReservationService
                 $variantId,
                 $actorId,
                 batchId: $batchId,
+                serialId: $serialId,
             );
+            if ($serialId !== null) {
+                $serial = DB::table('serial_numbers')->where('id', $serialId)->where('product_id', $product->id)->lockForUpdate()->first();
+                if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
+                    throw ValidationException::withMessages(['serial_id' => 'Serial number tidak berada pada gudang dan produk yang dipilih.']);
+                }
+            }
             $balance = StockBalance::query()
                 ->where('stock_dimension_id', $dimension->id)
                 ->lockForUpdate()
