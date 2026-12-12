@@ -49,6 +49,7 @@ class GoodsReceiptController extends Controller
             'items.*.purchase_order_item_id' => ['required', 'integer', 'distinct', 'exists:purchase_order_items,id'],
             'items.*.qty_received' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'items.*.batch_id' => ['nullable', 'integer', 'exists:batches,id'],
+            'items.*.location_id' => ['nullable', 'integer', 'exists:warehouse_locations,id'],
             'items.*.serial_ids' => ['nullable', 'array', 'min:1', 'max:1000'],
             'items.*.serial_ids.*' => ['required', 'integer', 'distinct', 'exists:serial_numbers,id'],
         ]);
@@ -78,6 +79,7 @@ class GoodsReceiptController extends Controller
                     throw ValidationException::withMessages(['items' => 'Produk penerimaan harus aktif dan merupakan item stok.']);
                 }
                 $batchId = isset($input['batch_id']) ? (int) $input['batch_id'] : null;
+                $locationId = isset($input['location_id']) ? (int) $input['location_id'] : null;
                 $serialIds = array_values(array_unique(array_map('intval', $input['serial_ids'] ?? [])));
                 $remaining = DecimalAmount::subtractQuantities($line->qty_ordered, $line->qty_received);
                 if (DecimalAmount::compareQuantities($input['qty_received'], $remaining) > 0) {
@@ -107,6 +109,7 @@ class GoodsReceiptController extends Controller
                             $product->id,
                             null,
                             (int) $request->user()->id,
+                            locationId: $locationId,
                             batchId: $serialBatchId,
                             serialId: (int) $serial->id,
                         );
@@ -127,6 +130,7 @@ class GoodsReceiptController extends Controller
                         $product->id,
                         null,
                         (int) $request->user()->id,
+                        locationId: $locationId,
                         batchId: $batchId,
                     );
                     $lines[] = [
