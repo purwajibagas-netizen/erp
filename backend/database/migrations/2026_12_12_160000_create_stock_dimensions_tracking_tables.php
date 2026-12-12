@@ -223,11 +223,13 @@ return new class extends Migration
     {
         Schema::table('stock_reservations', function (Blueprint $table): void {
             $table->dropUnique('stock_reservation_source_stock_dimension_unique');
-            // Keep a leading stock_dimension_id index in place while removing
-            // the composite status index that currently supports the FK.
+            // Keep a leading stock_dimension_id index until the FK is removed;
+            // then explicitly remove both indexes before dropping the column.
             $table->index('stock_dimension_id', 'stock_reservations_dimension_id_idx');
+            $table->dropForeign(['stock_dimension_id']);
             $table->dropIndex('stock_reservation_dimension_status_idx');
-            $table->dropConstrainedForeignId('stock_dimension_id');
+            $table->dropIndex('stock_reservations_dimension_id_idx');
+            $table->dropColumn('stock_dimension_id');
             $table->unique(['source_type', 'source_line_id', 'warehouse_id', 'product_id', 'variant_key'], 'stock_reservation_source_dimension_unique');
         });
 
