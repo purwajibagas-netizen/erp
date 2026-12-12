@@ -96,6 +96,7 @@ return new class extends Migration
         });
         Schema::table('stock_transfer_lines', function (Blueprint $table): void {
             $table->foreignId('batch_id')->nullable()->after('product_id')->constrained('batches');
+            $table->foreignId('serial_id')->nullable()->after('batch_id')->constrained('serial_numbers');
         });
 
         Schema::table('goods_receipt_items', function (Blueprint $table): void {
@@ -236,6 +237,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('stock_transfer_lines', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('serial_id');
             $table->dropConstrainedForeignId('batch_id');
         });
         Schema::table('delivery_order_items', function (Blueprint $table): void {
