@@ -274,4 +274,67 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             '50.0000',
         );
     }
+
+    public function test_matching_service_opens_dispute_for_draft_invoice(): void
+    {
+        $scenario = $this->matchingScenario();
+
+        $dispute = app(PurchaseInvoiceMatchingService::class)->openDispute(
+            $scenario['invoice']->id,
+            null,
+            'PRICE_VARIANCE',
+            ['note' => 'Supplier invoice price requires review.'],
+        );
+
+        self::assertSame($scenario['invoice']->id, $dispute->purchase_invoice_id);
+        self::assertNull($dispute->match_allocation_id);
+        self::assertSame('PRICE_VARIANCE', $dispute->reason_code);
+        self::assertSame('open', $dispute->status);
+        self::assertSame(['note' => 'Supplier invoice price requires review.'], $dispute->variance_detail);
+    }
+
+    public function test_matching_service_rejects_dispute_allocation_from_another_invoice(): void
+    {
+        $scenario = $this->matchingScenario();
+        $service = app(PurchaseInvoiceMatchingService::class);
+        $allocation = $service->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.500000',
+            '50.0000',
+        );
+
+        $otherInvoice = PurchaseInvoice::query()->create([
+            'document_no' => 'PI-MATCH-OTHER',
+            'branch_id' => $scenario['invoice']->branch_id,
+            'supplier_id' => $scenario['invoice']->supplier_id,
+            'supplier_invoice_no' => 'SUP-INV-OTHER',
+            'invoice_date' => '2026-12-12',
+            'due_date' => '2027-01-11',
+            'currency_id' => $scenario['currency']->id,
+            'exchange_rate' => '1.00000000',
+            'status' => 'draft',
+            'subtotal' => '50.0000',
+            'tax_total' => '0.0000',
+            'grand_total' => '50.0000',
+            'matching_status' => 'unmatched',
+        ]);
+
+        $this->expectException(ValidationException::class);
+        $service->openDispute($otherInvoice->id, $allocation->id, 'PRICE_VARIANCE');
+    }
+
+    public function test_matching_service_rejects_dispute_for_non_draft_invoice(): void
+    {
+        $scenario = $this->matchingScenario(['invoice_status' => 'posted']);
+
+        $this->expectException(ValidationException::class);
+        app(PurchaseInvoiceMatchingService::class)->openDispute(
+            $scenario['invoice']->id,
+            null,
+            'PRICE_VARIANCE',
+        );
+    }
+
 }
