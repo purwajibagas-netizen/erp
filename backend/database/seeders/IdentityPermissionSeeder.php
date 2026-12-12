@@ -59,6 +59,7 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'accounting.coa.manage', 'name' => 'Mengelola bagan akun', 'module' => 'accounting'],
             ['code' => 'accounting.journals.view', 'name' => 'Melihat jurnal umum', 'module' => 'accounting'],
             ['code' => 'accounting.ledger.view', 'name' => 'Melihat buku besar', 'module' => 'accounting'],
+            ['code' => 'accounting.trial-balance.view', 'name' => 'Melihat neraca saldo', 'module' => 'accounting'],
             ['code' => 'accounting.journals.manage', 'name' => 'Membuat jurnal umum', 'module' => 'accounting'],
             ['code' => 'accounting.journals.post', 'name' => 'Memposting jurnal umum', 'module' => 'accounting'],
             ['code' => 'accounting.journals.reverse', 'name' => 'Membalik jurnal umum', 'module' => 'accounting'],
