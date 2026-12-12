@@ -49,7 +49,7 @@ class InventoryStockApiTest extends TestCase
         $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'inventory-in-0001')
             ->postJson('/api/v1/inventory/adjustments', [
                 'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-                'direction' => 'in', 'quantity' => '10.500000', 'reason' => 'Saldo awal hasil opname',
+                'direction' => 'in', 'quantity' => '10.500000', 'reason' => 'Opening stock',
             ])->assertCreated()->assertJsonPath('data.stock_movement.movement_type', 'adjustment_in');
 
         $this->withHeader('Idempotency-Key', 'inventory-out-0001')
@@ -76,7 +76,7 @@ class InventoryStockApiTest extends TestCase
         $this->assertNotNull($balance->stock_dimension_id);
         $this->assertSame(64, strlen((string) $balance->dimension->canonical_key));
         $this->assertDatabaseHas('stock_ledger', [
-            'transaction_uuid' => DB::table('stock_ledger')->value('event_id'),
+            'transaction_uuid' => StockLedger::query()->value('event_id'),
             'stock_dimension_id' => $balance->stock_dimension_id,
         ]);
     }
@@ -106,14 +106,14 @@ class InventoryStockApiTest extends TestCase
         try {
             $ledger->update(['reason' => 'Tampered']);
             $this->fail('Posted stock ledger rows must not be updateable.');
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             $this->assertStringContainsString('immutable', $exception->getMessage());
         }
 
         try {
             $ledger->delete();
             $this->fail('Posted stock ledger rows must not be deletable.');
-        } catch (\\LogicException $exception) {
+        } catch (\LogicException $exception) {
             $this->assertStringContainsString('immutable', $exception->getMessage());
         }
 
