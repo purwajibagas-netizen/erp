@@ -83,7 +83,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
       const results = await Promise.all(trackedProducts.map(async productId => {
         const [batchResult, serialResult] = await Promise.all([
           api('/api/v1/inventory/batches?product_id=' + encodeURIComponent(productId) + '&per_page=100'),
-          api('/api/v1/inventory/serial-numbers?product_id=' + encodeURIComponent(productId) + '&per_page=100'),
+          api('/api/v1/inventory/serial-numbers?product_id=' + encodeURIComponent(productId) + '&available_for_receipt=1&per_page=100'),
         ])
         return {
           productId,
