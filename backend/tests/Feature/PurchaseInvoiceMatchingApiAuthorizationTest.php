@@ -117,6 +117,45 @@ class PurchaseInvoiceMatchingApiAuthorizationTest extends TestCase
             ->assertJsonPath('data.id', $scenario['allowedInvoice']->id);
     }
 
+
+    public function test_matching_allocation_write_is_forbidden_for_invoice_in_unassigned_branch(): void
+    {
+        $scenario = $this->branchInvoiceScenario();
+        $user = $this->actorWithPermissions(['purchasing.invoices.manage']);
+        $user->branchAccess()->attach($scenario['user']->branchAccess()->first()->id, [
+            'is_default' => true,
+            'assigned_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->withHeader('Idempotency-Key', 'branch-match-denied-001')
+            ->postJson('/api/v1/purchasing/invoices/'.$scenario['restrictedInvoice']->id.'/match-allocations', [
+                'purchase_invoice_item_id' => 1,
+                'purchase_order_item_id' => 1,
+                'goods_receipt_item_id' => 1,
+                'matched_qty' => '1.000000',
+                'matched_amount' => '100.0000',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_dispute_write_is_forbidden_for_invoice_in_unassigned_branch(): void
+    {
+        $scenario = $this->branchInvoiceScenario();
+        $user = $this->actorWithPermissions(['purchasing.invoices.manage']);
+        $user->branchAccess()->attach($scenario['user']->branchAccess()->first()->id, [
+            'is_default' => true,
+            'assigned_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->withHeader('Idempotency-Key', 'branch-dispute-denied-001')
+            ->postJson('/api/v1/purchasing/invoices/'.$scenario['restrictedInvoice']->id.'/disputes', [
+                'reason_code' => 'PRICE_VARIANCE',
+            ])
+            ->assertForbidden();
+    }
+
     public function test_invoice_index_requires_view_permission(): void
     {
         $this->actingAs($this->actorWithPermissions([]), 'web')
