@@ -559,3 +559,4 @@ Every source submodule above must eventually be split into independently traceab
 - Extended API contract tests for numeric invoice route constraints and GET-only list semantics.
 - No invoice creation/update/posting behavior or financial calculation was added. Document numbering, tax/total calculation, duplicate supplier invoice policy, and posting policy remain unresolved and are not inferred.
 - Tests were added but not executed, per the project instruction. API runtime behavior and database compatibility remain unverified.
+- Static review follow-up: corrected the initial eager-load placement so both Purchase Invoice list and detail responses load `items.unit` exactly once. Added a relationship contract test for the `unit_id` belongs-to mapping. No test execution was performed.
