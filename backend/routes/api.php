@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\WorkflowController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\InventoryController;
+use App\Http\Controllers\Api\V1\InventoryTrackingController;
 use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
@@ -139,6 +140,12 @@ Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->gr
 });
 
 Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
+    Route::get('/locations', [InventoryTrackingController::class, 'locations'])->name('locations.index');
+    Route::post('/locations', [InventoryTrackingController::class, 'storeLocation'])->middleware('idempotency')->name('locations.store');
+    Route::get('/batches', [InventoryTrackingController::class, 'batches'])->name('batches.index');
+    Route::post('/batches', [InventoryTrackingController::class, 'storeBatch'])->middleware('idempotency')->name('batches.store');
+    Route::get('/serial-numbers', [InventoryTrackingController::class, 'serialNumbers'])->name('serial-numbers.index');
+    Route::post('/serial-numbers', [InventoryTrackingController::class, 'storeSerialNumber'])->middleware('idempotency')->name('serial-numbers.store');
     Route::get('/balances', [InventoryController::class, 'balances'])->name('balances.index');
     Route::get('/ledger', [InventoryController::class, 'ledger'])->name('ledger.index');
     Route::get('/reconciliation', [InventoryController::class, 'reconciliation'])->name('reconciliation.index');
