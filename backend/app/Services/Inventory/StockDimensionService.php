@@ -47,7 +47,7 @@ class StockDimensionService
         }
 
         if ($batchId !== null && !DB::table('batches')
-            ->where('id', $batchId)->where('product_id', $productId)->where('status', 'active')->exists()) {
+            ->where('id', $batchId)->where('product_id', $productId)->exists()) {
             throw ValidationException::withMessages(['batch_id' => 'Batch tidak aktif atau bukan milik produk yang dipilih.']);
         }
 
@@ -55,7 +55,6 @@ class StockDimensionService
             $serial = DB::table('serial_numbers')
                 ->where('id', $serialId)
                 ->where('product_id', $productId)
-                ->whereIn('status', ['available', 'in_stock'])
                 ->first();
             if (!$serial) {
                 throw ValidationException::withMessages(['serial_id' => 'Serial number tidak tersedia atau bukan milik produk yang dipilih.']);
