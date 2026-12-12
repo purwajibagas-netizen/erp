@@ -57,6 +57,7 @@ class StockReservationController extends Controller
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
             'serial_id' => ['nullable', 'integer', 'exists:serial_numbers,id'],
+            'serial_id' => ['nullable', 'integer', 'exists:serial_numbers,id'],
         ]);
 
         $order = SalesOrder::query()->findOrFail($data['sales_order_id']);
