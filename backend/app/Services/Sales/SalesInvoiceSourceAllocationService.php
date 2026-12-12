@@ -1,0 +1,128 @@
+<?php
+
+namespace App\\Services\\Sales;
+
+use App\\Models\\DeliveryOrderItem;
+use App\\Models\\InvoiceSourceAllocation;
+use App\\Models\\SalesInvoiceItem;
+use App\\Models\\SalesOrderItem;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Validation\\ValidationException;
+
+class SalesInvoiceSourceAllocationService
+{
+    /**
+     * Allocate an invoice line to a Sales Order line.
+     *
+     * The source line is locked before the cumulative allocation is checked,
+     * so concurrent invoice drafts cannot consume the same remaining quantity.
+     */
+    public function allocateFromSalesOrder(
+        int $invoiceItemId,
+        int $salesOrderItemId,
+        string $quantity,
+        string $amount,
+    ): InvoiceSourceAllocation {
+        return DB::transaction(function () use ($invoiceItemId, $salesOrderItemId, $quantity, $amount): InvoiceSourceAllocation {
+            $invoiceItem = SalesInvoiceItem::query()->lockForUpdate()->findOrFail($invoiceItemId);
+            $source = SalesOrderItem::query()->lockForUpdate()->findOrFail($salesOrderItemId);
+            $invoice = $invoiceItem->invoice()->lockForUpdate()->firstOrFail();
+            $order = $source->salesOrder()->lockForUpdate()->firstOrFail();
+
+            $this->assertPositiveDecimal($quantity, 'quantity');
+            $this->assertNonNegativeDecimal($amount, 'amount');
+            $this->assertSameInvoiceLine($invoiceItem, $source->product_id, $source->variant_id, $source->unit_id);
+            if ((int) $invoice->branch_id !== (int) $order->branch_id
+                || (int) $invoice->customer_id !== (int) $order->customer_id) {
+                throw ValidationException::withMessages(['source' => 'Sales Order source must belong to the same branch and customer as the invoice.']);
+            }
+
+            $alreadyAllocated = InvoiceSourceAllocation::query()
+                ->where('sales_order_item_id', $source->id)
+                ->sum('allocated_qty');
+            $remaining = bcsub((string) $source->qty_ordered, (string) $alreadyAllocated, 6);
+            if (bccomp($quantity, $remaining, 6) === 1) {
+                throw ValidationException::withMessages(['quantity' => 'Allocation exceeds the remaining Sales Order quantity.']);
+            }
+
+            return InvoiceSourceAllocation::query()->create([
+                'sales_invoice_item_id' => $invoiceItem->id,
+                'sales_order_item_id' => $source->id,
+                'delivery_order_item_id' => null,
+                'allocated_qty' => $quantity,
+                'allocated_amount' => $amount,
+            ]);
+        }, 3);
+    }
+
+    /**
+     * Allocate an invoice line to a posted Delivery Order line.
+     */
+    public function allocateFromDeliveryOrder(
+        int $invoiceItemId,
+        int $deliveryOrderItemId,
+        string $quantity,
+        string $amount,
+    ): InvoiceSourceAllocation {
+        return DB::transaction(function () use ($invoiceItemId, $deliveryOrderItemId, $quantity, $amount): InvoiceSourceAllocation {
+            $invoiceItem = SalesInvoiceItem::query()->lockForUpdate()->findOrFail($invoiceItemId);
+            $source = DeliveryOrderItem::query()->lockForUpdate()->findOrFail($deliveryOrderItemId);
+            $delivery = $source->deliveryOrder()->lockForUpdate()->firstOrFail();
+            $invoice = $invoiceItem->invoice()->lockForUpdate()->firstOrFail();
+
+            $this->assertPositiveDecimal($quantity, 'quantity');
+            $this->assertNonNegativeDecimal($amount, 'amount');
+            if ($delivery->status !== 'posted') {
+                throw ValidationException::withMessages(['source' => 'Only a posted Delivery Order can be invoiced.']);
+            }
+            $this->assertSameInvoiceLine($invoiceItem, $source->product_id, $source->variant_id, $source->unit_id);
+            if ((int) $invoice->branch_id !== (int) $delivery->branch_id
+                || (int) $invoice->customer_id !== (int) $delivery->customer_id) {
+                throw ValidationException::withMessages(['source' => 'Delivery Order source must belong to the same branch and customer as the invoice.']);
+            }
+
+            $alreadyAllocated = InvoiceSourceAllocation::query()
+                ->where('delivery_order_item_id', $source->id)
+                ->sum('allocated_qty');
+            $remaining = bcsub((string) $source->qty, (string) $alreadyAllocated, 6);
+            if (bccomp($quantity, $remaining, 6) === 1) {
+                throw ValidationException::withMessages(['quantity' => 'Allocation exceeds the remaining delivered quantity.']);
+            }
+
+            return InvoiceSourceAllocation::query()->create([
+                'sales_invoice_item_id' => $invoiceItem->id,
+                'sales_order_item_id' => null,
+                'delivery_order_item_id' => $source->id,
+                'allocated_qty' => $quantity,
+                'allocated_amount' => $amount,
+            ]);
+        }, 3);
+    }
+
+    private function assertSameInvoiceLine(
+        SalesInvoiceItem $invoiceItem,
+        int $productId,
+        ?int $variantId,
+        int $unitId,
+    ): void {
+        if ((int) $invoiceItem->product_id !== $productId
+            || (int) $invoiceItem->variant_id !== (int) $variantId
+            || (int) $invoiceItem->unit_id !== $unitId) {
+            throw ValidationException::withMessages(['source' => 'Invoice line product, variant, and unit must match the source line.']);
+        }
+    }
+
+    private function assertPositiveDecimal(string $value, string $field): void
+    {
+        if (! is_numeric($value) || bccomp($value, '0', 6) !== 1) {
+            throw ValidationException::withMessages([$field => 'The value must be greater than zero.']);
+        }
+    }
+
+    private function assertNonNegativeDecimal(string $value, string $field): void
+    {
+        if (! is_numeric($value) || bccomp($value, '0', 4) === -1) {
+            throw ValidationException::withMessages([$field => 'The value must not be negative.']);
+        }
+    }
+}
