@@ -54,7 +54,7 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'inventory.stock.reserve', 'name' => 'Mengelola reservasi stok', 'module' => 'inventory'],
             ['code' => 'inventory.transfers.view', 'name' => 'Melihat transfer stok', 'module' => 'inventory'],
             ['code' => 'inventory.transfers.manage', 'name' => 'Mengelola transfer stok', 'module' => 'inventory'],
-            ['code' => 'notifications.view', 'name' => 'Melihat notifikasi pribadi', 'module' => 'shared-services'],
+            ['code' => 'notifications.view', 'name' => 'Melihat notifikasi pribadi', 'module' => 'shared-services'],\n            ['code' => 'accounting.coa.view', 'name' => 'Melihat bagan akun', 'module' => 'accounting'],\n            ['code' => 'accounting.coa.manage', 'name' => 'Mengelola bagan akun', 'module' => 'accounting'],
         ];
 
         foreach ($permissions as $permission) {
