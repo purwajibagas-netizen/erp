@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
+use App\Http\Controllers\Api\V1\FinanceCashBankController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -152,6 +153,18 @@ Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')
     Route::post('/journals', [JournalEntryController::class, 'store'])->name('journals.store');
     Route::post('/journals/{journalEntry}/post', [JournalEntryController::class, 'post'])->whereNumber('journalEntry')->name('journals.post');
     Route::post('/journals/{journalEntry}/reverse', [JournalEntryController::class, 'reverse'])->whereNumber('journalEntry')->name('journals.reverse');
+});
+
+Route::middleware('auth:sanctum')->prefix('finance')->name('api.finance.')->group(function (): void {
+    Route::get('/cash-bank/accounts', [FinanceCashBankController::class, 'accounts'])->name('cash-bank.accounts.index');
+    Route::post('/cash-bank/accounts', [FinanceCashBankController::class, 'storeAccount'])->name('cash-bank.accounts.store');
+    Route::get('/cash-bank/transactions', [FinanceCashBankController::class, 'transactions'])->name('cash-bank.transactions.index');
+    Route::post('/cash-bank/transactions', [FinanceCashBankController::class, 'storeTransaction'])->middleware('idempotency')->name('cash-bank.transactions.store');
+    Route::get('/bank-transfers', [FinanceCashBankController::class, 'transfers'])->name('bank-transfers.index');
+    Route::post('/bank-transfers', [FinanceCashBankController::class, 'storeTransfer'])->middleware('idempotency')->name('bank-transfers.store');
+    Route::get('/bank-reconciliations', [FinanceCashBankController::class, 'reconciliations'])->name('bank-reconciliations.index');
+    Route::post('/bank-reconciliations', [FinanceCashBankController::class, 'storeReconciliation'])->middleware('idempotency')->name('bank-reconciliations.store');
+    Route::patch('/bank-reconciliation-lines/{line}/match', [FinanceCashBankController::class, 'matchLine'])->whereNumber('line')->name('bank-reconciliation-lines.match');
 });
 
 Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
