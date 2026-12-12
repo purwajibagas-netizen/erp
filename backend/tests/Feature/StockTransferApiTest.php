@@ -20,7 +20,7 @@ class StockTransferApiTest extends TestCase
 
     private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000'): StockBalance
     {
-        $dimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
             $warehouse,
             (int) $product->id,
             null,
