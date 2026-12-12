@@ -500,3 +500,14 @@ Every source submodule above must eventually be split into independently traceab
 - Added the missing SalesOrderItem::salesOrder() relationship required by the service.
 - Scope boundary: no invoice totals/tax calculation, invoice creation/posting, SO-versus-DO policy selection, source allocation reversal/edit lifecycle, AR/AP allocation, or three-way match tolerance was inferred.
 - Verification: implementation committed, but automated tests, MariaDB execution, and concurrency tests have not yet run. Treat this as an unverified foundation, not an accepted invoice workflow.
+
+
+### CHG-INV-003 — Sales Invoice source integrity hardening
+
+- Added a follow-up migration enforcing exactly one source reference per invoice allocation: either `sales_order_item_id` or `delivery_order_item_id`, never both and never neither.
+- MariaDB uses a CHECK constraint; SQLite test runs use INSERT/UPDATE triggers to enforce the same invariant.
+- Hardened Sales Invoice source allocation: direct SO allocations now count prior allocations made through linked DO items; DO allocations count both direct SO and DO allocations against the originating SO quantity. The SO item row is locked in both paths to serialize those checks.
+- Decimal input precision is bounded to the target DECIMAL(20, scale) columns; comparisons use database DECIMAL arithmetic, without requiring BCMath.
+- Corrected the SalesOrderItem parent relationship formatting.
+- Verification status: no GitHub Actions run was returned for the latest branch HEAD. Automated tests, SQLite migration execution, MariaDB migration execution, and concurrent allocation tests remain unverified.
+- Scope remains service-only: no invoice HTTP endpoint or posting operation is exposed.
