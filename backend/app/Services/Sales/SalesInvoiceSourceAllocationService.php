@@ -40,8 +40,8 @@ class SalesInvoiceSourceAllocationService
             $alreadyAllocated = InvoiceSourceAllocation::query()
                 ->where('sales_order_item_id', $source->id)
                 ->sum('allocated_qty');
-            $remaining = bcsub((string) $source->qty_ordered, (string) $alreadyAllocated, 6);
-            if (bccomp($quantity, $remaining, 6) === 1) {
+            $remaining = $this->decimalSubtract((string) $source->qty_ordered, (string) $alreadyAllocated, 6);
+            if ($this->decimalCompare($quantity, $remaining, 6) === 1) {
                 throw ValidationException::withMessages(['quantity' => 'Allocation exceeds the remaining Sales Order quantity.']);
             }
 
@@ -84,7 +84,7 @@ class SalesInvoiceSourceAllocationService
             $alreadyAllocated = InvoiceSourceAllocation::query()
                 ->where('delivery_order_item_id', $source->id)
                 ->sum('allocated_qty');
-            $remaining = bcsub((string) $source->qty, (string) $alreadyAllocated, 6);
+            $remaining = $this->decimalSubtract((string) $source->qty, (string) $alreadyAllocated, 6);
             if (bccomp($quantity, $remaining, 6) === 1) {
                 throw ValidationException::withMessages(['quantity' => 'Allocation exceeds the remaining delivered quantity.']);
             }
@@ -124,5 +124,21 @@ class SalesInvoiceSourceAllocationService
         if (! preg_match('/^\\d{1,16}(?:\\.\\d{1,4})?$/', $value) || $this->decimalCompare($value, '0', 4) === -1) {
             throw ValidationException::withMessages([$field => 'The value must not be negative.']);
         }
+    }
+
+    private function decimalCompare(string $left, string $right, int $scale): int
+    {
+        $sql = 'SELECT CASE WHEN CAST(? AS DECIMAL(20, ' . $scale . ')) > CAST(? AS DECIMAL(20, ' . $scale . ')) THEN 1 WHEN CAST(? AS DECIMAL(20, ' . $scale . ')) < CAST(? AS DECIMAL(20, ' . $scale . ')) THEN -1 ELSE 0 END AS comparison';
+        $result = DB::selectOne($sql, [$left, $right, $left, $right]);
+
+        return (int) $result->comparison;
+    }
+
+    private function decimalSubtract(string $left, string $right, int $scale): string
+    {
+        $sql = 'SELECT CAST(CAST(? AS DECIMAL(20, ' . $scale . ')) - CAST(? AS DECIMAL(20, ' . $scale . ')) AS DECIMAL(20, ' . $scale . ')) AS difference';
+        $result = DB::selectOne($sql, [$left, $right]);
+
+        return (string) $result->difference;
     }
 }
