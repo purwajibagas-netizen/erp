@@ -116,24 +116,32 @@ class FinanceCashBankController extends Controller
             'fee_amount' => ['sometimes', 'numeric', 'min:0'],
             'status' => ['required', 'string', 'max:20'],
         ]);
-        $accounts = CashBankAccount::query()->whereIn('id', [$data['from_account_id'], $data['to_account_id']])->lockForUpdate()->get()->keyBy('id');
-        abort_if($accounts->count() !== 2, 422);
-        $from = $accounts[$data['from_account_id']];
-        $to = $accounts[$data['to_account_id']];
-        abort_unless($from->is_active && $to->is_active, 422, 'Kedua akun harus aktif.');
-        abort_unless($from->currency_id === $to->currency_id && $from->currency_id === (int) $data['currency_id'], 422, 'Transfer harus menggunakan mata uang yang sama pada kedua akun.');
-        foreach ([$from, $to] as $account) {
-            abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
-        }
-        $transfer = DB::transaction(fn () => BankTransfer::query()->create($data));
+        $transfer = DB::transaction(function () use ($data, $request): BankTransfer {
+            $accounts = CashBankAccount::query()->whereIn('id', [$data['from_account_id'], $data['to_account_id']])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            abort_if($accounts->count() !== 2, 422);
+            $from = $accounts[$data['from_account_id']];
+            $to = $accounts[$data['to_account_id']];
+            abort_unless($from->is_active && $to->is_active, 422, 'Kedua akun harus aktif.');
+            abort_unless((int) $from->currency_id === (int) $to->currency_id && (int) $from->currency_id === (int) $data['currency_id'], 422, 'Transfer harus menggunakan mata uang yang sama pada kedua akun.');
+            foreach ([$from, $to] as $account) {
+                abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
+            }
+            return BankTransfer::query()->create($data);
+        });
         return $this->success($transfer->load(['fromAccount', 'toAccount', 'currency']), status: 201);
     }
 
     public function reconciliations(): JsonResponse
     {
         Gate::authorize('finance.bank-reconciliation.view');
-        $rows = BankReconciliation::query()->with(['account:id,code,name', 'lines'])
-            ->orderByDesc('statement_end')->paginate(min(max((int) request('per_page', 25), 1), 100));
+        $query = BankReconciliation::query()->with(['account:id,code,name,branch_id', 'lines']);
+        if (!request()->user()->isSuperAdmin()) {
+            $query->whereHas('account', function ($account): void {
+                $account->whereNull('branch_id')->orWhereIn('branch_id', request()->user()->branchAccess()->select('branches.id'));
+            });
+        }
+        $rows = $query->orderByDesc('statement_end')->paginate(min(max((int) request('per_page', 25), 1), 100));
         return $this->success($rows->items(), $this->pagination($rows));
     }
 
@@ -164,6 +172,7 @@ class FinanceCashBankController extends Controller
                 'reconciled_by' => $request->user()->id,
             ]);
             foreach ($data['lines'] ?? [] as $line) {
+                abort_unless($line['statement_date'] >= $data['statement_start'] && $line['statement_date'] <= $data['statement_end'], 422, 'Tanggal baris rekening koran di luar rentang rekonsiliasi.');
                 if (!empty($line['bank_transaction_id'])) {
                     $transaction = CashBankTransaction::query()->findOrFail($line['bank_transaction_id']);
                     abort_unless($transaction->account_id === $account->id, 422, 'Transaksi harus berasal dari akun yang direkonsiliasi.');
