@@ -117,7 +117,7 @@ class InventoryStockApiTest extends TestCase
             $this->assertStringContainsString('immutable', $exception->getMessage());
         }
 
-        $this->assertDatabaseHas('stock_ledger', ['id' => $ledger->id, 'reason' => 'Saldo awal hasil opname']);
+        $this->assertDatabaseHas('stock_ledger', ['id' => $ledger->id, 'reason' => 'Opening stock']);
     }
 
     public function test_stock_cannot_be_adjusted_below_zero(): void
