@@ -654,3 +654,12 @@ Every source submodule above must eventually be split into independently traceab
 - Extended `ReceiptPaymentApiTest` to assert customer receipt exchange-rate persistence. Test prepared but not run.
 - No base-currency selection, exchange-rate derivation, conversion, realized/unrealized FX, or posting behavior introduced; exchange-rate policy remains unresolved.
 - Frontend build/browser verification pending; no tests/build were run.
+
+
+### CHG-FIN-007 — Posted payment allocation foundation (AR/AP)
+- Added `customer_receipt_allocations` and `supplier_payment_allocations` with unique payment/invoice pairs and foreign keys.
+- Added allocation models/relations, `PaymentAllocationService`, and authenticated GET/POST API routes for allocations on Customer Receipt and Supplier Payment.
+- Allocation is allowed only when both payment and invoice are `posted`; customer/supplier and currency must match. Branch authorization is checked for both documents. Amount must be positive and cannot exceed remaining payment amount or invoice outstanding. Uses row locks, decimal BCMath arithmetic, and accumulates repeated partial allocations for the same pair.
+- Added feature assertions for customer receipt allocation and supplier payment allocation, including rejection when exceeding invoice outstanding. Tests prepared but not run.
+- Posting lifecycle, reversals/unallocation, FX conversion, realized FX, payment-to-cash-bank movement, journal generation, and AR/AP control-account reconciliation remain unimplemented. No automatic outstanding report endpoint/UI in this change.
+- No tests/build were run; frontend is unchanged for this change.
