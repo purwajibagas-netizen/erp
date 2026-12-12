@@ -6,44 +6,81 @@
 
 | Item | Current state | Evidence |
 |---|---|---|
-| Repository | `purwajibagas-netizen/erp`, branch `main` | GitHub |
-| Backend scaffold | Laravel 13.46.0, PHP constraint `^8.3` | `backend/composer.lock`, bootstrap run |
-| Frontend scaffold | React 19 + TypeScript + Vite 8 | `frontend/package.json`, bootstrap run |
+| Repository | \`purwajibagas-netizen/erp\`, branch \`main\` | GitHub |
+| Backend scaffold | Laravel 13.46.0, PHP constraint \`^8.3\` | \`backend/composer.lock\`, bootstrap run |
+| Frontend scaffold | React 19 + TypeScript + Vite 8 | \`frontend/package.json\`, bootstrap run |
 | Database target | MariaDB | Master architecture |
 | Architecture | Modular monolith, REST API | Master architecture |
-| Bootstrap CI | Passed | Actions run `48734383070` |
-| Baseline CI | Passed | Actions run `48734758489` |
-| Business modules | Not started | No ERP domain implementation verified |
-| Local runtime/database | Not verified | No local environment evidence |
+| Bootstrap CI | Passed | Actions run \`48734383070\` |
+| Baseline CI | Passed | Actions run \`48734758489\` |
+| API + frontend foundation | Passed | Actions run \`48735347966\` |
+| Business modules | In progress | Core & Organization schema on feature branch |
 
 ## Phase and feature registry
 
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
-| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions `48734383070`; CI `48734758489` passed | — |
-| 01 | Foundation — API conventions, logging, error handling | API v1 route, success envelope, request correlation ID | COMPLETED | N/A | Implemented; no auth policy selected | N/A | CI run `48735347966` passed; API feature tests included in Laravel test job | Verify CI, then document API contract and error behavior |
-| 01 | Foundation — ERP frontend shell | Bahasa Indonesia, navy/blue palette, responsive navigation, honest empty states | IMPLEMENTED — CI PENDING | N/A | N/A | Implemented | CI run `48735347966` passed: lint and production build | Verify lint/build and responsive review |
-| 02 | Core & Organization | Company profile, branches, warehouses, currencies, periods, numbering | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Initial Audit after Foundation acceptance; design schema |
-| 03 | Identity & Authorization | Users, roles, permissions, branch/warehouse access, audit | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Design security model before implementation |
-| 04 | Master Data | Products, UOM, customers, suppliers, pricing, tracking, costing config | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Core and Identity |
-| 05 | Shared Services | Workflow, notification, attachment, outbox, idempotency | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Dependency analysis |
-| 06 | Inventory & Warehouse Foundation | Stock dimension, ledger, balance, reservation, valuation, locations/tasks | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Depends on Master Data and warehouses |
-| 07–16 | Remaining ERP modules | Per master architecture implementation order | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Do not start before prerequisite phases |
+| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions \`48734383070\`; CI \`48734758489\` passed | — |
+| 01 | Foundation — API conventions and request tracing | API v1 status envelope and request correlation ID | COMPLETED | N/A | Implemented | N/A | CI run \`48735347966\` passed | Error envelope/auth remain separate decisions |
+| 01 | Foundation — ERP frontend shell | Indonesian shell, responsive navigation, empty states | COMPLETED | N/A | N/A | Implemented | CI run \`48735347966\` passed | Replace module placeholders as features become available |
+| 02 | Core & Organization — initial schema and organization APIs | Company profile, currencies, exchange rates, branches, warehouses, financial years and periods | FOUNDATION COMPLETED | Initial migration and Eloquent models | Protected profile/branch/warehouse/currency/exchange-rate/year/period APIs | Organization/profile, branch, warehouse, currency, exchange-rate, financial-year and period screens; profile update, branch/warehouse/currency edit, reference dropdowns, server pagination | API milestone CI `48738185804`; UI refinement CI `48790829152` passed; MariaDB 10.11 full-suite CI `48854988860` passed: 73 Laravel tests / 410 assertions; React lint and production build | Browser integration; MariaDB verification; add exchange-rate/financial-year update only after API semantics are designed; add period close/reopen only with audit/posting controls |
+| 02 | Core & Organization — document numbering | Sequence scope, reset behavior, atomic allocation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | None | Define document types, reset scope and locking/concurrency tests |
+| 04 | Master Data — commercial master data | Customer/supplier groups and records, supplier-product relationships, preferred supplier per product, customer price list headers and items | FOUNDATION IN PROGRESS | Commercial migration for customer/supplier/groups, supplier products, price lists and items | Protected APIs for customer/supplier CRUD, groups, supplier-product create/list/update, price-list create/list/update and item create/list/update; item update verifies parent ownership and revalidates product/variant/unit relationships; preferred supplier assignment locks product row | Commercial workspace for customers, suppliers, groups, supplier products, price-list headers and item management | CI run `48808500604`: Laravel tests and React lint/build passed after supplier-product edit workflow | MariaDB 10.11 migration and full-suite compatibility verified in CI run `48854988860`; browser integration remains pending; price-list duplicate/overlap policy remains unspecified |
+| 04 | Master Data — catalog foundation | Product categories, brands, UOM, UOM conversions, products, variants, barcodes, batch policy, costing config | FOUNDATION IN PROGRESS | Additive catalog migration: categories, brands, units, unit conversions, products, variants, barcodes, product UOM conversions, batch config | Protected paginated APIs for category/brand/unit/product CRUD, global UOM conversion creation, variant/barcode creation, product UOM conversion creation, batch config update; product type and tracking validation | React workspace for category, brand, unit, product, global unit conversion, variants, barcode and batch config list/create/update | CI run `48796311316`: 36 Laravel tests / 130 assertions; React lint and production build passed | Continue commercial master data UI and item workflows; resolve DEC-001 before product costing configuration; browser and MariaDB verification |
+| 05 | Shared Services — idempotency, outbox and workflow approval foundation | Idempotent transaction commands; transactional event publication; versioned approval workflow and immutable routing snapshot | FOUNDATION IN PROGRESS | Additive `idempotency_keys`, `outbox_messages`, workflow definition/version/step, approval request/request step/action tables | Idempotency on SO/PO and workflow commands; outbox publisher; definition/version create+publish; role/user routing with branch/currency/amount conditions; serial/parallel decisions; reject/revision/resubmit; append-only actions | Approval inbox, workflow definition/version UI, publish action, and Sales/Purchase Order submit-for-approval controls | CI run `48830151684` passed: 54 Laravel tests / 294 assertions; React lint and production build passed. Order source adapter CI run `48832314907` passed: 56 Laravel tests / 306 assertions. Approval UI + stale snapshot regression CI run `48833558235` passed: 57 Laravel tests / 312 assertions, React lint and production build | MariaDB 10.11 full-suite compatibility verified in CI run `48854988860`; add notification listeners and approval UI; define department/SLA/delegation policy; verify production outbox worker operation |
+| 06 | Inventory & Warehouse Foundation — stock ledger, reservation and fulfillment | Stock balance, canonical stock dimensions, immutable ledger, batch/serial/location masters, manual adjustment, SO reservation, explicit release, DO fulfillment; no backorder or automatic expiry | FOUNDATION PARTIAL — ACCEPTANCE GATES PENDING | Additive stock_dimensions, warehouse_locations, batches, serial_numbers, dimension-linked stock_balances/stock_reservations/stock_ledger; qty_in/qty_out and blocked-stock quantities; batch/serial status remains nullable because lifecycle values are not defined in the source | Protected APIs for balances, ledger, reservations, batches, serial numbers, warehouse locations and read-only reconciliation of on-hand/ledger, reserved/reservations and in-transit/transfer ledger; Goods Receipt creates serial-specific dimensions and trace links; reservations lock one serial per unit; transfer dispatch/receipt moves the current dimension pointer through in-transit; Delivery Order consumes the reserved serial | Inventory Workspace master forms/recent lists; Goods Receipt batch/serial selectors and serial trace history; Sales Fulfillment serial reservation/DO selectors; Stock Transfer batch/serial selector; reconciliation displays on-hand, reserved and in-transit variances | CI run `48910141034` passed all jobs: Laravel 13 92 passed / 602 assertions (8 skipped); MariaDB 10.11 100 passed / 710 assertions; React lint/build passed | Stock Opname; valuation/cost adjustment after DEC-001; warehouse picking/packing/tasks; browser E2E/UAT and operational readiness |
+| 07–08 | Sales & Purchasing — multi-item order foundation | Draft SO/PO header-detail, multi-item APIs, branch scope, product/unit validation, server totals | FOUNDATION IMPLEMENTED — ACCEPTANCE GATES PENDING | Additive SO/PO header and item migrations | Protected create/list/detail/update APIs; atomic header+lines; draft-only update with row locking, server-side recalculation, outbox event and idempotency | Sales/Purchasing workspaces support multi-line create and draft edit; detail loaded from list response; edit action restricted to draft | CI run `48903084250` passed: Laravel 13 tests, MariaDB 10.11 full suite (88 tests / 598 assertions), React lint and production build | Server pagination/search; browser E2E and UAT; inventory dimensions/valuation and remaining warehouse acceptance gates are tracked separately |
+| 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | COMPLETED | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Login screen and session-aware shell | CI run `48737055739`: Laravel 16 tests / 52 assertions; React lint/build passed | Configure real domain and MariaDB in deployment |
+| 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | ADMINISTRATION FOUNDATION COMPLETED | Existing RBAC/scope pivots reused | Protected user, role, permission-catalog and scope-assignment APIs; protected custom-role CRUD | React administration workspace for users, roles, permissions and branch/warehouse assignments; CI run `48794361247`: 30 Laravel tests / 102 assertions, React lint and production build passed | Browser integration; MariaDB verification; browser integration; MariaDB verification; test production session refresh after role changes |
 
-## Foundation implementation notes
+## Master Data design notes
 
-- API prefix: `/api/v1`.
-- Initial endpoint: `GET /api/v1/status`; operational health only, no business data.
-- Successful API envelope: `success`, `data`, and `meta.timestamp`.
-- Middleware generates a server-side UUID for each request, adds `X-Request-ID` to the response, and adds `request_id` to Laravel log context.
-- The default Laravel JSON exception rendering is retained; a unified API error envelope is not yet established.
-- Frontend currently provides navigation and explicit not-yet-implemented states. It does not pretend that module data, organization context, authentication, or KPIs exist.
-- Authentication/authorization and MariaDB runtime are intentionally not configured yet; security design and environment credentials must be handled explicitly.
+- Master data phase follows the approved sequence: categories, brands, UOM, conversions, products, variants, tracking policy, then related commercial master data.
+- Product catalog supports stock, service and non-stock types; stock tracking is `none`, `batch`, or `serial`. Non-stock/service products are normalized to no stock tracking.
+- Global UOM conversions require matching unit types and positive factors. Product-specific conversion schema/API requires one side to be the product base UOM.
+- Product category, brand, unit and product records are deactivated rather than physically deleted; foreign keys use restrictive delete behavior.
+- Product costing configuration is not implemented because DEC-001 remains unresolved.
+- Variant, barcode and batch configuration list screens now consume protected list endpoints. Product-specific barcode primary assignment and UOM conversion overlap checks are serialized with a product row lock; MariaDB runtime behavior still requires environment verification. Stock ledger, stock balances, reservations, valuation layers and stock posting are not part of this master-data milestone.
+
+## Identity & Authorization design notes
+
+- Sanctum dependency is locked in `backend/composer.lock` at the version resolved by Composer CI.
+- `php artisan erp:admin:create` creates the first super administrator only while the users table is empty; credentials are entered interactively and are not committed to source control.
+- The default database seeder creates a permission catalog only; it no longer creates a demo user.
+- Permission catalog includes identity administration and organization read/manage capabilities. Protected user and role administration APIs now exist under `/api/v1/identity`; permissions are a read-only catalog, while custom roles can be created/updated. System roles cannot be edited through these APIs.
+- User administration supports role assignment and explicit branch/warehouse assignments. A warehouse assignment must belong to one of the user's assigned branches. Only super administrators may grant the super-admin role; non-super-admin role managers may only delegate permissions they themselves possess; the last active super administrator cannot be demoted or deactivated.
+- Branch creation is restricted to super administrators; branch managers retain only branch-scoped update access. This prevents a scoped branch manager from creating an unrestricted company-wide branch.
+
+- First-party SPA authentication uses Laravel Sanctum stateful cookie sessions; API bearer tokens are not used by the ERP browser frontend.
+- SPA and API must share the same top-level domain. For separate subdomains, configure stateful domains, CORS credential origins, and cookie domain at deployment.
+- Login is rate-limited by normalized email and source IP; inactive users cannot log in.
+- No public registration endpoint exists. Initial administrator provisioning must be performed through a controlled operator process, not a default password or seeded credential.
+- RBAC uses roles and permission codes; `Gate::before` grants super-admin bypass. Branch and warehouse access are explicit user assignments; branch access includes warehouses belonging to that branch.
+- Identity administration endpoints and screens are now exposed behind `identity.users.*` and `identity.roles.*` permissions. Initial administrator provisioning remains a controlled console-only operation.
+
+## Core & Organization design notes
+
+- Single-company design: no generic \`company_id\` or \`tenant_id\` columns are introduced.
+- \`company_profile\` uses a unique singleton key. \`base_currency_id\` is nullable while DEC-002 remains unresolved.
+- Currency values use ISO-like three-character codes, decimal precision metadata, and DECIMAL exchange rates.
+- Branch code is unique company-wide; warehouse code is unique within its branch.
+- Warehouse ownership is enforced by a non-null branch foreign key with restricted deletion.
+- Financial years and periods use explicit date ranges. Period status defaults to \`open\`; period closure actor is stored as a nullable identifier until the actor identity model is finalized.
+- Branch and warehouse endpoints require Sanctum authentication and the corresponding organization permission. Listing and detail access are filtered by branch/warehouse assignment.
+- Currency and exchange-rate endpoints require explicit permissions. Exchange rates must be positive and cannot convert a currency to itself.
+- Financial-year ranges cannot overlap. Period ranges must be inside their financial year and cannot overlap another period in that year.
+- Frontend organization workspace supports profile update; branch, warehouse and currency edit; create/list for exchange rates and financial years/periods; branch and currency reference selectors; server pagination for paginated endpoints; and permission-based tab visibility. Exchange-rate and financial-year update APIs do not currently exist. Browser integration and MariaDB verification remain pending.
+- Financial period closure/reopening is intentionally not exposed yet; it requires posting controls, audit history and authorization rules.
+- Document numbering is deferred to a separate design because concurrent allocation must be atomic and its period/reset scope must be precise.
 
 ## Open decisions
 
-The following remain `PERLU KONFIRMASI` in the master specification and must not be silently assumed:
-- DEC-001: default product valuation method (FIFO or Moving Weighted Average).
+- Inventory tracking APIs: GET/POST `/api/v1/inventory/batches`, `/serial-numbers`, and `/locations`. Batch creation enforces product tracking type and expiry-required configuration; serial creation enforces serial-tracked product and product/batch ownership; locations are scoped to warehouse access. All POST routes use idempotency middleware.
+- Inventory Workspace provides batch, serial and warehouse-location master forms with recent-record lists. Goods Receipt records serial dimensions and trace links; reservations are serial-specific; Stock Transfer moves serials through in-transit; Delivery Order consumes the selected reservation. The serial's current stock dimension is cleared while in transit or after delivery, and availability filters prevent re-receipt of in-transit/delivered serials. Status columns remain nullable because the source does not define lifecycle status values.
+- Canonical stock dimensions use a SHA-256 key over branch, warehouse, product, variant, location, batch and serial identifiers. Existing balance, ledger and reservation rows are backfilled to the canonical dimension; application writes resolve dimensions through `StockDimensionService`.
+- `stock_ledger` carries branch/dimension IDs, unique transaction UUID, qty_in/qty_out, source document/line IDs, transaction/posted timestamps and nullable cost columns. Posted ledger rows reject Eloquent update/delete; corrections must be new movements.
+- Available quantity is on-hand minus quarantine, damaged and reserved quantities. In-transit remains separate from on-hand.
+- DEC-001: default product valuation method (FIFO or Moving Weighted Average). Product costing configuration is deliberately not exposed until Finance + Inventory approve the method and effective-dated change policy.
 - DEC-002: company base currency.
 - DEC-003: tax policy and reporting period.
 - DEC-004: three-way matching tolerance.
@@ -61,4 +98,320 @@ The following remain `PERLU KONFIRMASI` in the master specification and must not
 3. Do not edit applied migrations; add a new migration for schema changes.
 4. Do not remove existing functionality or edit unrelated files.
 5. Do not mark a feature COMPLETED without acceptance evidence.
-6. Record actual files, tests, results, blockers and next action in this registry and `CHANGELOG.md`.
+6. Record actual files, tests, results, blockers and next action in this registry and \`CHANGELOG.md\`.
+
+
+### Commercial Master Data design notes
+
+- Customer and supplier groups, customer and supplier records, supplier-product references, and customer price list headers/items are implemented as additive schema and protected API foundations. The commercial workspace now supports editing customer/supplier records and their groups through existing PATCH APIs, including active/inactive status. Supplier-product relationships can also be edited for supplier SKU, last price, lead time, minimum order quantity and preferred status; supplier/product identity remains fixed.
+- Preferred supplier uniqueness is scoped to a product: selecting a preferred supplier locks the product row and clears the preferred flag only for supplier links of that product. A feature test covers two suppliers for one product and one supplier for two different products.
+- Customer price list items can be listed with product, optional variant, and unit relationships. The frontend supports selecting a price list, editing its header and item prices, viewing its items, and adding item prices; server-side validation remains authoritative for variant/product and unit/product unit-type consistency. CI run `48809883811` passed: 41 Laravel tests / 207 assertions, React lint and production build. CI run `48810845980` passed: 42 Laravel tests / 227 assertions, React lint and production build after price list item update API/UI.
+- CI run `48798924710` passed Laravel tests and React TypeScript checks after the preferred-supplier correction and price-list item read/UI work. CI run `48800589735` passed Laravel tests (including commercial group/record update coverage) and React lint/build after adding edit workflows. CI run `48808500604` passed Laravel tests (including supplier-product update and preferred-supplier reassignment coverage) and React lint/build. MariaDB runtime and browser end-to-end verification remain pending.
+
+
+## Sales & Purchasing implementation notes
+
+- Initial multi-item foundation adds `sales_orders` / `sales_order_items` and `purchase_orders` / `purchase_order_items` in a new additive migration. Each order has one header and one or more lines; line numbers are unique within the parent document.
+- Draft create APIs persist header and every line inside one database transaction. Server calculates line totals and subtotal; tax is currently zero because DEC-003 remains unresolved. Endpoints: `POST/GET /api/v1/sales/orders` and `POST/GET /api/v1/purchasing/orders`. Controller returns the shared success/data/meta response envelope; CI run `48816349551` passed Laravel tests and React lint/build after this correction.
+- Draft document numbers default to unique `SO-DRAFT-{UUID}` / `PO-DRAFT-{UUID}` identifiers. Final business numbering format and sequence allocation remain deferred to document-numbering design.
+- Sales lines validate sellable active products, optional variant ownership, active unit and matching unit type. Purchase lines validate purchasable active products and matching active unit type. Branch access and dedicated permissions are enforced.
+- Initial transaction UI is now present for Sales and Purchasing: multi-line item grid with add/remove, branch/partner/currency selectors, product/unit selectors, quantities, unit prices, discounts and an explicitly estimated subtotal. Server response remains authoritative. Sales UI fetches variants from the dedicated paginated variants endpoint and filters them by product. That endpoint requires `master-data.products.view`; transaction users therefore need the corresponding read permission for the current UI's reference-loading strategy. Reference lists and order lists currently consume only the first 50 API records because pagination controls/search are not yet implemented in this workspace. Draft detail and update are implemented through protected GET detail and idempotent PUT endpoints; only draft documents can be edited. Controller line totals and subtotals use `DecimalAmount` string/integer arithmetic with half-up rounding; regression coverage includes fractional quantity, price, discount and addition. CI run `48826163514` passed: 47 Laravel tests / 250 assertions, React lint and production build. MariaDB runtime and browser E2E remain outstanding.
+- The latest branch-scope regression test resets cached auth guards between test identities; CI run `48826163514` passed. No posting, approval, stock reservation, delivery/receipt, invoice allocation, tax computation, or three-way matching is implemented in this foundation. MariaDB runtime and browser E2E remain outstanding.
+
+
+- Sales/Purchase draft maintenance: `PUT /api/v1/sales/orders/{salesOrder}` and `PUT /api/v1/purchasing/orders/{purchaseOrder}` replace header/detail only while status is `draft`; both use row locks, branch checks, full line revalidation, server decimal totals, transactional outbox events, and idempotency middleware. Approved or otherwise progressed documents are not editable through these endpoints.
+
+## Shared Services implementation notes
+
+- Stage 05 currently establishes idempotency for `POST /api/v1/sales/orders` and `POST /api/v1/purchasing/orders`. Both require an `Idempotency-Key` header (8–128 characters), scoped by authenticated user + method + route path, and cache successful responses for 24 hours. Same key + same payload replays the response; same key + different payload returns 409. Failed responses are not cached.
+- In-progress idempotency rows are reclaimed after a five-minute processing lease if a request process exits before completion. Expired matching keys are removed on reuse; a scheduled/general cleanup job for old expired keys remains to be implemented.
+- Sales/Purchase draft creation now writes a small, non-sensitive event payload to `outbox_messages` inside the same DB transaction as the order and its lines. The outbox publisher dispatches event names through Laravel's event dispatcher, uses a five-minute claim lease and exponential retry up to one hour. Delivery is at-least-once; consumers must deduplicate by `event_id`.
+- `php artisan outbox:publish [--limit=100]` and `php artisan idempotency:prune [--limit=10000]` are available. The Sales/Purchasing UI sends a fresh `crypto.randomUUID()` key per payload and retains it across retries of the same payload. Event consumers/listeners and production scheduling/worker operation are not yet configured. Do not enable external side effects until listeners are registered and idempotent.
+- Automated verification: CI run `48827542121` passed 49 Laravel tests / 264 assertions; React lint and production build passed. This CI uses SQLite; MariaDB compatibility and browser E2E remain unverified.
+- Workflow/approval, user-facing notification preferences/delivery, private attachment upload/preview/download authorization, and generic outbox consumers remain outstanding.
+
+## Workflow & Approval design notes
+
+- Workflow definition is unique per document type. Draft versions are created independently; published versions and their steps are immutable through application models. Changes require a new version.
+- Routing snapshot resolves active role members or a directly configured active user within the document branch scope. Role membership changes after submission do not alter existing approval request steps.
+- Serial routing activates one user at a time in deterministic ascending user ID order; parallel routing activates all assignees for the step. The next configured step activates after all current-step assignees approve.
+- `prevent_self_approval` defaults to true for newly created workflow versions. Decision history is append-only and records actor, action, timestamp, comment and document hash.
+- Workflow submission and decision events are persisted to the transactional outbox. Event names: `ApprovalRequestSubmitted`, `ApprovalDecisionRecorded`.
+- Approval requests reference source records through document_type/document_id without a polymorphic FK. `sales_order` and `purchase_order` now have source adapters: they lock and validate source existence, branch, currency, amount and state; compute a server-side hash over header/detail; synchronize source status through approval decisions; and invalidate a pending request if the source hash changes before a decision. Other document types still require their own source adapters.
+- Approval-to-posting integration is not complete: approved SO/PO records remain approved, not posted, reserved, delivered or received. Department routing is not implemented because the current identity schema has no department model. SLA, escalation, delegation/substitution and hybrid policy remain process-owner decisions.
+- Amount thresholds compare transaction currency amounts; base-currency conversion remains blocked by DEC-002.
+- Rejected requests are terminal; only revision_required requests can be resubmitted as a new request. Notification listeners remain outstanding.
+
+### CHG-SS-002 — Approval notification inbox and outbox consumer
+
+- Added persistent user notifications and unique event-recipient deduplication.
+- Added a scheduled consumer for the three approval outbox event types. The consumer records a receipt per event and runs notification inserts in the same database transaction.
+- Added `GET /api/v1/notifications` and `PATCH /api/v1/notifications/{notification}/read`, restricted to the authenticated user.
+- Added `notifications.view` permission.
+- Automated schedule runs the existing outbox publisher and notification consumer every minute; deployment still needs Laravel scheduler invocation (`schedule:run` via cron or an equivalent long-running scheduler).
+- Feature tests added; CI result pending. The consumer currently handles approval events only; email/push delivery and frontend notification UI remain out of scope.
+
+### CHG-FE-001 — Feature-based Notification UI and frontend folder convention
+
+- Notification center integrated into authenticated topbar and hidden when `notifications.view` is absent (except super administrator).
+- Supports all/unread filter, unread count, refresh, mark-as-read, server pagination, loading, empty, error and responsive states.
+- Feature files isolated under `frontend/src/features/notifications/`; shared HTTP transport is `frontend/src/lib/api/client.ts`.
+- `docs/FRONTEND_ARCHITECTURE.md` now makes per-module/per-feature folders mandatory for new work. Existing monolithic workspaces will be extracted incrementally; no mass refactor was performed.
+- Initial CI passed before the final pagination refinement; rerun CI for the latest branch head. Browser E2E remains outstanding.
+
+
+### CHG-FE-002 — Approval feature folder extraction
+
+- Extracted `ApprovalWorkspace` from `frontend/src/App.tsx` into `frontend/src/features/approval/components/ApprovalWorkspace.tsx`.
+- Moved approval-specific styles from `App.css` into `frontend/src/features/approval/styles/approval.css` and added the feature entrypoint `index.ts`.
+- `App.tsx` now composes the feature through its public entrypoint. Existing workflow endpoints, permission checks, approval actions, confirmation prompts, and request payloads were preserved during this structural refactor.
+- Verification: pending CI for the latest branch head. Browser E2E and MariaDB verification remain outstanding.
+
+
+### CHG-FE-003 — Parallel extraction of core workspaces
+
+- Extracted Organization, Master Data, Commercial Master Data, Identity & Access, and Sales/Purchasing workspaces into separate `frontend/src/features/<feature>/` folders in one batch.
+- Each feature now has its own `components/` implementation and `index.ts` entrypoint; feature-specific local types/configuration moved with the relevant component.
+- `App.tsx` now imports and composes these feature boundaries. Shared API transport remains in `frontend/src/lib/api/client.ts`.
+- Shared workspace styling remains in `App.css` where selectors are reused across modules; selector-level CSS isolation is a follow-up requiring visual regression checks.
+- Verification: latest-head CI/build/lint has not yet run. Browser E2E and MariaDB verification remain outstanding.
+
+
+### CHG-FE-004 — Feature API, types, config and styles layers
+
+- Extracted domain types for Organization, Master Data, Commercial Master Data, Identity, and Sales/Purchasing into each feature's `types/` folder.
+- Extracted endpoint maps for Master Data, Commercial Master Data, Identity, and Sales/Purchasing into each feature's `api/` folder; shared HTTP transport remains centralized.
+- Moved Organization module metadata into `features/organization/config/organizationModules.ts`.
+- Moved Identity and Sales/Purchasing specific CSS selectors into their feature `styles/` folders.
+- Kept shared workspace presentation selectors in `App.css` because they are consumed by multiple features. Hook extraction deferred until behavior-preserving boundaries can be identified.
+- Verification: GitHub Actions run #280 passed on commit `c09f29a7b69561c0d35b6ee3c07d30b40b40a60de8d76a28ca4b50c3124f5632`: 59 Laravel tests / 322 assertions passed; frontend lint completed with 10 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E, MariaDB-specific validation, and visual regression checks remain outstanding.
+
+
+### CHG-FE-005 — Extract data-loading hooks
+
+- Extracted server-data loading orchestration into custom hooks for Master Data, Commercial Master Data, and Identity.
+- Existing API endpoints, request ordering, response mapping, permission gates, and user-facing errors were preserved during extraction.
+- Workspace retains local form/UI state and mutation handlers; hooks receive stable React state setters to minimize lifecycle changes.
+- No new query/cache dependency introduced. Shared cache/invalidation strategy remains a separate design decision.
+- Verification: GitHub Actions run #286 passed on commit `77c96b0c7458364d9de5dad08f80d25c61debdf8f9470f5b77c9e676c369a4dc`: 59 Laravel tests / 322 assertions passed; frontend lint completed with 10 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+
+### CHG-FE-006 — Extract loaders for Organization, Sales/Purchasing, and Approval
+
+- Extracted data-loading orchestration into feature-local hooks for Organization, Sales/Purchasing, and Approval.
+- Preserved existing endpoints, permission gates, parallel request composition, response mapping, and error messages; workspace mutation and form handlers remain in components.
+- No API contract, database, or business-rule changes intended.
+- Verification: GitHub Actions run #291 passed on commit `57b557c012275759cd3f2eb753e3db505707c91be8f41af541774e567ae44e74`: 59 Laravel tests / 322 assertions; frontend lint and TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+
+### CHG-FE-007 — Loader dependency and initialization cleanup
+
+- Added all injected state setters to the dependency lists of Master Data, Commercial Master Data, and Identity loader callbacks to satisfy exhaustive dependency checks.
+- Changed Sales/Purchasing date defaults to a lazy `useState` initializer so the current date is computed only for the initial state.
+- Verification: GitHub Actions run #293 passed on commit `93449d3dc96be588e55e9ce2c3e3d41b20ac297de79b39fd48b7c70d24eeee59`: 59 Laravel tests / 322 assertions; frontend lint completed with 2 warnings and 0 errors; TypeScript + Vite production build passed. Remaining warnings are in the root footer year rendering and Organization periods effect.
+
+
+### CHG-FE-008 — Organization loader completion and lint cleanup
+
+- Moved Organization branch/currency reference loading and financial-period loading into `useOrganizationLoader`, retaining endpoints, tab conditions, request cleanup guards, and error messages.
+- Derived visible periods from current tab/year rather than synchronously clearing state inside an effect.
+- Moved footer year calculation out of `App.tsx` render.
+- Verification: GitHub Actions run #295 passed on commit `4517840ff954bcd93e46999ba7badd3ea0434e1990fa96f802ef0544864fb376`: 59 Laravel tests / 322 assertions; frontend lint completed with 0 warnings and 0 errors; TypeScript + Vite production build passed. Browser E2E and visual regression remain outstanding.
+
+
+### CHG-FE-009 — Feature API service boundaries
+
+- Added Organization API service functions for profile updates, configured resource writes, and financial-period creation.
+- Added Sales/Purchasing API service functions for order creation and approval submission, preserving the `Idempotency-Key` header.
+- Added Approval API service functions for decisions, workflow publishing, and definition/version creation, preserving confirmation and idempotency behavior in the workspace.
+- Workspace components now delegate these HTTP operations to feature-local `api/` modules. Shared transport remains `lib/api/client.ts`.
+- No endpoint, HTTP method, payload, permission, or business-rule changes intended. CI verification is pending for this commit batch.
+
+
+### CHG-FE-010 — Additional feature API services
+
+- Added Master Data service for catalog/configuration writes.
+- Added Commercial Master Data services for customer/supplier resources and price-list item writes.
+- Added Identity service for user and role writes.
+- Updated the corresponding workspace components to call feature-local API services; shared transport remains unchanged.
+- Intended behavior preserved: existing endpoint selection, HTTP method, payload construction, permission checks, and UI feedback remain in place. CI verification pending.
+
+
+### CHG-INV-001 — Inventory stock ledger and balance foundation
+
+- Added additive `stock_balances` and append-only `stock_ledger` tables with warehouse, product and optional variant dimensions.
+- Added permission-protected paginated balance and ledger reads, plus idempotent manual adjustment-in/out command.
+- Stock movements serialize on the warehouse row, update the balance and append the ledger record in one database transaction; issue is rejected when on-hand quantity is insufficient.
+- Added inventory stock view/manage permission codes and feature tests for in/out adjustments, negative-stock rejection, and permission/warehouse scope.
+- Batch/serial-tracked products are explicitly rejected by this initial endpoint until batch/serial inventory dimensions are implemented. Cost valuation is not calculated; costing decision DEC-001 remains open.
+- Verification: CI pending for this branch head. MariaDB runtime and concurrency behavior remain unverified.
+
+
+### CHG-SALES-001 — Separate Sales and Purchasing feature boundaries
+
+- Replaced the combined Sales/Purchasing API controller with dedicated SalesOrderController and PurchaseOrderController; API route prefixes and payload contracts remain unchanged.
+- Split frontend workspace, API client, endpoint constant, loader, types and styles into independent `features/sales` and `features/purchasing` directories.
+- Updated App composition to mount SalesWorkspace and PurchasingWorkspace independently. Removed the former combined feature and controller.
+- Preserved shared approval workflow submission through the existing workflow endpoint; shared transport and master-data reference endpoints remain shared services.
+- Verification pending on the latest branch head. No database schema or endpoint contract change is intended.
+
+
+### CHG-PUR-001 — Goods Receipt posting to Inventory
+
+- Added Goods Receipt header/line schema and Purchasing API to list and post receipts against approved or partially received Purchase Orders.
+- Posting locks the Purchase Order, its lines and destination warehouse; validates branch/gudang scope, product tracking eligibility and outstanding PO quantity; updates PO received quantities, stock balance and append-only stock ledger in one transaction.
+- Full/partial receipt updates Purchase Order status to received/partially_received and emits GoodsReceiptPosted outbox event.
+- Initial support excludes batch/serial-tracked items and requires destination warehouse in the PO branch. Cost valuation and invoice matching remain deferred.
+- CI verification pending.
+
+
+### CHG-INV-002 — Sales Order stock reservation and release
+
+- Added an additive reservation schema and StockReservation model; the existing stock balance now exposes reserved_quantity and derived available_quantity.
+- Added explicit, idempotent reserve and release API commands linked to Sales Order lines and a warehouse in the same branch. Reservation uses warehouse-row serialization and exact six-decimal quantity arithmetic; it does not change physical on_hand or append stock ledger movements.
+- Added the inventory.stock.reserve permission. Manual stock issue now checks on_hand >= reserved_quantity + issue_quantity, protecting quantities already allocated to Sales Orders.
+- No automatic expiry or backorder is implemented. Release is explicit and supports partial quantity release.
+- Fulfillment is executed only through Sales Order-linked Delivery Order posting under CHG-SALES-002; no standalone fulfillment endpoint exists.
+- Feature tests cover reserve/release invariants, insufficient availability, invalid Sales Order line ownership, and manual issue protection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB concurrency and runtime behavior remain unverified.
+
+
+### CHG-SALES-002 — Delivery Order posting against reservation
+
+- Added Delivery Order header/detail schema and protected list/detail/create/post APIs. This increment supports Sales Order-linked Delivery Orders only; direct Delivery Order policy remains undecided in the source specification.
+- Draft creation requires active reservation quantity for the selected Sales Order line and warehouse, supports partial delivery, and accounts for quantity already allocated to other draft Delivery Orders.
+- Posting is atomic: it decreases physical on-hand and reserved quantities, increases Sales Order delivered quantity, increases reservation fulfilled quantity, appends one delivery-out stock ledger row per item, and records DeliveryOrderPosted in the transactional outbox.
+- Explicit reservation release is blocked from reducing active reserved quantity below the amount already allocated to draft Delivery Orders.
+- Feature tests cover partial fulfillment, physical stock decrement, reservation lifecycle, ledger/outbox persistence, duplicate post replay and over-reservation rejection. GitHub Actions run 48851092815 passed 70 Laravel tests / 389 assertions; React lint and production build passed. MariaDB and concurrency tests remain outstanding.
+
+
+### CHG-INV-003 — Inventory stock workspace
+
+- Added the Persediaan workspace using the existing balances and ledger APIs, with warehouse filtering and server-side pagination.
+- Displays on-hand, reserved, and available quantities separately; page-level totals are explicitly labeled as current-page totals.
+- Added a permission-gated manual adjustment form. The backend remains authoritative for available-stock validation and batch/serial restrictions.
+- Verification is pending on the latest branch head; browser responsive/accessibility checks and live API permission combinations remain outstanding.
+
+### CHG-SALES-003 — Sales reservation and Delivery Order workspace
+
+- Integrated Sales Order selection, explicit reserve, partial/full release, Delivery Order draft creation, and explicit DO posting into the Penjualan workspace.
+- Added a scoped reservation list API (GET /api/v1/inventory/reservations) so users can inspect and release active reservations.
+- UI actions follow backend permissions and use idempotency keys. Draft DO allocations are excluded from the quantity offered for further delivery.
+- Verification is pending on the latest branch head; browser responsive/accessibility checks and end-to-end permission combinations remain outstanding.
+
+
+### CHG-INV-005 — Stock Transfer
+
+- Implemented source-to-destination warehouse transfer lifecycle: draft → in_transit via DISPATCH → received via RECEIPT.
+- Added transfer header/lines and explicit transfer-leg records, permission-protected API routes, transactional stock ledger and outbox effects, and Inventory workspace controls.
+- Dispatch rejects quantities exceeding available stock after reservations; it reduces source on-hand and increases source-balance `qty_in_transit`. Receipt validates and reduces that transit quantity, then increases destination on-hand. Both operations are atomic and idempotency-protected.
+- Added an additive `qty_in_transit` stock-balance column and per-line transfer-leg references to transfer line, quantity and stock-ledger row. The migration preserves the FK-supporting transfer-header index while replacing header-level leg uniqueness.
+- Inventory UI displays in-transit separately from on-hand, reserved and available; transit is excluded from available quantity.
+- Supported scope includes tracking_type=none/batch/serial through full Goods Receipt, reservation, Stock Transfer, and Delivery Order. Partial receipt, Stock Opname, valuation, and receipt-discrepancy workflows remain deferred.
+- Initial Stock Transfer CI run `48859261894` passed (77 MariaDB tests / 468 assertions). In-transit enhancement CI run `48861574134` passed: MariaDB 10.11 ran 77 tests / 470 assertions; Laravel 13/SQLite and React lint/build also passed.
+- Multi-process tests currently verify MariaDB row-lock behavior, not all competing API workflows; end-to-end concurrent API verification remains outstanding.
+- Reconciliation now compares on-hand with net ledger movement, reserved quantity with outstanding reservation rows, and in-transit quantity with dispatched-minus-received transfer ledger rows, all per canonical stock dimension. The report is read-only and warehouse-scoped. Stock Opname, valuation/cost adjustment and full browser/UAT acceptance remain outstanding.
+
+
+### CHG-INV-004 — Inventory concurrency and idempotency audit
+
+- Audited transaction/row-lock paths for Reservation, Goods Receipt, Delivery Order, and Stock Transfer. Findings and acceptance criteria are recorded in `docs/changes/CHG-INV-004-inventory-concurrency-audit.md`.
+- Existing tests verify the MariaDB row-lock primitive, not competing API requests using independent processes/connections. API-level concurrency tests remain outstanding.
+- Fixed the idempotency crash window by enclosing the key claim, controller execution, and response snapshot in one outer DB transaction; nested controller transactions now share that transaction boundary. Added tests for rollback after downstream failure and payload-hash conflict. Added a MariaDB independent-process test for competing same-key claims and observing the completed response. Added a MariaDB process-termination test: a worker is SIGKILLed after writing the idempotency claim and a business outbox row but before commit; a separate connection must observe both writes rolled back. Full concurrent HTTP middleware requests remain outstanding.
+- Stock Transfer receive currently locks destination then source warehouse; evaluate a stable sorted lock order to reduce deadlock risk.
+
+
+### CHG-INV-004 — Stock Reservation competing-worker test
+- Added a MariaDB-only test that starts two independent Laravel application processes simultaneously against one shared stock balance. Both attempt to reserve 4 units while only 5 units are on hand, using different Sales Orders and separate DB connections.
+- The test asserts exactly one reservation succeeds, one is rejected, reserved quantity is 4, on-hand remains 5, one reservation record exists, Sales Order reserved quantity totals 4, and no ledger movement is created.
+- This verifies service-level concurrency across independent application workers. It does not yet exercise the HTTP middleware/authentication stack. Goods Receipt, Delivery Order, and Stock Transfer competing-command tests remain outstanding.
+
+
+### CHG-INV-004 — Goods Receipt competing-worker test
+- Added `MariaDbGoodsReceiptConcurrencyTest`: two independently bootstrapped Laravel processes start together and invoke `GoodsReceiptController::store` for the same approved PO line. Each requests 7 units from a 10-unit outstanding quantity.
+- Assertions require one successful post and one domain rejection; received quantity 7; PO status `partially_received`; one GR header/detail, one stock ledger movement, one outbox event, and one 7-unit stock balance update.
+- This is a controller-level multi-process test with independent DB connections and authenticated actors. It does not yet exercise HTTP routing or IdempotencyMiddleware. MariaDB CI verification is pending.
+- Remaining concurrency coverage: Delivery Order posting, Stock Transfer dispatch/receive, and full concurrent HTTP requests through idempotency middleware.
+
+
+## Master ERP scope traceability — Dokumen Induk v1.2
+
+> Bagian ini adalah inventaris cakupan requirement, bukan klaim bahwa seluruh modul telah diimplementasikan. Dokumen Induk v1.2 menyebut 190 tabel domain sebagai physical-schema baseline; angka tersebut tidak sama dengan jumlah fitur yang harus langsung dimigrasikan. Spesifikasi masih memerlukan validasi bisnis/teknis. Status di bawah didasarkan pada bukti repository yang tercatat pada branch ini. "Belum tercatat/implementasi belum terbukti" berarti tidak boleh dianggap selesai.
+
+| Domain sumber | Submodul / kapabilitas yang wajib dilacak | Status repository saat audit | Gap / catatan |
+|---|---|---|---|
+| Core & Organization | Company profile, branch, warehouse, currency, exchange rate, financial year/period, document numbering | FOUNDATION / PARTIAL | Company/branch/warehouse/currency/rate/year/period foundation tersedia. Document numbering belum dimulai; sequence scope/reset/concurrency perlu keputusan. Exchange-rate dan financial-year update serta period close/reopen belum tersedia. |
+| Identity & Authorization | Authentication, users, roles, permissions, branch/warehouse scope, device/session | FOUNDATION / PARTIAL | Sanctum SPA, RBAC dan organization scopes tersedia. User device/session governance belum terbukti lengkap. |
+| Master Data | Product category, brand, units/conversions, products, variants, barcode, measurement rules, costing config, batch config, customer/supplier/group, supplier products, price lists | FOUNDATION / PARTIAL | Catalog dan commercial master data tersedia. Product measurement rules dan costing config belum tersedia; costing menunggu DEC-001. Price-list duplicate/tier-overlap policy belum ditetapkan. |
+| Sales | Quotation, SO, reservation, DO, Sales Invoice, invoice source allocation, Sales Return, Credit Note, Customer Receipt, Payment Allocation, Sales Commission/Rules | PARTIAL | SO, reservation, DO draft/post tersedia dalam scope terbatas. Quotation, invoice, returns/credit, receipt/allocation, commission belum terbukti tersedia. Direct DO policy belum diputuskan; DO saat ini SO-linked. |
+| Purchasing | Purchase Request, RFQ, supplier invitation/quotation, quotation comparison, PO, GR, Purchase Invoice, three-way match/dispute, Purchase Return, Supplier Credit Note, Supplier Payment/Allocation | PARTIAL | PO dan GR awal tersedia. PR/RFQ/quotation comparison, invoice/matching/dispute, return/credit note, supplier payment/allocation belum terbukti tersedia. |
+| Inventory & Warehouse | Stock ledger/balance/dimensions, reservation, adjustment, opname, batch/serial, valuation/cost adjustment, transfer, warehouse tasks, pick/pack | PARTIAL | Ledger, balance, adjustment, reservation, transfer dispatch/receive tersedia dalam batasan saat ini. Schema dan canonical resolver stock dimension sudah tersedia; posting Goods Receipt/DO/Stock Transfer/manual adjustment masih membatasi tracking_type=none. Batch/serial posting integration, valuation, cost adjustment, Stock Opname lifecycle, warehouse tasks, picking dan packing belum lengkap. Transfer mendukung tracking_type=none dan full receipt; partial/discrepancy belum didefinisikan. |
+| Finance & Accounting | Cash/bank accounts & transactions, bank transfer/reconciliation, COA, journal/lines/source links/reversal, accounting mappings, period closing, AR/AP open items | NOT STARTED / DECISIONS PENDING | Belum ada milestone implementasi domain yang terverifikasi pada registry. Base currency DEC-002 dan accounting/valuation dependencies harus diselesaikan sebelum posting finansial. |
+| Tax | Tax profiles, tax types/codes/rates/rules, tax transactions, tax periods/reports | NOT STARTED / DEC-003 | Kebijakan pajak dan periode pelaporan belum disetujui. |
+| Manufacturing | BOM/version, work centers, routing/operations, production orders, material requirements/issues, WIP, production receipts, production cost/variance, scrap | NOT STARTED | Belum ada milestone implementasi yang terverifikasi. Bergantung pada Inventory, costing, dan Accounting. |
+| HR, Attendance & Payroll | Departments, positions, employees/documents/contracts/assignments, salary components, schedules/shifts, devices/raw logs/attendance/corrections, leave/overtime/holidays/locations, payroll periods/runs/items/approvals/payslips, PPh 21/BPJS | NOT STARTED / DECISIONS PENDING | Belum ada milestone implementasi yang terverifikasi. Attendance source DEC-007 dan payroll/tax/BPJS DEC-006 masih terbuka. Data HR/payroll memerlukan akses dan confidentiality controls. |
+| Fixed Assets | Asset categories/register/acquisition, depreciation runs/lines, asset movements, disposal | NOT STARTED / DEC-005 | Belum ada milestone implementasi yang terverifikasi. Depreciation policy belum diputuskan. |
+| Workflow, Notifications, Audit, Files & Integration | Approval workflow/version/request/action, notification templates/preferences/deliveries/devices, email provider, audit logs, attachments, entity comments, integration providers/connections/logs, transactional outbox, idempotency | FOUNDATION / PARTIAL | Workflow approval, outbox, idempotency, dan sebagian notification inbox tersedia. Delivery provider/preferences/devices, email configuration, audit log coverage, private attachment lifecycle, entity comments, integration registry/connections/logs belum terbukti lengkap. |
+| Reporting & Dashboard | Dashboard/KPI, operational and financial reports, report snapshots, filtering/export and data freshness | NOT STARTED / DATA DEPENDENCIES | Belum ada report catalog/acceptance evidence yang terverifikasi. KPI tidak boleh dibuat tanpa definisi dan sumber data. |
+| Settings & Administration | Company/system configuration, security, workflow/provider, operational settings | PARTIAL / NOT MAPPED | Sebagian administrasi Organization dan Identity tersedia. Katalog setting sistem lengkap belum dipetakan. |
+
+### Inventory & Warehouse correction against current code
+
+- Stock Transfer **sudah diimplementasikan**: draft, dispatch, in-transit tracking, receive, transfer legs, ledger/outbox integration, permissions, dan UI. Karena itu, instruksi lama "define transfer scope before implementation" tidak lagi berlaku. Lihat `CHG-INV-005` dan `CHG-INV-003-stock-transfer-in-transit.md`.
+- Goods Receipt **sudah diimplementasikan** untuk approved PO, termasuk partial receipt, stock balance/ledger/outbox update, dan status PO. Lihat `CHG-PUR-001`.
+- Reservation dan SO-linked Delivery Order **sudah diimplementasikan** dalam scope terbatas. Lihat `CHG-INV-002` dan `CHG-SALES-002`.
+- Fitur di atas belum berarti Inventory acceptance selesai. Batch/serial posting integration, complete ledger-to-balance reconciliation, valuation, Stock Opname, and remaining warehouse UAT/E2E acceptance remain open.
+- Current stock ledger stores signed `quantity_delta`; source baseline describes dimension-oriented movement/reconciliation. Goods Receipt, Delivery Order and both Stock Transfer legs now persist source document/source line identifiers. Transit balance is transactionally maintained and traced by transfer legs, but complete ledger reconciliation across on-hand and in-transit buckets remains outstanding.
+
+### UI/UX coverage traceability — Pedoman UI/UX v1.0
+
+Pedoman UI/UX mengatur tampilan untuk Dashboard, Master Data, Sales, Purchasing, Inventory, Warehouse, Attendance, Finance, Accounting, Tax, Manufacturing, Fixed Assets, HR & Payroll, Reports, dan Settings. Ini adalah rekomendasi UX, bukan bukti halaman sudah tersedia. Setiap modul harus memiliki inventory halaman dan acceptance evidence untuk list/detail/form/dashboard, permission, loading/empty/error, responsive, accessibility, dan API integration sebelum dinyatakan verified.
+
+### Open decisions mapped to affected domains
+
+- DEC-001 valuation method: Master Data costing configuration, Inventory valuation, Manufacturing costing, Accounting mapping.
+- DEC-002 base currency: Core & Organization, Finance, Accounting, AR/AP, reporting.
+- DEC-003 tax policy/period: Sales, Purchasing, Tax, invoice and journal posting.
+- DEC-004 three-way match tolerance: Purchasing invoice matching and dispute workflow.
+- DEC-005 depreciation method: Fixed Assets and Accounting.
+- DEC-006 payroll/PPh 21/BPJS: HR & Payroll and Tax.
+- DEC-007 attendance source: Attendance and Payroll.
+- DEC-008 email/push provider: Notifications and integration operations.
+- DEC-009 approval thresholds/approvers: Workflow and all approval-enabled transactions.
+- DEC-010 retention/backup: Audit, files, integration logs and operations.
+
+### Required tracking rule
+
+Every source submodule above must eventually be split into independently traceable feature rows or Change Requests with schema, backend, frontend, integration, tests, acceptance evidence, decisions and next action. Do not create migrations merely to make the table count match the 190-table dictionary. Apply the source's mandatory schema review, FK/unique-scope review, MariaDB verification, and transaction/concurrency tests before acceptance.
+
+
+### Delivery Order concurrency status update
+
+- Added `MariaDbDeliveryOrderConcurrencyTest`: two independently bootstrapped Laravel workers attempt to post the same draft Delivery Order concurrently.
+- Expected invariant: exactly one controller post succeeds; the competing worker observes the committed posted state and is rejected; stock on-hand/reserved, Sales Order delivered quantity, ledger and outbox reflect one posting only.
+- The worker invokes the actual controller using separate Laravel application processes and database connections. It does not traverse HTTP routing, Sanctum middleware, or IdempotencyMiddleware; complete HTTP concurrency remains a separate acceptance gate.
+- Status: VERIFIED by CI run `48905352644` on MariaDB 10.11; the concurrency test passed.
+
+
+### Stock Transfer concurrency status update
+
+- Added `MariaDbStockTransferConcurrencyTest`: two independent Laravel workers concurrently dispatch the same draft transfer.
+- Expected invariant: one dispatch succeeds and the second observes the committed non-draft state; source on-hand decreases once, source in-transit increases once, and exactly one dispatch ledger row, transfer leg and outbox event are committed.
+- This is direct-controller multi-process coverage, not concurrent HTTP/middleware coverage.
+- Status: VERIFIED by CI run `48905352644` on MariaDB 10.11; the concurrency test passed.
+
+
+## CHG-INV-008 — MariaDB HTTP idempotency worker harness correction
+
+- The previous MariaDB CI run `48866920870` failed before exercising the HTTP middleware because the inline `php -r` worker program was malformed by escaping of namespace separators/newlines.
+- Replaced inline PHP source execution with a temporary PHP worker file, invoked as a separate process with a base64-encoded payload argument. The test retains two independent Laravel applications, a shared start barrier, real HTTP kernel handling, same-key response replay assertions, and exactly-once outbox/idempotency persistence checks.
+- Applied directly to `feature/core-organization-foundation` (PR #1 branch), commit `d9ef0a60404c7406adb06af3cdead8e479553551015743ae47e80d728b0afe9b`.
+- No production application behavior, schema, API contract, or business rule changed.
+- Verification: PASSED in CI run `48905352644`; MariaDB 10.11 executed `MariaDbIdempotencyHttpConcurrencyTest` successfully.
+
+### Stock dimension and ledger traceability update
+- Added canonical stock dimensions for branch, warehouse, product, variant, location, batch, and serial identity, with deterministic canonical-key lookup.
+- Enforced product tracking constraints in the dimension resolver: non-tracked products cannot carry batch/serial identifiers; batch-tracked products require a valid active batch; serial-tracked products require a valid available/in-stock serial and inherit its batch when present. Variant, location, batch, serial, and product ownership are validated.
+- Linked Stock Ledger movements from Goods Receipt, Delivery Order, and both Stock Transfer legs to their source document and source line via `source_id` and `source_line_id`; added a dedicated source-document index without reusing the legacy `stock_ledger_source_idx` name.
+- Updated Inventory feature fixtures to create balances through the canonical dimension service and added batch/serial dimension regression coverage.
+- Migration rollback now removes foreign keys and dependent indexes in a deliberate order so SQLite and MariaDB can reverse the schema safely.
+- Verification: CI run `48905352644` passed all jobs. MariaDB 10.11 suite: 90 tests passed (613 assertions), including the Inventory and concurrency regressions; Laravel 13 and React/TypeScript checks also passed.

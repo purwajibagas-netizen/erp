@@ -1,0 +1,14 @@
+.fulfillment-workspace{margin-top:18px}
+.fulfillment-controls{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:12px;margin:14px 0 18px}
+.fulfillment-controls label,.do-create-panel>label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:650;color:#53677b}
+.fulfillment-controls select,.do-create-panel input{height:36px;border:1px solid #dce4eb;border-radius:5px;padding:0 9px;background:#fff;color:#293d51;font:11px var(--font-sans)}
+.fulfillment-section{margin-top:22px}
+.fulfillment-section h3,.do-create-panel h3{font-size:13px;color:#30465a;margin:0 0 10px}
+.fulfillment-section .data-table-wrap{margin-bottom:16px}
+.fulfillment-qty{width:108px;height:30px;border:1px solid #dce4eb;border-radius:5px;padding:0 7px;font:11px var(--font-sans);color:#293d51}
+.do-create-panel{display:grid;gap:10px;margin-top:20px;padding:15px;border:1px solid #e5ebf0;border-radius:7px;background:#fbfcfd}
+.do-create-panel .primary-button{justify-self:start}
+@media(max-width:650px){.fulfillment-controls{grid-template-columns:1fr}.fulfillment-qty{width:92px}}
+
+.fulfillment-batch-do{display:flex;flex-direction:column;gap:6px;min-width:180px}
+.fulfillment-batch-do .fulfillment-qty{width:100%;max-width:240px}
