@@ -120,7 +120,7 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
     </div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
-    <form className="workspace-toolbar" role="search" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(searchInput.trim()) }}>
+    <form className="data-form compact-form ledger-filter" role="search" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(searchInput.trim()) }}>
       <label className="search-field">Cari kode atau nama akun
         <input type="search" value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Masukkan kode atau nama akun" />
       </label>
