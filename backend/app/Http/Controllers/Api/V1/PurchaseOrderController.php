@@ -22,7 +22,7 @@ class PurchaseOrderController extends Controller
     public function purchaseOrders(Request $request): JsonResponse
     {
         Gate::authorize('purchasing.orders.view');
-        $query = PurchaseOrder::query()->with(['supplier:id,code,name', 'branch:id,code,name', 'currency:id,code', 'items.product:id,code,name,tracking_type', 'items.unit:id,code,name']);
+        $query = PurchaseOrder::query()->with(['supplier:id,code,name', 'branch:id,code,name', 'currency:id,code', 'items.product:id,code,name,tracking_type', 'items.product.batchConfig', 'items.unit:id,code,name']);
         if (!$request->user()->isSuperAdmin()) {
             $ids = $request->user()->branchAccess()->select('branches.id')->pluck('branches.id');
             $query->whereIn('branch_id', $ids);
@@ -39,7 +39,7 @@ class PurchaseOrderController extends Controller
                 'supplier:id,code,name',
                 'branch:id,code,name',
                 'currency:id,code',
-                'items.product:id,code,name,tracking_type',
+                'items.product:id,code,name,tracking_type', 'items.product.batchConfig',
                 'items.unit:id,code,name',
             ]),
         ]);
@@ -97,7 +97,7 @@ class PurchaseOrderController extends Controller
                 'occurred_at' => now(),
                 'available_at' => now(),
             ]);
-            return $header->load(['items.product:id,code,name,tracking_type','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
+            return $header->load(['items.product:id,code,name,tracking_type', 'items.product.batchConfig','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
         }, 3);
         return $this->success(['purchase_order' => $order], 201);
     }
@@ -166,7 +166,7 @@ class PurchaseOrderController extends Controller
                 'available_at' => now(),
             ]);
 
-            return $order->load(['items.product:id,code,name,tracking_type','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
+            return $order->load(['items.product:id,code,name,tracking_type', 'items.product.batchConfig','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
         }, 3);
 
         return $this->success(['purchase_order' => $order]);
