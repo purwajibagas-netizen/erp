@@ -102,9 +102,6 @@ class DeliveryOrderController extends Controller
                 if ($product->tracking_type !== 'none' && empty($input['stock_reservation_id'])) {
                     throw ValidationException::withMessages(['items' => 'Produk batch/serial harus menunjuk stock_reservation_id agar dimensi stok yang dipenuhi eksplisit.']);
                 }
-                if ($product->tracking_type !== 'none' && $item->stock_reservation_id === null) {
-                    throw ValidationException::withMessages(['items' => 'Delivery Order batch/serial harus memiliki stock_reservation_id.']);
-                }
 
                 $reservationQuery = StockReservation::query()
                     ->where('source_type', 'sales_order')
@@ -122,6 +119,18 @@ class DeliveryOrderController extends Controller
                     throw ValidationException::withMessages(['items' => 'Reservation harus dipilih secara eksplisit jika terdapat lebih dari satu dimensi stok aktif.']);
                 }
                 $reservation = $reservations->first();
+                $dimension = DB::table('stock_dimensions')->where('id', $reservation->stock_dimension_id)->first();
+                if ($product->tracking_type === 'serial') {
+                    if (!$dimension || $dimension->serial_id === null || DecimalAmount::compareQuantities($input['qty'], '1.000000') !== 0) {
+                        throw ValidationException::withMessages(['items' => 'Reservation serial harus menunjuk satu dimensi serial dengan kuantitas satu.']);
+                    }
+                    $serial = DB::table('serial_numbers')->where('id', $dimension->serial_id)->lockForUpdate()->first();
+                    if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
+                        throw ValidationException::withMessages(['items' => 'Serial number tidak lagi berada pada dimensi stok reservation.']);
+                    }
+                } elseif ($dimension?->serial_id !== null) {
+                    throw ValidationException::withMessages(['items' => 'Dimensi serial tidak cocok dengan kebijakan tracking produk.']);
+                }
 
                 $reservedOutstanding = DecimalAmount::subtractQuantities(
                     DecimalAmount::subtractQuantities((string) $reservation->qty_reserved, (string) $reservation->qty_fulfilled),
@@ -238,11 +247,16 @@ class DeliveryOrderController extends Controller
                 }
 
                 $dimension = $reservation->dimension()->first();
-                if ($dimension?->serial_id !== null) {
+                if ($product->tracking_type === 'serial') {
+                    if (!$dimension || $dimension->serial_id === null || DecimalAmount::compareQuantities((string) $item->qty, '1.000000') !== 0) {
+                        throw ValidationException::withMessages(['items' => 'Fulfillment serial wajib satu unit per dimensi serial.']);
+                    }
                     $serial = DB::table('serial_numbers')->where('id', $dimension->serial_id)->lockForUpdate()->first();
                     if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
                         throw ValidationException::withMessages(['items' => 'Serial number tidak lagi berada pada dimensi stok reservation.']);
                     }
+                } elseif ($dimension?->serial_id !== null) {
+                    throw ValidationException::withMessages(['items' => 'Dimensi serial tidak cocok dengan kebijakan tracking produk.']);
                 }
 
                 $balance = StockBalance::query()
