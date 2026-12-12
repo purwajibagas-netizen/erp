@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Branch;
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\StockBalance;
+use App\Models\StockLedger;
 use App\Models\ProductCategory;
 use App\Models\Role;
 use App\Models\Unit;
@@ -56,9 +58,66 @@ class InventoryStockApiTest extends TestCase
                 'direction' => 'out', 'quantity' => '3.250000', 'reason' => 'Koreksi stok opname',
             ])->assertCreated();
 
-        $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id, 'on_hand' => '7.250000']);
+        $this->assertDatabaseHas('stock_balances', [
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id,
+            'on_hand' => '7.250000',
+        ]);
         $this->assertDatabaseCount('stock_ledger', 2);
-        $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'adjustment_out', 'quantity_delta' => '-3.250000']);
+        $this->assertDatabaseHas('stock_ledger', [
+            'movement_type' => 'adjustment_out',
+            'quantity_delta' => '-3.250000',
+            'qty_in' => '0.000000',
+            'qty_out' => '3.250000',
+            'branch_id' => $refs['branch']->id,
+        ]);
+        $this->assertDatabaseCount('stock_dimensions', 1);
+        $balance = StockBalance::query()->firstOrFail();
+        $this->assertNotNull($balance->stock_dimension_id);
+        $this->assertSame(64, strlen((string) $balance->dimension->canonical_key));
+        $this->assertDatabaseHas('stock_ledger', [
+            'transaction_uuid' => DB::table('stock_ledger')->value('event_id'),
+            'stock_dimension_id' => $balance->stock_dimension_id,
+        ]);
+    }
+
+
+    public function test_stock_ledger_is_immutable_and_available_quantity_excludes_blocked_stock(): void
+    {
+        $refs = $this->setupInventoryActor();
+        $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'inventory-immutable-0001')
+            ->postJson('/api/v1/inventory/adjustments', [
+                'warehouse_id' => $refs['warehouse']->id,
+                'product_id' => $refs['product']->id,
+                'direction' => 'in',
+                'quantity' => '10.000000',
+                'reason' => 'Opening stock',
+            ])->assertCreated();
+
+        $balance = StockBalance::query()->firstOrFail();
+        $balance->update([
+            'reserved_quantity' => '1.000000',
+            'qty_quarantine' => '2.000000',
+            'qty_damaged' => '1.000000',
+        ]);
+        $this->assertSame('6.000000', $balance->fresh()->available_quantity);
+
+        $ledger = StockLedger::query()->firstOrFail();
+        try {
+            $ledger->update(['reason' => 'Tampered']);
+            $this->fail('Posted stock ledger rows must not be updateable.');
+        } catch (\\LogicException $exception) {
+            $this->assertStringContainsString('immutable', $exception->getMessage());
+        }
+
+        try {
+            $ledger->delete();
+            $this->fail('Posted stock ledger rows must not be deletable.');
+        } catch (\\LogicException $exception) {
+            $this->assertStringContainsString('immutable', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('stock_ledger', ['id' => $ledger->id, 'reason' => 'Saldo awal hasil opname']);
     }
 
     public function test_stock_cannot_be_adjusted_below_zero(): void
