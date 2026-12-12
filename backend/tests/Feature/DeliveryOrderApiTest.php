@@ -11,6 +11,7 @@ use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Role;
+use App\Models\SerialNumber;
 use App\Models\SalesOrderItem;
 use App\Models\StockBalance;
 use App\Models\StockReservation;
@@ -101,6 +102,93 @@ class DeliveryOrderApiTest extends TestCase
             ])->assertCreated();
 
         return [$orderId, $lineId, (int) $reservation->json('data.reservation.id')];
+    }
+
+
+    public function test_serial_reservation_is_fulfilled_by_delivery_and_clears_current_dimension(): void
+    {
+        $refs = $this->setupReferences();
+        $refs['product']->update(['tracking_type' => 'serial']);
+        $this->actingAs($refs['user'], 'web');
+        $orderResponse = $this->withHeader('Idempotency-Key', 'do-serial-order-001')
+            ->postJson('/api/v1/sales/orders', [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-12',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['product']->id,
+                    'qty_ordered' => '1.000000',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100.0000',
+                ]],
+            ])->assertCreated();
+        $orderId = (int) $orderResponse->json('data.sales_order.id');
+        $lineId = (int) SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+
+        $serial = SerialNumber::query()->create([
+            'product_id' => $refs['product']->id,
+            'serial_no' => 'DO-SERIAL-001',
+        ]);
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $refs['warehouse'],
+            (int) $refs['product']->id,
+            null,
+            (int) $refs['user']->id,
+            serialId: (int) $serial->id,
+        );
+        $serial->update(['current_stock_dimension_id' => $dimension->id]);
+        $balance = StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => '1.000000',
+        ]);
+
+        $reservation = $this->withHeader('Idempotency-Key', 'do-serial-reserve-001')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '1.000000',
+                'serial_id' => $serial->id,
+            ])->assertCreated();
+        $reservationId = (int) $reservation->json('data.reservation.id');
+
+        $delivery = $this->withHeader('Idempotency-Key', 'do-serial-create-001')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'delivery_date' => '2026-12-12',
+                'items' => [[
+                    'sales_order_item_id' => $lineId,
+                    'stock_reservation_id' => $reservationId,
+                    'qty' => '1.000000',
+                ]],
+            ])->assertCreated();
+        $deliveryId = (int) $delivery->json('data.delivery_order.id');
+
+        $this->withHeader('Idempotency-Key', 'do-serial-post-001')
+            ->postJson("/api/v1/sales/delivery-orders/{$deliveryId}/post")
+            ->assertOk();
+
+        $this->assertDatabaseHas('stock_balances', [
+            'id' => $balance->id,
+            'on_hand' => '0.000000',
+            'reserved_quantity' => '0.000000',
+        ]);
+        $this->assertDatabaseHas('serial_numbers', ['id' => $serial->id, 'current_stock_dimension_id' => null]);
+        $this->assertDatabaseHas('stock_reservations', [
+            'id' => $reservationId,
+            'qty_fulfilled' => '1.000000',
+            'status' => 'fulfilled',
+        ]);
+        $this->assertDatabaseHas('stock_ledger', [
+            'stock_dimension_id' => $dimension->id,
+            'movement_type' => 'delivery_out',
+            'qty_out' => '1.000000',
+        ]);
     }
 
     public function test_delivery_order_post_fulfills_reservation_and_reduces_physical_stock_once(): void
