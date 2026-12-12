@@ -181,9 +181,15 @@ return new class extends Migration
                 }
             }, 'sr.id', 'id');
 
-        DB::statement('ALTER TABLE stock_balances MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL');
-        DB::statement('ALTER TABLE stock_ledger MODIFY branch_id BIGINT UNSIGNED NOT NULL, MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL, MODIFY transaction_uuid CHAR(36) NOT NULL');
-        DB::statement('ALTER TABLE stock_reservations MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL');
+        // SQLite is used by the fast feature-test suite and does not support
+        // MariaDB's MODIFY syntax. The MariaDB production schema enforces these
+        // NOT NULL constraints after the backfill; all application writes also
+        // populate the dimension identifiers explicitly.
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE stock_balances MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL');
+            DB::statement('ALTER TABLE stock_ledger MODIFY branch_id BIGINT UNSIGNED NOT NULL, MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL, MODIFY transaction_uuid CHAR(36) NOT NULL');
+            DB::statement('ALTER TABLE stock_reservations MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL');
+        }
 
         Schema::table('stock_balances', function (Blueprint $table): void {
             $table->dropUnique('stock_balance_dimension_unique');
