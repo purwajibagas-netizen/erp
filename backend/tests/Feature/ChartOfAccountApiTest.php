@@ -90,6 +90,34 @@ class ChartOfAccountApiTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_chart_of_accounts_search_matches_account_code_or_name(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+
+        ChartOfAccount::query()->create([
+            'account_code' => '1000',
+            'account_name' => 'Cash and Cash Equivalents',
+            'account_type' => 'asset',
+            'normal_balance' => 'debit',
+        ]);
+        ChartOfAccount::query()->create([
+            'account_code' => '2000',
+            'account_name' => 'Trade Payables',
+            'account_type' => 'liability',
+            'normal_balance' => 'credit',
+        ]);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?search=Cash')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.account_code', '1000');
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?search=2000')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.account_name', 'Trade Payables');
+    }
+
     public function test_chart_of_accounts_requires_view_and_manage_permissions(): void
     {
         $user = $this->actor([]);
