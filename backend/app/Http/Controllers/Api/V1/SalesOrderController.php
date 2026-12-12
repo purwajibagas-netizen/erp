@@ -22,7 +22,7 @@ class SalesOrderController extends Controller
     public function salesOrders(Request $request): JsonResponse
     {
         Gate::authorize('sales.orders.view');
-        $query = SalesOrder::query()->with(['customer:id,code,name', 'branch:id,code,name', 'currency:id,code', 'items.product:id,code,name', 'items.variant:id,sku,variant_name', 'items.unit:id,code,name']);
+        $query = SalesOrder::query()->with(['customer:id,code,name', 'branch:id,code,name', 'currency:id,code', 'items.product:id,code,name,tracking_type', 'items.variant:id,sku,variant_name', 'items.unit:id,code,name']);
         if (!$request->user()->isSuperAdmin()) {
             $ids = $request->user()->branchAccess()->select('branches.id')->pluck('branches.id');
             $query->whereIn('branch_id', $ids);
@@ -39,7 +39,7 @@ class SalesOrderController extends Controller
                 'customer:id,code,name',
                 'branch:id,code,name',
                 'currency:id,code',
-                'items.product:id,code,name',
+                'items.product:id,code,name,tracking_type',
                 'items.variant:id,sku,variant_name',
                 'items.unit:id,code,name',
             ]),
@@ -98,7 +98,7 @@ class SalesOrderController extends Controller
                 'occurred_at' => now(),
                 'available_at' => now(),
             ]);
-            return $header->load(['items.product:id,code,name','items.variant:id,sku,variant_name','items.unit:id,code,name','customer:id,code,name','branch:id,code,name','currency:id,code']);
+            return $header->load(['items.product:id,code,name,tracking_type','items.variant:id,sku,variant_name','items.unit:id,code,name','customer:id,code,name','branch:id,code,name','currency:id,code']);
         }, 3);
         return $this->success(['sales_order' => $order], 201);
     }
@@ -166,7 +166,7 @@ class SalesOrderController extends Controller
                 'available_at' => now(),
             ]);
 
-            return $order->load(['items.product:id,code,name','items.variant:id,sku,variant_name','items.unit:id,code,name','customer:id,code,name','branch:id,code,name','currency:id,code']);
+            return $order->load(['items.product:id,code,name,tracking_type','items.variant:id,sku,variant_name','items.unit:id,code,name','customer:id,code,name','branch:id,code,name','currency:id,code']);
         }, 3);
 
         return $this->success(['sales_order' => $order]);
