@@ -57,7 +57,12 @@ export function FinanceWorkspace({ user }: { user: User }) {
         requests.push(api('/api/v1/finance/ar/outstanding').then(r => setArOutstanding((r.data as Row[]) ?? [])))
         requests.push(api('/api/v1/finance/ap/outstanding').then(r => setApOutstanding((r.data as Row[]) ?? [])))
       }
-      await Promise.all(requests)
+      const results = await Promise.allSettled(requests)
+      const failed = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+      if (failed.length > 0) {
+        const messages = failed.map(result => result.reason instanceof Error ? result.reason.message : 'Permintaan data gagal.')
+        setError(messages.join(' '))
+      }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data keuangan.') }
     finally { setLoading(false) }
   }, [canViewCash, canViewRecon, canViewReceipts])
