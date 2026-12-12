@@ -263,6 +263,8 @@ class DeliveryOrderController extends Controller
                     'qty_in' => '0.000000',
                     'qty_out' => $item->qty,
                     'source_type' => 'delivery_order',
+                    'source_id' => $document->id,
+                    'source_line_id' => $line->id,
                     'source_reference' => $document->document_no,
                     'reason' => 'Pengiriman untuk Sales Order '.$order->document_no,
                     'created_by' => $request->user()->id,
