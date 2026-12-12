@@ -73,7 +73,7 @@ class InventoryStockApiTest extends TestCase
             'code' => 'OTHER',
             'name' => 'Other Warehouse',
         ]);
-        $otherDimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+        $otherDimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
             $otherWarehouse,
             $refs['product']->id,
             null,
