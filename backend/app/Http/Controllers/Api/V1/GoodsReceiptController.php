@@ -48,6 +48,7 @@ class GoodsReceiptController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.purchase_order_item_id' => ['required', 'integer', 'distinct', 'exists:purchase_order_items,id'],
             'items.*.qty_received' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+            'items.*.batch_id' => ['nullable', 'integer', 'exists:batches,id'],
         ]);
 
         abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
@@ -71,14 +72,22 @@ class GoodsReceiptController extends Controller
                     throw ValidationException::withMessages(['items' => 'Baris item harus berasal dari Purchase Order yang dipilih.']);
                 }
                 $product = Product::query()->findOrFail($line->product_id);
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none') {
-                    throw ValidationException::withMessages(['items' => 'Penerimaan hanya mendukung produk stok aktif tanpa batch/serial tracking pada tahap ini.']);
+                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial') {
+                    throw ValidationException::withMessages(['items' => 'Penerimaan serial belum tersedia; produk harus aktif dan merupakan item stok.']);
                 }
+                $batchId = isset($input['batch_id']) ? (int) $input['batch_id'] : null;
+                $dimension = app(StockDimensionService::class)->getOrCreate(
+                    $warehouse,
+                    $product->id,
+                    null,
+                    (int) $request->user()->id,
+                    batchId: $batchId,
+                );
                 $remaining = DecimalAmount::subtractQuantities($line->qty_ordered, $line->qty_received);
                 if (DecimalAmount::compareQuantities($input['qty_received'], $remaining) > 0) {
                     throw ValidationException::withMessages(['items' => "Qty penerimaan melebihi sisa PO untuk produk {$product->code}."]);
                 }
-                $lines[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty_received']];
+                $lines[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty_received'], 'batch_id' => $batchId, 'dimension' => $dimension];
             }
 
             $receipt = GoodsReceipt::query()->create([
@@ -99,20 +108,17 @@ class GoodsReceiptController extends Controller
                 $quantity = $entry['quantity'];
                 $line->increment('qty_received', $quantity);
 
+                /** @var \App\Models\StockDimension $dimension */
+                $dimension = $entry['dimension'];
                 $receiptItem = GoodsReceiptItem::query()->create([
                     'goods_receipt_id' => $receipt->id,
                     'purchase_order_item_id' => $line->id,
                     'product_id' => $product->id,
                     'unit_id' => $line->unit_id,
+                    'batch_id' => $entry['batch_id'],
+                    'stock_dimension_id' => $dimension->id,
                     'qty_received' => $quantity,
                 ]);
-
-                $dimension = app(StockDimensionService::class)->getOrCreate(
-                    $warehouse,
-                    $product->id,
-                    null,
-                    (int) $request->user()->id,
-                );
                 $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                 if (!$balance) {
                     $balance = StockBalance::query()->create([
