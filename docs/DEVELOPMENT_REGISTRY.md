@@ -597,3 +597,12 @@ Every source submodule above must eventually be split into independently traceab
 - Added `backend/tests/Feature/GeneralLedgerApiTest.php` for posted-only filtering, opening/period totals, and authorization.
 - This is a read model only. Trial Balance, financial statements, period closing, FX and UI integration remain incomplete.
 - Tests prepared but not run per project instruction; MariaDB and browser verification remain pending.
+
+
+## CHG-ACC-003 — General Ledger frontend completion
+
+- Added General Ledger workspace to the existing Accounting workspace, gated by `accounting.ledger.view` independently of COA view permission.
+- UI supports account selection (COA dropdown when the user can view COA; otherwise account ID input), paired date filters, optional branch filter, refresh, pagination, opening debit/credit, period debit/credit, net debit-minus-credit movement, and posted journal line detail.
+- Added responsive summary layout and numeric alignment styles.
+- Backend feature test: `backend/tests/Feature/GeneralLedgerApiTest.php` (prepared, not run). Frontend package currently has no test runner configured; manual browser acceptance remains pending.
+- Remaining Accounting gaps: Trial Balance, financial statements, period closing, FX policy/processing, ledger export, and reconciliation/UAT. This endpoint is not a complete accounting module.
