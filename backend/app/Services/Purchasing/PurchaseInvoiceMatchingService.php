@@ -43,8 +43,9 @@ class PurchaseInvoiceMatchingService
             }
             if ((int) $invoice->branch_id !== (int) $purchaseOrder->branch_id
                 || (int) $invoice->supplier_id !== (int) $purchaseOrder->supplier_id
+                || (int) $invoice->currency_id !== (int) $purchaseOrder->currency_id
                 || (int) $goodsReceipt->branch_id !== (int) $purchaseOrder->branch_id) {
-                throw ValidationException::withMessages(['source' => 'Purchase Invoice, Purchase Order, and Goods Receipt must belong to the same supplier and branch.']);
+                throw ValidationException::withMessages(['source' => 'Purchase Invoice, Purchase Order, and Goods Receipt must belong to the same supplier, branch, and transaction currency.']);
             }
             if ((int) $invoiceItem->product_id !== (int) $poItem->product_id
                 || (int) $invoiceItem->unit_id !== (int) $poItem->unit_id
