@@ -19,14 +19,15 @@ class PurchaseInvoiceMatchingApiAuthorizationTest extends TestCase
 
     private function actorWithPermissions(array $permissions): User
     {
+        $suffix = (string) (User::query()->count() + 1);
         $user = User::query()->create([
             'name' => 'Purchase Invoice API Operator',
-            'email' => 'purchase-invoice-api@example.test',
+            'email' => 'purchase-invoice-api-'.$suffix.'@example.test',
             'password' => 'StrongPassword!123',
         ]);
 
         $role = Role::query()->create([
-            'code' => 'PI-API-OPERATOR',
+            'code' => 'PI-API-OPERATOR-'.$suffix,
             'name' => 'Purchase Invoice API Operator',
         ]);
 
