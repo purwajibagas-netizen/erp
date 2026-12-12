@@ -33,11 +33,14 @@ class StockDimensionService
             throw ValidationException::withMessages(['location_id' => 'Lokasi harus aktif dan berada pada gudang yang dipilih.']);
         }
 
+        $batchConfig = DB::table('product_batch_configs')->where('product_id', $productId)->first();
+        $requiresBatch = $batchConfig === null ? true : (bool) $batchConfig->require_batch;
+
         if ($product->tracking_type === 'none' && ($batchId !== null || $serialId !== null)) {
             throw ValidationException::withMessages(['batch_id' => 'Produk tanpa tracking tidak boleh menggunakan batch atau serial number.']);
         }
-        if ($product->tracking_type === 'batch' && ($batchId === null || $serialId !== null)) {
-            throw ValidationException::withMessages(['batch_id' => 'Produk batch-tracked wajib memiliki batch dan tidak menggunakan serial number.']);
+        if ($product->tracking_type === 'batch' && (($requiresBatch && $batchId === null) || $serialId !== null)) {
+            throw ValidationException::withMessages(['batch_id' => 'Produk batch-tracked wajib mengikuti konfigurasi batch dan tidak menggunakan serial number.']);
         }
         if ($product->tracking_type === 'serial' && $serialId === null) {
             throw ValidationException::withMessages(['serial_id' => 'Produk serial-tracked wajib memiliki serial number.']);
