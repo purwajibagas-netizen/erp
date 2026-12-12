@@ -672,3 +672,10 @@ Every source submodule above must eventually be split into independently traceab
 - Extended `ReceiptPaymentApiTest` to assert outstanding after partial customer receipt and supplier payment allocations. Tests prepared but not run.
 - Static source review found literal escaped newline sequences in the two invoice model relation declarations, route declarations, and test imports from earlier allocation changes; these were corrected to actual line breaks in this change.
 - No tests/build were run; browser verification pending.
+
+
+### CHG-FIN-009 — Finance workspace resilience and allocation guard regression
+- Repaired literal escaped newline sequences in `CustomerReceipt` and `SupplierPayment` relation declarations found during static source review; imports and method separation are now actual PHP line breaks.
+- Finance workspace data loading now uses `Promise.allSettled` so a failed AR/AP request does not prevent cash/bank, reconciliation, receipt, payment, or other successful datasets from populating. Rejected requests are surfaced in the workspace error region.
+- Extended receipt/payment allocation feature test to assert draft receipts and draft supplier payments are rejected before the fixture transitions them to `posted`.
+- Tests prepared but not run. No frontend build or browser validation was run.
