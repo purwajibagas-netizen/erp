@@ -517,3 +517,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added responsive styling for ledger summaries and numeric columns.
 - Backend feature tests are prepared but not run. Frontend package has no configured test runner; browser acceptance remains pending.
 - Trial Balance, financial statements, period close, FX and exports remain outside this change.
+
+
+### CHG-ACC-004 — Trial Balance full-stack foundation
+- Added the Trial Balance API and UI using posted journal base debit/credit through an inclusive as-of date.
+- Added optional branch filtering and inactive-account inclusion, account-level totals, grand debit/credit and difference.
+- Added `accounting.trial-balance.view` permission and feature tests (prepared, not run).
+- No FX translation, normal-balance sign presentation, financial statements, closing journals or exports are included.
