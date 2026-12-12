@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
+use App\Http\Controllers\Api\V1\GeneralLedgerController;
 use App\Http\Controllers\Api\V1\FinanceCashBankController;
 use App\Http\Controllers\Api\V1\ReceiptPaymentController;
 use App\Http\Controllers\Api\V1\PurchaseInvoiceMatchingController;
@@ -154,6 +155,10 @@ Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')
     Route::get('/chart-of-accounts', [ChartOfAccountController::class, 'index'])->name('chart-of-accounts.index');
     Route::post('/chart-of-accounts', [ChartOfAccountController::class, 'store'])->name('chart-of-accounts.store')->middleware('idempotency');
     Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('chart-of-accounts.update')->middleware('idempotency');
+});
+
+Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
+    Route::get('/general-ledger', [GeneralLedgerController::class, 'show'])->name('general-ledger.show');
 });
 
 Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
