@@ -13,6 +13,17 @@ All material repository changes are recorded here. This log does not replace the
 - Verification: CI run `48903084250` passed all jobs. Laravel 13: 80 passed / 490 assertions; MariaDB 10.11: 88 passed / 598 assertions; React lint and production build passed.
 - Remaining acceptance gates: browser E2E/UAT, order-list pagination/search, and production deployment validation.
 
+### CHG-INV-005 — Canonical stock dimensions and ledger reconciliation foundation
+- Added canonical stock_dimensions keyed by branch, warehouse, product, variant, location, batch and serial identifiers; existing stock balances, ledger entries and reservations are backfilled to canonical dimensions.
+- Added warehouse locations, batch and serial-number reference tables/models. StockDimensionService validates product tracking type, product/variant ownership, warehouse-location ownership, batch ownership/status and serial availability before resolving a dimension.
+- Linked stock balances, stock reservations and stock ledger rows to stock_dimension_id. Stock balances now use dimension uniqueness and include quarantine/damaged quantities; stock ledger includes branch, unique transaction UUID, qty_in/qty_out, source document/line identifiers, transaction/posted timestamps and nullable cost columns.
+- Updated manual adjustment, reservation, Goods Receipt, Delivery Order and Stock Transfer posting to resolve and persist canonical dimensions. Tracked products remain blocked in posting workflows until batch/serial data is carried end-to-end; the schema foundation alone is not considered operational batch/serial support.
+- Enforced append-only behavior at the StockLedger Eloquent model boundary. Available quantity excludes quarantine, damaged and reserved stock; in-transit remains separate.
+- Updated Inventory Workspace to display location, batch, serial, quarantine and damaged values and to show qty_in/qty_out in the ledger.
+- DEC-001 remains open. unit_cost and total_cost are nullable; no FIFO or Moving Weighted Average costing behavior was invented.
+- Verification: CI run 48905516908 passed all jobs. Laravel 13: 82 passed / 505 assertions; MariaDB 10.11: 90 passed / 613 assertions; React lint and production build passed.
+- Remaining acceptance gates: batch/serial receipt, reservation, transfer and delivery workflows; Stock Opname; ledger-to-balance reconciliation; valuation/cost adjustment; warehouse picking/packing/tasks; browser E2E and UAT.
+
 ## 2026-12-11
 
 ### CHG-DB-001 — MariaDB 10.11 integration CI and migration compatibility
