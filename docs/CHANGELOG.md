@@ -489,3 +489,16 @@ All material repository changes are recorded here. This log does not replace the
 - Hardened MariaDB migration rollback by dropping goods-receipt foreign keys before the composite index they depend on; isolated the receipt serial-link table in a guarded migration.
 - Verification: CI run `48909553742` passed all jobs. Laravel 13: 92 passed / 596 assertions (8 skipped); MariaDB 10.11: 100 passed / 704 assertions; React lint and production build passed.
 - Remaining inventory gates: Stock Opname, full reconciliation of in-transit/reservations, valuation/cost adjustment after DEC-001, warehouse picking/packing/tasks, browser E2E and UAT.
+
+
+## CHG-INV-012 — Three-bucket inventory reconciliation
+
+- Extended the read-only reconciliation endpoint to compare, per canonical stock dimension:
+  - On-hand balance against net Stock Ledger quantity (SUM(qty_in - qty_out)).
+  - reserved_quantity against outstanding reservation rows (qty_reserved - qty_fulfilled - qty_released).
+  - qty_in_transit against transfer dispatch quantities less corresponding transfer receipt quantities, joined by transfer line source identifier.
+- The discrepancy predicate is grouped before warehouse/product filters so OR branches cannot bypass warehouse visibility or requested filters.
+- Updated Inventory Workspace to display on-hand, reserved and in-transit values, source totals and discrepancies.
+- Regression coverage creates independent discrepancies in all three buckets and confirms the report remains read-only and warehouse-scoped.
+- Verification: CI run 48910141034 passed all jobs. Laravel 13: 92 passed / 602 assertions (8 skipped); MariaDB 10.11: 100 passed / 710 assertions; React lint and production build passed.
+- Remaining inventory gates: Stock Opname, valuation/cost adjustment after DEC-001, warehouse picking/packing/tasks, browser E2E and UAT.
