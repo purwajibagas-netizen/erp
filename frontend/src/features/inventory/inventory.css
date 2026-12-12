@@ -16,3 +16,15 @@
 @media(max-width:760px){.inventory-kpis{grid-template-columns:1fr}.inventory-adjustment{grid-template-columns:1fr}.inventory-adjustment>div:first-child,.inventory-adjustment .inventory-reason{grid-column:auto}.inventory-toolbar{align-items:stretch;flex-direction:column}.inventory-pagination{flex-wrap:wrap;justify-content:flex-start}}
 
 .stock-transfer-panel{padding-top:8px;border-top:1px solid #e4eaf0}.stock-transfer-panel .workspace-toolbar{align-items:center}.stock-transfer-panel .workspace-toolbar p{max-width:680px}.stock-transfer-actions{display:flex;gap:6px;white-space:nowrap}
+
+.inventory-tracking{margin-top:24px;padding-top:18px;border-top:1px solid #e4eaf0}
+.inventory-tracking>div:first-child h3{font-size:13px;color:#30465a;margin:0 0 6px}
+.inventory-tracking>div:first-child p{font-size:10px;color:#82909e;margin:0 0 12px}
+.inventory-tracking-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.inventory-tracking-form{display:flex;flex-direction:column;gap:9px;padding:14px;border:1px solid #e5ebf0;border-radius:7px;background:#fbfcfd}
+.inventory-tracking-form h4{font-size:12px;color:#30465a;margin:0 0 2px}
+.inventory-tracking-form label{display:flex;flex-direction:column;gap:5px;font-size:10px;font-weight:650;color:#53677b}
+.inventory-tracking-form input,.inventory-tracking-form select{height:34px;min-width:0;border:1px solid #dce4eb;border-radius:5px;padding:0 8px;background:#fff;color:#293d51;font:11px var(--font-sans)}
+.inventory-tracking-form .primary-button{align-self:flex-start}
+.inventory-tracking-form p{font-size:10px;color:#82909e;margin:0}
+@media(max-width:900px){.inventory-tracking-grid{grid-template-columns:1fr}}
