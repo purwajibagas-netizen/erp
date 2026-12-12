@@ -12,6 +12,7 @@ type ReceiptLine = {
   remaining: string
   qty_received: string
   batch_id: string
+  location_id: string
   serial_ids: string[]
 }
 
