@@ -113,7 +113,9 @@
 - The latest branch-scope regression test resets cached auth guards between test identities; CI run `48826163514` passed. No posting, approval, stock reservation, delivery/receipt, invoice allocation, tax computation, or three-way matching is implemented in this foundation. MariaDB runtime and browser E2E remain outstanding.
 
 
-- Sales/Purchase draft maintenance: `PUT /api/v1/sales/orders/{salesOrder}` and `PUT /api/v1/purchasing/orders/{purchaseOrder}` replace header/detail only while status is `draft`; both use row locks, branch checks, full line revalidation, server decimal totals, transactional outbox events, and idempotency middleware. Approved or otherwise progressed documents are not editable through these endpoints.\n\n## Shared Services implementation notes
+- Sales/Purchase draft maintenance: `PUT /api/v1/sales/orders/{salesOrder}` and `PUT /api/v1/purchasing/orders/{purchaseOrder}` replace header/detail only while status is `draft`; both use row locks, branch checks, full line revalidation, server decimal totals, transactional outbox events, and idempotency middleware. Approved or otherwise progressed documents are not editable through these endpoints.
+
+## Shared Services implementation notes
 
 - Stage 05 currently establishes idempotency for `POST /api/v1/sales/orders` and `POST /api/v1/purchasing/orders`. Both require an `Idempotency-Key` header (8–128 characters), scoped by authenticated user + method + route path, and cache successful responses for 24 hours. Same key + same payload replays the response; same key + different payload returns 409. Failed responses are not cached.
 - In-progress idempotency rows are reclaimed after a five-minute processing lease if a request process exits before completion. Expired matching keys are removed on reuse; a scheduled/general cleanup job for old expired keys remains to be implemented.
