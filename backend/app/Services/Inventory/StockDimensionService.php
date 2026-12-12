@@ -68,6 +68,8 @@ class StockDimensionService
                     throw ValidationException::withMessages(['batch_id' => 'Batch yang dipilih tidak sesuai dengan serial number.']);
                 }
                 $batchId = (int) $serial->batch_id;
+            } elseif ($batchId !== null) {
+                throw ValidationException::withMessages(['batch_id' => 'Serial number belum ditautkan ke batch yang dipilih.']);
             }
         }
 
