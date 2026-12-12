@@ -87,7 +87,7 @@ class FinanceCashBankApiTest extends TestCase
         ]);
     }
 
-    public function test_reconciliation_can_be_created_with_initial_statement_line(): void
+    public function test_reconciliation_creation_persists_initial_statement_line(): void
     {
         $this->actingAs($this->actor(), 'web');
         $account = $this->account();
@@ -112,6 +112,36 @@ class FinanceCashBankApiTest extends TestCase
             'statement_ref' => 'STMT-2027-02-12',
             'statement_amount' => '25.0000',
             'match_status' => 'unmatched',
+        ]);
+    }
+
+    public function test_reconciliation_rejects_statement_line_outside_period_and_rolls_back(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+
+        $this->postJson('/api/v1/finance/bank-reconciliations', [
+            'account_id' => $account->id,
+            'statement_start' => '2027-03-01',
+            'statement_end' => '2027-03-31',
+            'opening_balance' => '0.0000',
+            'closing_balance' => '50.0000',
+            'status' => 'draft',
+            'lines' => [[
+                'statement_date' => '2027-04-01',
+                'statement_ref' => 'OUTSIDE-PERIOD',
+                'statement_amount' => '50.0000',
+                'match_status' => 'unmatched',
+            ]],
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('bank_reconciliations', [
+            'account_id' => $account->id,
+            'statement_start' => '2027-03-01',
+            'statement_end' => '2027-03-31',
+        ]);
+        $this->assertDatabaseMissing('bank_reconciliation_lines', [
+            'statement_ref' => 'OUTSIDE-PERIOD',
         ]);
     }
 
