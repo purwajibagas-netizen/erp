@@ -67,7 +67,8 @@ class DeliveryOrderController extends Controller
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'delivery_date' => ['required', 'date'],
             'items' => ['required', 'array', 'min:1', 'max:500'],
-            'items.*.sales_order_item_id' => ['required', 'integer', 'distinct', 'exists:sales_order_items,id'],
+            'items.*.sales_order_item_id' => ['required', 'integer', 'exists:sales_order_items,id'],
+            'items.*.stock_reservation_id' => ['nullable', 'integer', 'distinct', 'exists:stock_reservations,id'],
             'items.*.qty' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
         ]);
 
@@ -94,31 +95,43 @@ class DeliveryOrderController extends Controller
                 }
 
                 $product = Product::query()->findOrFail($line->product_id);
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none') {
-                    throw ValidationException::withMessages(['items' => 'Delivery Order tahap ini hanya mendukung produk stok aktif tanpa batch/serial tracking.']);
+                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial') {
+                    throw ValidationException::withMessages(['items' => 'Delivery Order serial belum tersedia; produk harus aktif dan merupakan item stok.']);
                 }
 
-                $reservation = StockReservation::query()
+                if ($product->tracking_type === 'batch' && empty($input['stock_reservation_id'])) {
+                    throw ValidationException::withMessages(['items' => 'Delivery Order batch-tracked harus menunjuk stock_reservation_id agar batch yang dipenuhi eksplisit.']);
+                }
+                $reservationQuery = StockReservation::query()
                     ->where('source_type', 'sales_order')
                     ->where('source_id', $order->id)
                     ->where('source_line_id', $line->id)
                     ->where('warehouse_id', $warehouse->id)
                     ->where('product_id', $product->id)
                     ->where('variant_key', $line->variant_id ?? 0)
-                    ->where('status', 'active')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$reservation) {
-                    throw ValidationException::withMessages(['items' => 'Tidak ditemukan reservation aktif untuk baris Sales Order dan gudang yang dipilih.']);
+                    ->where('status', 'active');
+                if (!empty($input['stock_reservation_id'])) {
+                    $reservationQuery->whereKey($input['stock_reservation_id']);
                 }
+                $reservations = $reservationQuery->lockForUpdate()->get();
+                if ($reservations->count() !== 1) {
+                    throw ValidationException::withMessages(['items' => 'Reservation harus dipilih secara eksplisit jika terdapat lebih dari satu dimensi stok aktif.']);
+                }
+                $reservation = $reservations->first();
 
                 $reservedOutstanding = DecimalAmount::subtractQuantities(
                     DecimalAmount::subtractQuantities((string) $reservation->qty_reserved, (string) $reservation->qty_fulfilled),
                     (string) $reservation->qty_released
                 );
                 $draftAllocated = DeliveryOrderItem::query()
-                    ->where('sales_order_item_id', $line->id)
+                    ->where(function ($query) use ($reservation, $line): void {
+                        if ($reservation) {
+                            $query->where('stock_reservation_id', $reservation->id)
+                                ->orWhere(function ($legacy) use ($line): void {
+                                    $legacy->whereNull('stock_reservation_id')->where('sales_order_item_id', $line->id);
+                                });
+                        }
+                    })
                     ->whereHas('deliveryOrder', fn ($query) => $query->where('warehouse_id', $warehouse->id)->where('status', 'draft'))
                     ->sum('qty');
                 $availableForDelivery = DecimalAmount::subtractQuantities($reservedOutstanding, (string) $draftAllocated);
@@ -127,7 +140,7 @@ class DeliveryOrderController extends Controller
                     throw ValidationException::withMessages(['items' => 'Kuantitas DO melebihi reservation aktif yang belum dialokasikan ke DO draft.']);
                 }
 
-                $prepared[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty']];
+                $prepared[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty'], 'reservation' => $reservation];
             }
 
             $header = DeliveryOrder::query()->create([
@@ -148,6 +161,7 @@ class DeliveryOrderController extends Controller
                     'delivery_order_id' => $header->id,
                     'line_no' => $index + 1,
                     'sales_order_item_id' => $line->id,
+                    'stock_reservation_id' => $entry['reservation']->id,
                     'product_id' => $entry['product']->id,
                     'variant_id' => $line->variant_id,
                     'qty' => $entry['quantity'],
@@ -189,21 +203,23 @@ class DeliveryOrderController extends Controller
                 $line = SalesOrderItem::query()->whereKey($item->sales_order_item_id)
                     ->where('sales_order_id', $order->id)->lockForUpdate()->firstOrFail();
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->firstOrFail();
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type !== 'none'
+                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial'
                     || (int) $line->product_id !== (int) $product->id || (int) $line->variant_id !== (int) $item->variant_id) {
                     throw ValidationException::withMessages(['items' => 'Produk atau varian DO tidak lagi valid untuk posting.']);
                 }
 
-                $reservation = StockReservation::query()
+                $reservationQuery = StockReservation::query()
                     ->where('source_type', 'sales_order')
                     ->where('source_id', $order->id)
                     ->where('source_line_id', $line->id)
                     ->where('warehouse_id', $warehouse->id)
                     ->where('product_id', $item->product_id)
                     ->where('variant_key', $item->variant_id ?? 0)
-                    ->where('status', 'active')
-                    ->lockForUpdate()
-                    ->first();
+                    ->where('status', 'active');
+                if ($item->stock_reservation_id !== null) {
+                    $reservationQuery->whereKey($item->stock_reservation_id);
+                }
+                $reservation = $reservationQuery->lockForUpdate()->first();
 
                 if (!$reservation) {
                     throw ValidationException::withMessages(['items' => 'Reservation aktif tidak ditemukan saat posting DO.']);
