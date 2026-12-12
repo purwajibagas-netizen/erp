@@ -111,6 +111,68 @@ class IdempotencyMiddlewareTest extends TestCase
         $this->assertDatabaseHas('idempotency_test_effects', ['payload' => 'first']);
     }
 
+    public function test_error_response_does_not_consume_key_and_corrected_request_can_retry(): void
+    {
+        $actor = User::query()->create([
+            'name' => 'Retry Operator',
+            'email' => 'idempotency-retry@example.test',
+            'password' => 'StrongPassword!123',
+        ]);
+
+        Route::post('/_test/idempotency-retry', function (Request $request) {
+            if ($request->input('value') === 'invalid') {
+                return response()->json(['success' => false], 422);
+            }
+
+            DB::table('idempotency_test_effects')->insert([
+                'payload' => (string) $request->input('value'),
+            ]);
+
+            return response()->json(['success' => true], 201);
+        })->middleware(['auth:sanctum', 'idempotency'])->name('tests.idempotency.retry');
+
+        $this->actingAs($actor, 'web')
+            ->withHeader('Idempotency-Key', 'correctable-request-001')
+            ->postJson('/_test/idempotency-retry', ['value' => 'invalid'])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseMissing('idempotency_keys', [
+            'idempotency_key' => 'correctable-request-001',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'correctable-request-001')
+            ->postJson('/_test/idempotency-retry', ['value' => 'corrected'])
+            ->assertCreated()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseCount('idempotency_test_effects', 1);
+        $this->assertDatabaseHas('idempotency_test_effects', ['payload' => 'corrected']);
+    }
+
+    public function test_missing_or_malformed_idempotency_key_is_rejected_before_business_effect(): void
+    {
+        $actor = User::query()->create([
+            'name' => 'Header Validation Operator',
+            'email' => 'idempotency-header@example.test',
+            'password' => 'StrongPassword!123',
+        ]);
+
+        $this->actingAs($actor, 'web')
+            ->postJson('/_test/idempotency', ['value' => 'missing'])
+            ->assertBadRequest();
+
+        $this->withHeader('Idempotency-Key', 'short')
+            ->postJson('/_test/idempotency', ['value' => 'short'])
+            ->assertBadRequest();
+
+        $this->withHeader('Idempotency-Key', str_repeat('k', 129))
+            ->postJson('/_test/idempotency', ['value' => 'long'])
+            ->assertBadRequest();
+
+        $this->assertDatabaseCount('idempotency_test_effects', 0);
+        $this->assertDatabaseCount('idempotency_keys', 0);
+    }
+
     public function test_idempotency_scope_is_isolated_per_authenticated_actor(): void
     {
         $firstActor = User::query()->create([
