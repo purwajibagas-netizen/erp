@@ -183,6 +183,13 @@ class GoodsReceiptApiTest extends TestCase
             'qty_ordered' => '3.000000', 'qty_received' => '0.000000', 'qty_invoiced' => '0.000000',
             'unit_id' => $unit->id, 'unit_price' => '100.0000', 'discount_rate' => '0.0000', 'line_total' => '300.0000',
         ]);
+        $location = \\App\\Models\\WarehouseLocation::query()->create([
+            'warehouse_id' => $warehouse->id,
+            'code' => 'SER-BIN-01',
+            'name' => 'Serial Bin 01',
+            'location_type' => 'bin',
+            'is_active' => true,
+        ]);
         $serialOne = SerialNumber::create(['product_id' => $product->id, 'serial_no' => 'SER-GR-001']);
         $serialTwo = SerialNumber::create(['product_id' => $product->id, 'serial_no' => 'SER-GR-002']);
 
@@ -210,6 +217,7 @@ class GoodsReceiptApiTest extends TestCase
                 'items' => [[
                     'purchase_order_item_id' => $line->id,
                     'qty_received' => '2.000000',
+                    'location_id' => $location->id,
                     'serial_ids' => [$serialOne->id, $serialTwo->id],
                 ]],
             ])->assertCreated()->assertJsonPath('data.goods_receipt.status', 'posted');
@@ -218,6 +226,8 @@ class GoodsReceiptApiTest extends TestCase
         $this->assertDatabaseCount('goods_receipt_items', 1);
         $this->assertDatabaseCount('goods_receipt_item_serials', 2);
         $this->assertDatabaseCount('stock_dimensions', 2);
+        $this->assertDatabaseHas('stock_dimensions', ['serial_id' => $serialOne->id, 'location_id' => $location->id]);
+        $this->assertDatabaseHas('stock_dimensions', ['serial_id' => $serialTwo->id, 'location_id' => $location->id]);
         $this->assertDatabaseCount('stock_ledger', 2);
         $this->assertDatabaseCount('stock_balances', 2);
         $this->assertDatabaseHas('serial_numbers', ['id' => $serialOne->id]);
