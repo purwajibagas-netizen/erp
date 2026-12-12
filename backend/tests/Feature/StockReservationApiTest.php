@@ -165,10 +165,7 @@ class StockReservationApiTest extends TestCase
         $this->actingAs($refs['user'], 'web');
         $orderId = $this->createSalesOrder($refs);
         $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
-        $balance = StockBalance::query()->create([
-            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
-        ]);
+        $balance = $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '10.000000');
 
         $this->withHeader('Idempotency-Key', 'reservation-index-create-001')->postJson('/api/v1/inventory/reservations', [
             'sales_order_id' => $orderId, 'sales_order_item_id' => $lineId,
