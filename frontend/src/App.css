@@ -103,3 +103,6 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 
 .ledger-summary-three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:560px){.ledger-summary-three{grid-template-columns:1fr 1fr}}
+
+
+.finance-workspace{display:flex;flex-direction:column;gap:16px}.finance-workspace>.workspace-card{margin-top:0}.finance-workspace .workspace-tabs{display:flex;gap:6px;flex-wrap:wrap;overflow-x:auto}.finance-workspace .data-table-wrap{overflow-x:auto}
