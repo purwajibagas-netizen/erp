@@ -15,6 +15,10 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
   const [transfers, setTransfers] = useState<Row[]>([])
   const [warehouses, setWarehouses] = useState<Row[]>([])
   const [products, setProducts] = useState<Row[]>([])
+  const [batches, setBatches] = useState<Row[]>([])
+  const [serials, setSerials] = useState<Row[]>([])
+  const [batchId, setBatchId] = useState('')
+  const [serialId, setSerialId] = useState('')
   const [source, setSource] = useState('')
   const [destination, setDestination] = useState('')
   const [product, setProduct] = useState('')
@@ -35,21 +39,36 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
       ])
       setTransfers(rows(transferResult.data))
       setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
-      setProducts(rows(productResult.data).filter(row => row.is_active && row.is_stock_item && row.tracking_type === 'none'))
+      setProducts(rows(productResult.data).filter(row => row.is_active && row.is_stock_item && ['none', 'batch', 'serial'].includes(String(row.tracking_type))))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat transfer stok.') }
     finally { setLoading(false) }
   }, [canView, canLoadWarehouses, canLoadProducts])
 
   useEffect(() => { void load() }, [load])
 
+  useEffect(() => {
+    setBatchId(''); setSerialId(''); setBatches([]); setSerials([])
+    if (!product) return
+    Promise.all([
+      api('/api/v1/inventory/batches?product_id=' + encodeURIComponent(product) + '&per_page=100'),
+      api('/api/v1/inventory/serial-numbers?product_id=' + encodeURIComponent(product) + '&per_page=100'),
+    ]).then(([batchResult, serialResult]) => {
+      setBatches(rows(batchResult.data))
+      setSerials(rows(serialResult.data).filter(row => Number(((row.current_dimension as Row | undefined)?.warehouse_id) ?? 0) === Number(source)))
+    }).catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat batch dan serial number.'))
+  }, [product, source])
+
+
+  const selectedProduct = products.find(row => String(row.id) === product)
+
   async function createDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
       await api('/api/v1/inventory/transfers', {
         method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ source_warehouse_id: Number(source), destination_warehouse_id: Number(destination), items: [{ product_id: Number(product), quantity }] }),
+        body: JSON.stringify({ source_warehouse_id: Number(source), destination_warehouse_id: Number(destination), items: [{ product_id: Number(product), quantity: selectedProduct?.tracking_type === 'serial' ? '1.000000' : quantity, ...(batchId ? { batch_id: Number(batchId) } : {}), ...(serialId ? { serial_id: Number(serialId) } : {}) }] }),
       })
-      setQuantity(''); setNotice('Draft transfer berhasil dibuat. Stok belum berubah sebelum Dispatch.')
+      setQuantity(''); setBatchId(''); setSerialId(''); setNotice('Draft transfer berhasil dibuat. Stok belum berubah sebelum Dispatch.')
       await load()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal membuat transfer.') }
     finally { setBusy(false) }
@@ -74,18 +93,18 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {canCreate && <form className="inventory-adjustment" onSubmit={createDraft}>
-      <div><h3>Buat Draft Transfer</h3><p>Hanya produk stok aktif tanpa batch/serial tracking pada tahap ini.</p></div>
+      <div><h3>Buat Draft Transfer</h3><p>Batch dipilih sesuai kebijakan produk; serial dipindahkan satu unit per nomor seri.</p></div>
       <label>Gudang asal<select required value={source} onChange={event => setSource(event.target.value)}><option value="">Pilih gudang asal</option>{warehouses.map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
       <label>Gudang tujuan<select required value={destination} onChange={event => setDestination(event.target.value)}><option value="">Pilih gudang tujuan</option>{warehouses.filter(row => String(row.id) !== source).map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
-      <label>Produk<select required value={product} onChange={event => setProduct(event.target.value)}><option value="">Pilih produk</option>{products.map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)}</option>)}</select></label>
-      <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={quantity} onChange={event => setQuantity(event.target.value)}/></label>
-      <button className="primary-button" disabled={busy || !source || !destination || source === destination}>{busy ? 'Memproses...' : 'Simpan Draft Transfer'}</button>
+      <label>Produk<select required value={product} onChange={event => setProduct(event.target.value)}><option value="">Pilih produk</option>{products.map(row => <option key={row.id} value={row.id}>{label(row.code)} — {label(row.name)} · {label(row.tracking_type)}</option>)}</select></label>
+      {selectedProduct?.tracking_type === 'batch' && <label>Batch<select value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">Pilih batch (jika diwajibkan konfigurasi)</option>{batches.map(row => <option key={row.id} value={row.id}>{label(row.batch_no)} · {label(row.expiry_date ?? 'tanpa expiry')}</option>)}</select></label>}{selectedProduct?.tracking_type === 'serial' ? <label>Serial number<select required value={serialId} onChange={event => { setSerialId(event.target.value); setQuantity('1.000000') }}><option value="">Pilih serial di gudang asal</option>{serials.map(row => <option key={row.id} value={row.id}>{label(row.serial_no)}</option>)}</select></label> : <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={quantity} onChange={event => setQuantity(event.target.value)}/></label>}
+      <button className="primary-button" disabled={busy || !source || !destination || source === destination || !product || (selectedProduct?.tracking_type === 'serial' && !serialId)}>{busy ? 'Memproses...' : 'Simpan Draft Transfer'}</button>
     </form>}
     {canManage && !canCreate && <p className="form-error">Untuk membuat transfer, akun memerlukan izin melihat gudang dan produk selain izin mengelola transfer.</p>}
     <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Dokumen</th><th>Asal</th><th>Tujuan</th><th>Item</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
       {transfers.map(row => {
         const items = rows(row.items)
-        return <tr key={row.id}><td>{label(row.document_no)}</td><td>{label((row.source_warehouse as Row | undefined)?.code)}</td><td>{label((row.destination_warehouse as Row | undefined)?.code)}</td><td>{items.map(item => `${label((item.product as Row | undefined)?.code)} × ${label(item.quantity)}`).join(', ')}</td><td>{label(row.status)}</td><td className="stock-transfer-actions">
+        return <tr key={row.id}><td>{label(row.document_no)}</td><td>{label((row.source_warehouse as Row | undefined)?.code)}</td><td>{label((row.destination_warehouse as Row | undefined)?.code)}</td><td>{items.map(item => `${label((item.product as Row | undefined)?.code)}${item.serial ? ' · SN ' + label((item.serial as Row).serial_no) : ''} × ${label(item.quantity)}`).join(', ')}</td><td>{label(row.status)}</td><td className="stock-transfer-actions">
           {canManage && row.status === 'draft' && <button className="secondary-button" disabled={busy} onClick={() => void act(row.id, 'dispatch')}>Dispatch</button>}
           {canManage && row.status === 'in_transit' && <button className="secondary-button" disabled={busy} onClick={() => void act(row.id, 'receive')}>Receipt</button>}
         </td></tr>
