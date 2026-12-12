@@ -18,6 +18,27 @@ class StockTransferApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000'): StockBalance
+    {
+        $dimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+        ]);
+    }
+
+
     private function setupActor(): array
     {
         $user = User::create(['name' => 'Transfer Operator', 'email' => 'transfer@example.test', 'password' => 'StrongPassword!123']);
@@ -45,10 +66,7 @@ class StockTransferApiTest extends TestCase
     public function test_dispatch_moves_stock_to_in_transit_and_receipt_adds_destination_stock(): void
     {
         $refs = $this->setupActor();
-        StockBalance::create([
-            'warehouse_id' => $refs['source']->id, 'product_id' => $refs['product']->id,
-            'variant_id' => null, 'variant_key' => 0, 'on_hand' => '12.000000', 'reserved_quantity' => '2.000000',
-        ]);
+        $this->createStockBalance($refs['source'], $refs['product'], $refs['user']->id, '12.000000', '2.000000');
         $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'transfer-create-0001')
             ->postJson('/api/v1/inventory/transfers', [
                 'source_warehouse_id' => $refs['source']->id, 'destination_warehouse_id' => $refs['destination']->id,
@@ -83,10 +101,7 @@ class StockTransferApiTest extends TestCase
     public function test_dispatch_rejects_quantity_that_would_consume_reserved_stock(): void
     {
         $refs = $this->setupActor();
-        StockBalance::create([
-            'warehouse_id' => $refs['source']->id, 'product_id' => $refs['product']->id,
-            'variant_id' => null, 'variant_key' => 0, 'on_hand' => '5.000000', 'reserved_quantity' => '3.000000',
-        ]);
+        $this->createStockBalance($refs['source'], $refs['product'], $refs['user']->id, '5.000000', '3.000000');
         $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'transfer-create-0002')
             ->postJson('/api/v1/inventory/transfers', [
                 'source_warehouse_id' => $refs['source']->id, 'destination_warehouse_id' => $refs['destination']->id,
