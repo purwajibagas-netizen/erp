@@ -647,3 +647,10 @@ Every source submodule above must eventually be split into independently traceab
 - Added `test_reconciliation_can_be_created_with_initial_statement_line` to `backend/tests/Feature/FinanceCashBankApiTest.php`. Test prepared but not run.
 - Existing backend validates line date within statement range and linked transaction account/date constraints. UI does not add status vocabulary, matching tolerances, import, or close policy.
 - Frontend build/browser verification pending; no tests/build were run.
+
+
+### CHG-FIN-006 — Receipt/payment exchange-rate input
+- Exposed the existing optional `exchange_rate` API field in Customer Receipt and Supplier Payment draft forms; blank values are omitted by the shared form submission helper.
+- Extended `ReceiptPaymentApiTest` to assert customer receipt exchange-rate persistence. Test prepared but not run.
+- No base-currency selection, exchange-rate derivation, conversion, realized/unrealized FX, or posting behavior introduced; exchange-rate policy remains unresolved.
+- Frontend build/browser verification pending; no tests/build were run.
