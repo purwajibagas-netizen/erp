@@ -531,3 +531,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added permission-aware tabs/forms, list views, validation error handling, refresh, and manual acceptance checklist.
 - Explicitly preserves current backend limits: no posting, ledger movements, allocation, automatic journals, FX policy or reconciliation completion algorithm.
 - Automated frontend test runner is not configured; manual acceptance and build are pending. Tests/build were not run.
+
+
+### CHG-FIN-004 — Bank reconciliation line matching
+- Added frontend controls to link/unlink cash-bank transactions against existing bank statement lines using the existing match endpoint.
+- Added regression tests for same-account matching and rejection of cross-account transactions; tests prepared but not run.
+- No automatic matching, tolerance, import, duplicate-match policy or reconciliation close workflow was added.
