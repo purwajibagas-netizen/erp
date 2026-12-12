@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\StockTransferController;
+use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
