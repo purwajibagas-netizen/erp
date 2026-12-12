@@ -182,7 +182,7 @@ class StockReservationApiTest extends TestCase
             'reservation_no' => 'RSV-FOREIGN-001', 'branch_id' => $foreignBranch->id,
             'warehouse_id' => $foreignWarehouse->id, 'source_type' => 'sales_order',
             'source_id' => $orderId, 'source_line_id' => $lineId, 'stock_balance_id' => $foreignBalance->id,
-            'product_id' => $refs['product']->id, 'variant_key' => 0, 'qty_reserved' => '1.000000',
+            'stock_dimension_id' => $foreignBalance->stock_dimension_id, 'product_id' => $refs['product']->id, 'variant_key' => 0, 'qty_reserved' => '1.000000',
             'qty_fulfilled' => '0.000000', 'qty_released' => '0.000000',
             'status' => 'active', 'created_by' => $refs['user']->id,
         ]);
