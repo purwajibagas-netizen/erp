@@ -160,7 +160,7 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
         </select>
       </label>
       <label>Gudang penerimaan
-        <select required value={warehouseId} onChange={event => setWarehouseId(event.target.value)}>
+        <select required value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setLines(current => current.map(line => ({ ...line, location_id: '' }))) }}>
           <option value="">Pilih gudang</option>
           {warehouses.map(warehouse => <option key={String(warehouse.id)} value={String(warehouse.id)}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}
         </select>
