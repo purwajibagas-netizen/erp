@@ -10,6 +10,7 @@ use App\Models\ProductCategory;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Role;
+use App\Models\SerialNumber;
 use App\Models\Supplier;
 use App\Models\SupplierGroup;
 use App\Models\Unit;
