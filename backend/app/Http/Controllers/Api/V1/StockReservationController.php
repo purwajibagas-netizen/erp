@@ -88,6 +88,7 @@ class StockReservationController extends Controller
             'sales_order_item_id' => ['required', 'integer', 'exists:sales_order_items,id'],
             'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+            'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
         ]);
         abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
 
@@ -97,6 +98,7 @@ class StockReservationController extends Controller
             (int) $data['warehouse_id'],
             $data['quantity'],
             (int) $request->user()->id,
+            isset($data['batch_id']) ? (int) $data['batch_id'] : null,
         );
 
         return response()->json([
