@@ -502,3 +502,11 @@ All material repository changes are recorded here. This log does not replace the
 - Regression coverage creates independent discrepancies in all three buckets and confirms the report remains read-only and warehouse-scoped.
 - Verification: CI run 48910141034 passed all jobs. Laravel 13: 92 passed / 602 assertions (8 skipped); MariaDB 10.11: 100 passed / 710 assertions; React lint and production build passed.
 - Remaining inventory gates: Stock Opname, valuation/cost adjustment after DEC-001, warehouse picking/packing/tasks, browser E2E and UAT.
+
+
+### CHG-ACC-003 — General Ledger read API foundation
+- Added `GET /api/v1/accounting/general-ledger` for account-specific posted journal detail, opening debit/credit totals, period totals, net movement and pagination.
+- Added `accounting.ledger.view` permission and branch access filtering.
+- Added feature tests for posted-only results, opening balance aggregation, period totals and authorization.
+- No Trial Balance, financial statements, period close, currency conversion or frontend ledger screen is included.
+- Tests prepared but not run, per project instruction.
