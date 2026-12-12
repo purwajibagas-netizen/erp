@@ -26,7 +26,7 @@ use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\GeneralLedgerController;
 use App\Http\Controllers\Api\V1\TrialBalanceController;
 use App\Http\Controllers\Api\V1\FinanceCashBankController;
-use App\Http\Controllers\Api\V1\ReceiptPaymentController;
+use App\Http\Controllers\Api\V1\ReceiptPaymentController;\nuse App\Http\Controllers\Api\V1\PaymentAllocationController;
 use App\Http\Controllers\Api\V1\PurchaseInvoiceMatchingController;
 use Illuminate\Support\Facades\Route;
 
@@ -188,7 +188,7 @@ Route::middleware('auth:sanctum')->prefix('finance')->name('api.finance.')->grou
     Route::get('/customer-receipts', [ReceiptPaymentController::class, 'receipts'])->name('customer-receipts.index');
     Route::post('/customer-receipts', [ReceiptPaymentController::class, 'storeReceipt'])->middleware('idempotency')->name('customer-receipts.store');
     Route::get('/supplier-payments', [ReceiptPaymentController::class, 'payments'])->name('supplier-payments.index');
-    Route::post('/supplier-payments', [ReceiptPaymentController::class, 'storePayment'])->middleware('idempotency')->name('supplier-payments.store');
+    Route::post('/supplier-payments', [ReceiptPaymentController::class, 'storePayment'])->middleware('idempotency')->name('supplier-payments.store');\n    Route::get('/customer-receipts/{customerReceipt}/allocations', [PaymentAllocationController::class, 'customerReceiptAllocations'])->whereNumber('customerReceipt')->name('customer-receipts.allocations.index');\n    Route::post('/customer-receipts/{customerReceipt}/allocations', [PaymentAllocationController::class, 'allocateCustomerReceipt'])->whereNumber('customerReceipt')->middleware('idempotency')->name('customer-receipts.allocations.store');\n    Route::get('/supplier-payments/{supplierPayment}/allocations', [PaymentAllocationController::class, 'supplierPaymentAllocations'])->whereNumber('supplierPayment')->name('supplier-payments.allocations.index');\n    Route::post('/supplier-payments/{supplierPayment}/allocations', [PaymentAllocationController::class, 'allocateSupplierPayment'])->whereNumber('supplierPayment')->middleware('idempotency')->name('supplier-payments.allocations.store');
 });
 
 Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
