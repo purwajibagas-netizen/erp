@@ -105,7 +105,6 @@ class InventoryTrackingApiTest extends TestCase
         $batch = Batch::query()->create([
             'product_id' => $refs['serialProduct']->id,
             'batch_no' => 'SERIAL-LOT-01',
-            'status' => 'active',
         ]);
 
         $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'tracking-serial-valid-001')
