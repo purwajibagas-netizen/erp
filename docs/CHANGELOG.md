@@ -543,3 +543,9 @@ All material repository changes are recorded here. This log does not replace the
 - Reconciliation creation form now supports an optional initial bank statement line.
 - Added a feature test for persistence of the initial line; test prepared but not run.
 - No matching tolerance or reconciliation completion policy introduced.
+
+
+### CHG-FIN-005 — Initial bank statement line entry
+- Reconciliation creation form supports an optional initial bank statement line.
+- Added a feature test for persistence of the initial line; test prepared but not run.
+- No matching tolerance or reconciliation completion policy introduced.
