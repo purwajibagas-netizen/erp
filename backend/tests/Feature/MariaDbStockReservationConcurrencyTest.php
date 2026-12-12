@@ -22,6 +22,28 @@ class MariaDbStockReservationConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000', string $inTransit = '0.000000'): StockBalance
+    {
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+            'qty_in_transit' => $inTransit,
+        ]);
+    }
+
+
     public function test_competing_independent_workers_cannot_reserve_more_than_shared_on_hand_stock(): void
     {
         if (! in_array(config('database.default'), ['mysql', 'mariadb'], true) || ! function_exists('proc_open')) {
@@ -86,13 +108,7 @@ class MariaDbStockReservationConcurrencyTest extends TestCase
         [$firstOrderId, $firstLineId] = $createOrder('reservation-concurrency-order-0001');
         [$secondOrderId, $secondLineId] = $createOrder('reservation-concurrency-order-0002');
 
-        $balance = StockBalance::query()->create([
-            'warehouse_id' => $warehouse->id,
-            'product_id' => $product->id,
-            'variant_key' => 0,
-            'on_hand' => '5.000000',
-            'reserved_quantity' => '0.000000',
-        ]);
+        $balance = $this->createStockBalance($warehouse, $product, $user->id, '5.000000');
 
         $barrier = tempnam(sys_get_temp_dir(), 'erp-reservation-barrier-');
         unlink($barrier);
