@@ -43,12 +43,6 @@ class IdempotencyMiddleware
         return DB::transaction(function () use ($request, $next, $scopeKey, $key, $requestHash): Response {
             $now = now();
 
-            DB::table('idempotency_keys')
-                ->where('scope_key', $scopeKey)
-                ->where('idempotency_key', $key)
-                ->where('expires_at', '<=', $now)
-                ->delete();
-
             $inserted = DB::table('idempotency_keys')->insertOrIgnore([
                 'scope_key' => $scopeKey,
                 'idempotency_key' => $key,
@@ -68,40 +62,59 @@ class IdempotencyMiddleware
 
                 abort_if($record === null, 409, 'Permintaan dengan Idempotency-Key sedang diproses.');
 
-                if (! hash_equals($record->request_hash, $requestHash)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Idempotency-Key sudah digunakan untuk payload yang berbeda.',
-                    ], 409);
-                }
+                // Reuse an expired row in place. Deleting a missing/expired
+                // key before INSERT can take an InnoDB gap lock; two concurrent
+                // first-time requests may then deadlock while both insert.
+                if (Carbon::parse($record->expires_at)->lte($now)) {
+                    DB::table('idempotency_keys')
+                        ->where('scope_key', $scopeKey)
+                        ->where('idempotency_key', $key)
+                        ->update([
+                            'request_hash' => $requestHash,
+                            'response_status' => null,
+                            'response_body' => null,
+                            'response_headers' => null,
+                            'processing_started_at' => $now,
+                            'completed_at' => null,
+                            'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
+                            'updated_at' => $now,
+                        ]);
+                } else {
+                    if (! hash_equals($record->request_hash, $requestHash)) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Idempotency-Key sudah digunakan untuk payload yang berbeda.',
+                        ], 409);
+                    }
 
-                if ($record->completed_at !== null && $record->response_status !== null) {
-                    return response(
-                        $record->response_body ?? '',
-                        (int) $record->response_status,
-                        (array) ($record->response_headers ? json_decode($record->response_headers, true) : []),
-                    );
-                }
+                    if ($record->completed_at !== null && $record->response_status !== null) {
+                        return response(
+                            $record->response_body ?? '',
+                            (int) $record->response_status,
+                            (array) ($record->response_headers ? json_decode($record->response_headers, true) : []),
+                        );
+                    }
 
-                // Compatibility recovery for incomplete records created by the
-                // previous middleware implementation. New requests cannot
-                // leave such a committed record behind.
-                $reclaimed = DB::table('idempotency_keys')
-                    ->where('scope_key', $scopeKey)
-                    ->where('idempotency_key', $key)
-                    ->whereNull('completed_at')
-                    ->where('processing_started_at', '<=', $now->copy()->subMinutes(5))
-                    ->update([
-                        'processing_started_at' => $now,
-                        'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
-                        'updated_at' => $now,
-                    ]);
+                    // Compatibility recovery for incomplete records created by the
+                    // previous middleware implementation. New requests cannot
+                    // leave such a committed record behind.
+                    $reclaimed = DB::table('idempotency_keys')
+                        ->where('scope_key', $scopeKey)
+                        ->where('idempotency_key', $key)
+                        ->whereNull('completed_at')
+                        ->where('processing_started_at', '<=', $now->copy()->subMinutes(5))
+                        ->update([
+                            'processing_started_at' => $now,
+                            'expires_at' => $now->copy()->addHours(self::TTL_HOURS),
+                            'updated_at' => $now,
+                        ]);
 
-                if ($reclaimed === 0) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Permintaan dengan Idempotency-Key sedang diproses.',
-                    ], 409);
+                    if ($reclaimed === 0) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Permintaan dengan Idempotency-Key sedang diproses.',
+                        ], 409);
+                    }
                 }
             }
 
