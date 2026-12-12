@@ -114,14 +114,14 @@ class SalesInvoiceSourceAllocationService
 
     private function assertPositiveDecimal(string $value, string $field): void
     {
-        if (! is_numeric($value) || bccomp($value, '0', 6) !== 1) {
+        if (! preg_match('/^\\d{1,14}(?:\\.\\d{1,6})?$/', $value) || $this->decimalCompare($value, '0', 6) !== 1) {
             throw ValidationException::withMessages([$field => 'The value must be greater than zero.']);
         }
     }
 
     private function assertNonNegativeDecimal(string $value, string $field): void
     {
-        if (! is_numeric($value) || bccomp($value, '0', 4) === -1) {
+        if (! preg_match('/^\\d{1,16}(?:\\.\\d{1,4})?$/', $value) || $this->decimalCompare($value, '0', 4) === -1) {
             throw ValidationException::withMessages([$field => 'The value must not be negative.']);
         }
     }
