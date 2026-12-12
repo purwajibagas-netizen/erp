@@ -19,7 +19,14 @@ class JournalEntryController extends Controller
     public function index(): JsonResponse
     {
         Gate::authorize('accounting.journals.view');
-        $rows = JournalEntry::query()->withCount('lines')->orderByDesc('journal_date')->orderByDesc('id')
+        $query = JournalEntry::query()->withCount('lines');
+        if (!request()->user()->isSuperAdmin()) {
+            $branchIds = request()->user()->branchAccess()->select('branches.id');
+            $query->where(function ($scope) use ($branchIds): void {
+                $scope->whereNull('branch_id')->orWhereIn('branch_id', $branchIds);
+            });
+        }
+        $rows = $query->orderByDesc('journal_date')->orderByDesc('id')
             ->paginate(min(max((int) request('per_page', 25), 1), 100));
 
         return response()->json([
@@ -64,6 +71,9 @@ class JournalEntryController extends Controller
             abort_unless($actor->canAccessBranch((int) $branchId), 403, 'Akses cabang tidak diizinkan.');
         }
         foreach ($data['lines'] as $line) {
+            if ($branchId !== null && isset($line['branch_id']) && (int) $line['branch_id'] !== (int) $branchId) {
+                abort(422, 'Cabang pada baris harus sama dengan cabang jurnal.');
+            }
             if ($line['branch_id'] ?? $branchId) {
                 abort_unless($actor->canAccessBranch((int) ($line['branch_id'] ?? $branchId)), 403, 'Akses cabang pada baris jurnal tidak diizinkan.');
             }
@@ -83,6 +93,7 @@ class JournalEntryController extends Controller
     public function post(JournalEntry $journalEntry, JournalPostingService $service): JsonResponse
     {
         Gate::authorize('accounting.journals.post');
+        abort_unless($journalEntry->branch_id === null || request()->user()->canAccessBranch((int) $journalEntry->branch_id), 403);
         return response()->json([
             'success' => true, 'data' => $service->post($journalEntry),
             'meta' => ['timestamp' => now()->toISOString()],
@@ -92,6 +103,7 @@ class JournalEntryController extends Controller
     public function reverse(Request $request, JournalEntry $journalEntry, JournalPostingService $service): JsonResponse
     {
         Gate::authorize('accounting.journals.reverse');
+        abort_unless($journalEntry->branch_id === null || $request->user()->canAccessBranch((int) $journalEntry->branch_id), 403);
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
             'journal_no' => ['required', 'string', 'max:64', 'unique:journal_entries,journal_no'],
