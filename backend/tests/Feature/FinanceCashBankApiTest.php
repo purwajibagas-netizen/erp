@@ -59,6 +59,58 @@ class FinanceCashBankApiTest extends TestCase
         $this->assertDatabaseHas('bank_reconciliation_lines', ['reconciliation_id' => $created->json('data.id'), 'match_status' => 'unmatched']);
     }
 
+    public function test_reconciliation_line_can_be_matched_to_transaction_from_same_account(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $reconciliation = BankReconciliation::query()->create([
+            'account_id' => $account->id, 'statement_start' => '2027-01-01', 'statement_end' => '2027-01-31',
+            'opening_balance' => '0.0000', 'closing_balance' => '75.0000', 'status' => 'draft',
+        ]);
+        $line = $reconciliation->lines()->create([
+            'statement_date' => '2027-01-12', 'statement_ref' => 'BANK-REF-12',
+            'statement_amount' => '75.0000', 'match_status' => 'unmatched',
+        ]);
+        $transaction = \App\Models\CashBankTransaction::query()->create([
+            'transaction_no' => 'CB-MATCH-12', 'account_id' => $account->id, 'transaction_type' => 'receipt',
+            'transaction_date' => '2027-01-12', 'currency_id' => $account->currency_id,
+            'amount' => '75.0000', 'base_amount' => '75.0000', 'status' => 'recorded',
+        ]);
+
+        $this->patchJson("/api/v1/finance/bank-reconciliation-lines/{$line->id}/match", [
+            'bank_transaction_id' => $transaction->id, 'match_status' => 'matched',
+        ])->assertOk()->assertJsonPath('data.bank_transaction_id', $transaction->id)
+            ->assertJsonPath('data.match_status', 'matched');
+    }
+
+    public function test_reconciliation_line_rejects_transaction_from_another_cash_bank_account(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-OTHER', 'name' => 'Other Bank', 'account_type' => 'bank',
+            'currency_id' => $account->currency_id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+        $reconciliation = BankReconciliation::query()->create([
+            'account_id' => $account->id, 'statement_start' => '2027-01-01', 'statement_end' => '2027-01-31',
+            'opening_balance' => '0.0000', 'closing_balance' => '25.0000', 'status' => 'draft',
+        ]);
+        $line = $reconciliation->lines()->create([
+            'statement_date' => '2027-01-12', 'statement_ref' => 'BANK-REF-OTHER',
+            'statement_amount' => '25.0000', 'match_status' => 'unmatched',
+        ]);
+        $transaction = \App\Models\CashBankTransaction::query()->create([
+            'transaction_no' => 'CB-OTHER-12', 'account_id' => $other->id, 'transaction_type' => 'receipt',
+            'transaction_date' => '2027-01-12', 'currency_id' => $other->currency_id,
+            'amount' => '25.0000', 'base_amount' => '25.0000', 'status' => 'recorded',
+        ]);
+
+        $this->patchJson("/api/v1/finance/bank-reconciliation-lines/{$line->id}/match", [
+            'bank_transaction_id' => $transaction->id, 'match_status' => 'matched',
+        ])->assertUnprocessable();
+        $this->assertDatabaseHas('bank_reconciliation_lines', ['id' => $line->id, 'bank_transaction_id' => null, 'match_status' => 'unmatched']);
+    }
+
     public function test_cash_bank_api_requires_permissions(): void
     {
         $user = User::create(['name' => 'No access', 'email' => 'noaccess@example.test', 'password' => 'StrongPassword!123']);
