@@ -50,8 +50,9 @@ class ReceiptPaymentApiTest extends TestCase
         $this->postJson('/api/v1/finance/customer-receipts', [
             'document_no' => 'CR-0001', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
             'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $account->id,
-            'currency_id' => $currency->id, 'amount' => '150.0000',
-        ])->assertCreated()->assertJsonPath('data.status', 'draft');
+            'currency_id' => $currency->id, 'exchange_rate' => '1.25000000', 'amount' => '150.0000',
+        ])->assertCreated()->assertJsonPath('data.status', 'draft')->assertJsonPath('data.exchange_rate', '1.25000000');
+        $this->assertDatabaseHas('customer_receipts', ['document_no' => 'CR-0001', 'exchange_rate' => '1.25000000']);
 
         $this->postJson('/api/v1/finance/supplier-payments', [
             'document_no' => 'SP-0001', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
