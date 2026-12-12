@@ -176,7 +176,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
             <button className="primary-button" disabled={busy || !serialForm.product_id || !serialForm.serial_no}>Simpan Serial</button>
             <p>{serialNumbers.length} serial number terbaru dimuat.</p><ul className="inventory-tracking-list">{serialNumbers.slice(0,5).map(serial => <li key={serial.id}><strong>{String(serial.serial_no ?? '—')}</strong><span>{String(((serial.product as Row | undefined)?.code ?? ''))} · {String(serial.status ?? '—')}</span></li>)}{!serialNumbers.length && <li>Belum ada serial number.</li>}</ul>
           </form>
-          <form className="inventory-tracking-form" onSubmit={submitLocation}>
+          {canViewWarehouses && <form className="inventory-tracking-form" onSubmit={submitLocation}>
             <h4>Tambah Lokasi Gudang</h4>
             <label>Gudang<select required value={locationForm.warehouse_id} onChange={event => setLocationForm(value => ({ ...value, warehouse_id: event.target.value }))}><option value="">Pilih gudang</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
             <label>Kode Lokasi<input required maxLength={64} value={locationForm.code} onChange={event => setLocationForm(value => ({ ...value, code: event.target.value }))}/></label>
@@ -184,7 +184,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
             <label>Tipe Lokasi<select value={locationForm.location_type} onChange={event => setLocationForm(value => ({ ...value, location_type: event.target.value }))}><option value="storage">Storage</option><option value="zone">Zone</option><option value="rack">Rack</option><option value="bin">Bin</option></select></label>
             <button className="primary-button" disabled={busy || !locationForm.warehouse_id || !locationForm.code || !locationForm.name}>Simpan Lokasi</button>
             <p>{locations.length} lokasi pada filter gudang dimuat.</p><ul className="inventory-tracking-list">{locations.slice(0,5).map(location => <li key={location.id}><strong>{String(location.code ?? '—')}</strong><span>{String(location.name ?? '')} · {String(location.location_type ?? 'storage')}</span></li>)}{!locations.length && <li>Pilih filter gudang untuk melihat lokasi.</li>}</ul>
-          </form>
+          </form>}
         </div>
       </section>}
       <div className="inventory-section"><h3>Rekonsiliasi Stock Ledger</h3><p>Menampilkan dimensi dengan selisih antara saldo on-hand dan akumulasi Qty In − Qty Out. Laporan bersifat read-only; koreksi harus dibuat sebagai transaksi adjustment/reversal yang dapat diaudit.</p><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Dimension ID</th><th>On-hand</th><th>Ledger net</th><th>Selisih</th></tr></thead><tbody>
