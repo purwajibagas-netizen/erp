@@ -190,6 +190,8 @@ Route::middleware('auth:sanctum')->prefix('finance')->name('api.finance.')->grou
     Route::post('/customer-receipts', [ReceiptPaymentController::class, 'storeReceipt'])->middleware('idempotency')->name('customer-receipts.store');
     Route::get('/supplier-payments', [ReceiptPaymentController::class, 'payments'])->name('supplier-payments.index');
     Route::post('/supplier-payments', [ReceiptPaymentController::class, 'storePayment'])->middleware('idempotency')->name('supplier-payments.store');
+    Route::get('/ar/outstanding', [PaymentAllocationController::class, 'salesOutstanding'])->name('ar.outstanding.index');
+    Route::get('/ap/outstanding', [PaymentAllocationController::class, 'purchaseOutstanding'])->name('ap.outstanding.index');
     Route::get('/customer-receipts/{customerReceipt}/allocations', [PaymentAllocationController::class, 'customerReceiptAllocations'])->whereNumber('customerReceipt')->name('customer-receipts.allocations.index');
     Route::post('/customer-receipts/{customerReceipt}/allocations', [PaymentAllocationController::class, 'allocateCustomerReceipt'])->whereNumber('customerReceipt')->middleware('idempotency')->name('customer-receipts.allocations.store');
     Route::get('/supplier-payments/{supplierPayment}/allocations', [PaymentAllocationController::class, 'supplierPaymentAllocations'])->whereNumber('supplierPayment')->name('supplier-payments.allocations.index');
