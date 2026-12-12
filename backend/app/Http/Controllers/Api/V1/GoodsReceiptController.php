@@ -99,7 +99,7 @@ class GoodsReceiptController extends Controller
                 $quantity = $entry['quantity'];
                 $line->increment('qty_received', $quantity);
 
-                GoodsReceiptItem::query()->create([
+                $receiptItem = GoodsReceiptItem::query()->create([
                     'goods_receipt_id' => $receipt->id,
                     'purchase_order_item_id' => $line->id,
                     'product_id' => $product->id,
@@ -140,6 +140,8 @@ class GoodsReceiptController extends Controller
                     'qty_in' => $quantity,
                     'qty_out' => '0.000000',
                     'source_type' => 'goods_receipt',
+                    'source_id' => $receipt->id,
+                    'source_line_id' => $receiptItem->id,
                     'source_reference' => $receipt->document_no,
                     'reason' => 'Penerimaan dari Purchase Order '.$order->document_no,
                     'created_by' => $request->user()->id,
