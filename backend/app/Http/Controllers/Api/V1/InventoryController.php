@@ -62,10 +62,38 @@ class InventoryController extends Controller
             ->selectRaw('SUM(qty_in - qty_out) AS ledger_quantity')
             ->groupBy('stock_dimension_id');
 
+        $reservationTotals = DB::table('stock_reservations')
+            ->select('stock_dimension_id')
+            ->selectRaw('SUM(qty_reserved - qty_fulfilled - qty_released) AS reservation_quantity')
+            ->groupBy('stock_dimension_id');
+
+        $receivedByTransferLine = DB::table('stock_ledger')
+            ->select('source_line_id')
+            ->selectRaw('SUM(qty_in) AS received_quantity')
+            ->where('source_type', 'stock_transfer')
+            ->where('movement_type', 'transfer_receipt')
+            ->groupBy('source_line_id');
+
+        $inTransitTotals = DB::table('stock_ledger as dispatch')
+            ->leftJoinSub($receivedByTransferLine, 'received', function ($join): void {
+                $join->on('received.source_line_id', '=', 'dispatch.source_line_id');
+            })
+            ->select('dispatch.stock_dimension_id')
+            ->selectRaw('SUM(dispatch.qty_out - COALESCE(received.received_quantity, 0)) AS in_transit_quantity')
+            ->where('dispatch.source_type', 'stock_transfer')
+            ->where('dispatch.movement_type', 'transfer_dispatch')
+            ->groupBy('dispatch.stock_dimension_id');
+
         $query = DB::table('stock_dimensions as dimensions')
             ->leftJoin('stock_balances as balances', 'balances.stock_dimension_id', '=', 'dimensions.id')
             ->leftJoinSub($ledgerTotals, 'ledger_totals', function ($join): void {
                 $join->on('ledger_totals.stock_dimension_id', '=', 'dimensions.id');
+            })
+            ->leftJoinSub($reservationTotals, 'reservation_totals', function ($join): void {
+                $join->on('reservation_totals.stock_dimension_id', '=', 'dimensions.id');
+            })
+            ->leftJoinSub($inTransitTotals, 'in_transit_totals', function ($join): void {
+                $join->on('in_transit_totals.stock_dimension_id', '=', 'dimensions.id');
             })
             ->join('warehouses', 'warehouses.id', '=', 'dimensions.warehouse_id')
             ->join('products', 'products.id', '=', 'dimensions.product_id')
@@ -89,7 +117,15 @@ class InventoryController extends Controller
             ->selectRaw('COALESCE(balances.on_hand, 0) AS on_hand')
             ->selectRaw('COALESCE(ledger_totals.ledger_quantity, 0) AS ledger_quantity')
             ->selectRaw('COALESCE(balances.on_hand, 0) - COALESCE(ledger_totals.ledger_quantity, 0) AS discrepancy')
-            ->whereRaw('COALESCE(balances.on_hand, 0) <> COALESCE(ledger_totals.ledger_quantity, 0)');
+            ->selectRaw('COALESCE(balances.reserved_quantity, 0) AS reserved_quantity')
+            ->selectRaw('COALESCE(reservation_totals.reservation_quantity, 0) AS reservation_quantity')
+            ->selectRaw('COALESCE(balances.reserved_quantity, 0) - COALESCE(reservation_totals.reservation_quantity, 0) AS reserved_discrepancy')
+            ->selectRaw('COALESCE(balances.qty_in_transit, 0) AS qty_in_transit')
+            ->selectRaw('COALESCE(in_transit_totals.in_transit_quantity, 0) AS transfer_in_transit_quantity')
+            ->selectRaw('COALESCE(balances.qty_in_transit, 0) - COALESCE(in_transit_totals.in_transit_quantity, 0) AS in_transit_discrepancy')
+            ->whereRaw('COALESCE(balances.on_hand, 0) <> COALESCE(ledger_totals.ledger_quantity, 0)
+                OR COALESCE(balances.reserved_quantity, 0) <> COALESCE(reservation_totals.reservation_quantity, 0)
+                OR COALESCE(balances.qty_in_transit, 0) <> COALESCE(in_transit_totals.in_transit_quantity, 0)');
 
         if ($request->filled('warehouse_id')) {
             $query->where('dimensions.warehouse_id', $request->integer('warehouse_id'));
