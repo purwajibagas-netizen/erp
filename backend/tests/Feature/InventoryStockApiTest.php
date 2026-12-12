@@ -64,7 +64,57 @@ class InventoryStockApiTest extends TestCase
             ->assertJsonCount(0, 'data');
 
         $balance = StockBalance::query()->firstOrFail();
-        $balance->update(['on_hand' => '9.000000']);
+        $balance->update([
+            'on_hand' => '6.000000',
+            'reserved_quantity' => '1.000000',
+            'qty_in_transit' => '2.000000',
+        ]);
+
+        \\Illuminate\\Support\\Facades\\DB::table('stock_reservations')->insert([
+            'reservation_no' => 'RSV-RECON-001',
+            'branch_id' => $refs['branch']->id,
+            'warehouse_id' => $refs['warehouse']->id,
+            'source_type' => 'sales_order',
+            'source_id' => 1,
+            'source_line_id' => 1,
+            'stock_balance_id' => $balance->id,
+            'stock_dimension_id' => $balance->stock_dimension_id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'qty_reserved' => '2.000000',
+            'qty_fulfilled' => '0.000000',
+            'qty_released' => '0.000000',
+            'status' => 'active',
+            'created_by' => $refs['user']->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $eventId = (string) \\Illuminate\\Support\\Str::uuid();
+        \\Illuminate\\Support\\Facades\\DB::table('stock_ledger')->insert([
+            'event_id' => $eventId,
+            'branch_id' => $refs['branch']->id,
+            'stock_dimension_id' => $balance->stock_dimension_id,
+            'transaction_uuid' => $eventId,
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'movement_type' => 'transfer_dispatch',
+            'quantity_delta' => '-3.000000',
+            'qty_in' => '0.000000',
+            'qty_out' => '3.000000',
+            'source_type' => 'stock_transfer',
+            'source_id' => 1,
+            'source_line_id' => 1,
+            'source_reference' => 'ST-RECON-001',
+            'reason' => 'Reconciliation test transfer dispatch',
+            'created_by' => $refs['user']->id,
+            'occurred_at' => now(),
+            'transaction_date' => now(),
+            'posted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         // A second warehouse in the same branch is not visible merely because
         // the operator can access the first warehouse directly.
@@ -93,11 +143,17 @@ class InventoryStockApiTest extends TestCase
         $item = $response->json('data.0');
 
         $this->assertSame($balance->stock_dimension_id, (int) $item['stock_dimension_id']);
-        $this->assertEquals(9.0, (float) $item['on_hand']);
-        $this->assertEquals(10.0, (float) $item['ledger_quantity']);
+        $this->assertEquals(6.0, (float) $item['on_hand']);
+        $this->assertEquals(7.0, (float) $item['ledger_quantity']);
         $this->assertEquals(-1.0, (float) $item['discrepancy']);
-        $this->assertSame(1, StockLedger::query()->count());
-        $this->assertDatabaseHas('stock_balances', ['id' => $balance->id, 'on_hand' => '9.000000']);
+        $this->assertEquals(1.0, (float) $item['reserved_quantity']);
+        $this->assertEquals(2.0, (float) $item['reservation_quantity']);
+        $this->assertEquals(-1.0, (float) $item['reserved_discrepancy']);
+        $this->assertEquals(2.0, (float) $item['qty_in_transit']);
+        $this->assertEquals(3.0, (float) $item['transfer_in_transit_quantity']);
+        $this->assertEquals(-1.0, (float) $item['in_transit_discrepancy']);
+        $this->assertSame(2, StockLedger::query()->count());
+        $this->assertDatabaseHas('stock_balances', ['id' => $balance->id, 'on_hand' => '6.000000']);
     }
 
     public function test_adjustment_in_and_out_update_balance_and_append_ledger(): void
