@@ -28,7 +28,7 @@ class GoodsReceiptController extends Controller
     {
         Gate::authorize('purchasing.receipts.view');
         $query = GoodsReceipt::query()
-            ->with(['purchaseOrder:id,document_no,supplier_id', 'purchaseOrder.supplier:id,code,name', 'warehouse:id,code,name', 'items.product:id,code,name', 'items.batch:id,product_id,batch_no,expiry_date', 'items.serialLinks.serial:id,product_id,serial_no', 'items.serialLinks.stockDimension:id,warehouse_id,serial_id', 'items.stockDimension:id,canonical_key,location_id,batch_id'])
+            ->with(['purchaseOrder:id,document_no,supplier_id', 'purchaseOrder.supplier:id,code,name', 'warehouse:id,code,name', 'items.product:id,code,name', 'items.batch:id,product_id,batch_no,expiry_date', 'items.serial:id,product_id,serial_no', 'items.serialLinks.serial:id,product_id,serial_no', 'items.serialLinks.stockDimension:id,warehouse_id,serial_id', 'items.stockDimension:id,canonical_key,location_id,batch_id'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('purchase_order_id')) {
