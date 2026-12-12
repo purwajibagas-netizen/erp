@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use App\Models\Currency;
 use App\Models\Permission;
+use App\Models\PurchaseInvoice;
+use App\Models\Supplier;
+use App\Models\SupplierGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
