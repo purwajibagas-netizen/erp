@@ -81,6 +81,7 @@ class InventoryTrackingController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'available_for_receipt' => ['nullable', 'boolean'],
+            'available_for_reservation' => ['nullable', 'boolean'],
         ]);
 
         $rows = SerialNumber::query()
@@ -97,6 +98,15 @@ class InventoryTrackingController extends Controller
                             ->join('stock_dimensions', 'stock_dimensions.id', '=', 'stock_ledger.stock_dimension_id')
                             ->whereColumn('stock_dimensions.serial_id', 'serial_numbers.id')
                             ->whereIn('stock_ledger.movement_type', ['delivery_out', 'transfer_dispatch']);
+                    });
+            })
+            ->when(($data['available_for_reservation'] ?? false) === true, function ($query): void {
+                $query->whereNotNull('current_stock_dimension_id')
+                    ->whereExists(function ($sub): void {
+                        $sub->selectRaw('1')
+                            ->from('stock_balances')
+                            ->whereColumn('stock_balances.stock_dimension_id', 'serial_numbers.current_stock_dimension_id')
+                            ->whereRaw('stock_balances.on_hand - stock_balances.qty_quarantine - stock_balances.qty_damaged > stock_balances.reserved_quantity');
                     });
             })
             ->orderByDesc('id')
