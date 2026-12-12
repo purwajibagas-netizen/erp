@@ -183,7 +183,7 @@ class GoodsReceiptApiTest extends TestCase
             'qty_ordered' => '3.000000', 'qty_received' => '0.000000', 'qty_invoiced' => '0.000000',
             'unit_id' => $unit->id, 'unit_price' => '100.0000', 'discount_rate' => '0.0000', 'line_total' => '300.0000',
         ]);
-        $location = \\App\\Models\\WarehouseLocation::query()->create([
+        $location = \App\Models\WarehouseLocation::query()->create([
             'warehouse_id' => $warehouse->id,
             'code' => 'SER-BIN-01',
             'name' => 'Serial Bin 01',
