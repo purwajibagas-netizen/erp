@@ -4,7 +4,6 @@ import { api } from '../../lib/api/client'
 
 type User = { permissions: string[]; is_super_admin: boolean }
 type Row = Record<string, unknown> & { id: number }
-type PageData = { data?: Row[]; meta?: { pagination?: { current_page: number; last_page: number; total: number } } }
 type FormValues = Record<string, string>
 
 const blank = (keys: string[]) => Object.fromEntries(keys.map(key => [key, ''])) as FormValues
@@ -75,8 +74,8 @@ export function FinanceWorkspace({ user }: { user: User }) {
     ...(canViewRecon ? [{ id: 'reconciliation', label: 'Rekonsiliasi' }] : []),
     ...(canViewReceipts ? [{ id: 'receipts', label: 'Penerimaan & Pembayaran' }] : []),
   ]
-  const field = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, type = 'text', required = true) => <label key={key}>{label}<input type={type} required={required} value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })} /></label>
-  const selectField = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, options: Row[], optionLabel: (row: Row) => string) => <label key={key}>{label}<select required value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })}><option value="">Pilih</option>{options.map(row => <option key={row.id} value={row.id}>{optionLabel(row)}</option>)}</select></label>
+  const field = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, type = 'text', required = true) => <label key={key}>{label}<input type={type} step={type === 'number' ? (key.endsWith('_id') ? '1' : 'any') : undefined} min={type === 'number' && key.endsWith('_id') ? '1' : undefined} required={required} value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })} /></label>
+  const selectField = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, options: Row[], optionLabel: (row: Row) => string) => options.length > 0 ? <label key={key}>{label}<select required value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })}><option value="">Pilih</option>{options.map(row => <option key={row.id} value={row.id}>{optionLabel(row)}</option>)}</select></label> : field(label+' (ID)', key, values, set, 'number')
   const formActions = <div className="form-actions"><button className="primary-button" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan draft/data'}</button></div>
 
   return <div className="finance-workspace">
