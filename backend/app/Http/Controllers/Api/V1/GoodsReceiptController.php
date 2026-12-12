@@ -49,6 +49,8 @@ class GoodsReceiptController extends Controller
             'items.*.purchase_order_item_id' => ['required', 'integer', 'distinct', 'exists:purchase_order_items,id'],
             'items.*.qty_received' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'items.*.batch_id' => ['nullable', 'integer', 'exists:batches,id'],
+            'items.*.serial_ids' => ['nullable', 'array', 'min:1', 'max:1000'],
+            'items.*.serial_ids.*' => ['required', 'integer', 'distinct', 'exists:serial_numbers,id'],
         ]);
 
         abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
@@ -72,22 +74,73 @@ class GoodsReceiptController extends Controller
                     throw ValidationException::withMessages(['items' => 'Baris item harus berasal dari Purchase Order yang dipilih.']);
                 }
                 $product = Product::query()->findOrFail($line->product_id);
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial') {
-                    throw ValidationException::withMessages(['items' => 'Penerimaan serial belum tersedia; produk harus aktif dan merupakan item stok.']);
+                if (!$product->is_active || !$product->is_stock_item) {
+                    throw ValidationException::withMessages(['items' => 'Produk penerimaan harus aktif dan merupakan item stok.']);
                 }
                 $batchId = isset($input['batch_id']) ? (int) $input['batch_id'] : null;
-                $dimension = app(StockDimensionService::class)->getOrCreate(
-                    $warehouse,
-                    $product->id,
-                    null,
-                    (int) $request->user()->id,
-                    batchId: $batchId,
-                );
+                $serialIds = array_values(array_unique(array_map('intval', $input['serial_ids'] ?? [])));
                 $remaining = DecimalAmount::subtractQuantities($line->qty_ordered, $line->qty_received);
                 if (DecimalAmount::compareQuantities($input['qty_received'], $remaining) > 0) {
                     throw ValidationException::withMessages(['items' => "Qty penerimaan melebihi sisa PO untuk produk {$product->code}."]);
                 }
-                $lines[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty_received'], 'batch_id' => $batchId, 'dimension' => $dimension];
+
+                if ($product->tracking_type === 'serial') {
+                    if ($batchId !== null) {
+                        throw ValidationException::withMessages(['items' => 'Untuk produk serial, batch ditentukan dari batch yang melekat pada setiap serial number.']);
+                    }
+                    if (DecimalAmount::compareQuantities($input['qty_received'], (string) count($serialIds)) !== 0 || count($serialIds) === 0) {
+                        throw ValidationException::withMessages(['items' => 'Qty diterima harus sama dengan jumlah serial number yang dipilih.']);
+                    }
+
+                    $serials = DB::table('serial_numbers')->whereIn('id', $serialIds)->orderBy('id')->lockForUpdate()->get();
+                    if ($serials->count() !== count($serialIds)) {
+                        throw ValidationException::withMessages(['items' => 'Satu atau lebih serial number tidak ditemukan.']);
+                    }
+                    $units = [];
+                    foreach ($serials as $serial) {
+                        if ((int) $serial->product_id !== (int) $product->id || $serial->current_stock_dimension_id !== null) {
+                            throw ValidationException::withMessages(['items' => 'Serial number harus milik produk dan belum pernah diterima ke stok.']);
+                        }
+                        $serialBatchId = $serial->batch_id === null ? null : (int) $serial->batch_id;
+                        $dimension = app(StockDimensionService::class)->getOrCreate(
+                            $warehouse,
+                            $product->id,
+                            null,
+                            (int) $request->user()->id,
+                            batchId: $serialBatchId,
+                            serialId: (int) $serial->id,
+                        );
+                        $units[] = [
+                            'quantity' => '1.000000',
+                            'batch_id' => $serialBatchId,
+                            'dimension' => $dimension,
+                            'serial_id' => (int) $serial->id,
+                        ];
+                    }
+                    $lines[] = ['line' => $line, 'product' => $product, 'quantity' => $input['qty_received'], 'units' => $units];
+                } else {
+                    if ($serialIds !== []) {
+                        throw ValidationException::withMessages(['items' => 'Serial number hanya boleh dipilih untuk produk serial-tracked.']);
+                    }
+                    $dimension = app(StockDimensionService::class)->getOrCreate(
+                        $warehouse,
+                        $product->id,
+                        null,
+                        (int) $request->user()->id,
+                        batchId: $batchId,
+                    );
+                    $lines[] = [
+                        'line' => $line,
+                        'product' => $product,
+                        'quantity' => $input['qty_received'],
+                        'units' => [[
+                            'quantity' => $input['qty_received'],
+                            'batch_id' => $batchId,
+                            'dimension' => $dimension,
+                            'serial_id' => null,
+                        ]],
+                    ];
+                }
             }
 
             $receipt = GoodsReceipt::query()->create([
@@ -105,56 +158,66 @@ class GoodsReceiptController extends Controller
                 $line = $entry['line'];
                 /** @var Product $product */
                 $product = $entry['product'];
-                $quantity = $entry['quantity'];
-                $line->increment('qty_received', $quantity);
+                $line->increment('qty_received', $entry['quantity']);
 
-                /** @var \App\Models\StockDimension $dimension */
-                $dimension = $entry['dimension'];
-                $receiptItem = GoodsReceiptItem::query()->create([
-                    'goods_receipt_id' => $receipt->id,
-                    'purchase_order_item_id' => $line->id,
-                    'product_id' => $product->id,
-                    'unit_id' => $line->unit_id,
-                    'batch_id' => $entry['batch_id'],
-                    'stock_dimension_id' => $dimension->id,
-                    'qty_received' => $quantity,
-                ]);
-                $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
-                if (!$balance) {
-                    $balance = StockBalance::query()->create([
+                foreach ($entry['units'] as $unit) {
+                    /** @var \\App\\Models\\StockDimension $dimension */
+                    $dimension = $unit['dimension'];
+                    $quantity = $unit['quantity'];
+                    $receiptItem = GoodsReceiptItem::query()->create([
+                        'goods_receipt_id' => $receipt->id,
+                        'purchase_order_item_id' => $line->id,
+                        'product_id' => $product->id,
+                        'unit_id' => $line->unit_id,
+                        'batch_id' => $unit['batch_id'],
+                        'stock_dimension_id' => $dimension->id,
+                        'qty_received' => $quantity,
+                    ]);
+                    $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
+                    if (!$balance) {
+                        $balance = StockBalance::query()->create([
+                            'stock_dimension_id' => $dimension->id,
+                            'warehouse_id' => $warehouse->id,
+                            'product_id' => $product->id,
+                            'variant_id' => null,
+                            'variant_key' => 0,
+                            'on_hand' => '0.000000',
+                        ]);
+                    }
+                    $balance->increment('on_hand', $quantity);
+
+                    if ($unit['serial_id'] !== null) {
+                        DB::table('serial_numbers')->where('id', $unit['serial_id'])->update([
+                            'current_stock_dimension_id' => $dimension->id,
+                            'updated_by' => $request->user()->id,
+                            'updated_at' => now(),
+                        ]);
+                    }
+
+                    $eventId = (string) Str::uuid();
+                    StockLedger::query()->create([
+                        'event_id' => $eventId,
+                        'transaction_uuid' => $eventId,
+                        'branch_id' => $order->branch_id,
                         'stock_dimension_id' => $dimension->id,
                         'warehouse_id' => $warehouse->id,
                         'product_id' => $product->id,
                         'variant_id' => null,
-                        'variant_key' => 0,
-                        'on_hand' => '0.000000',
+                        'movement_type' => 'goods_receipt',
+                        'quantity_delta' => $quantity,
+                        'qty_in' => $quantity,
+                        'qty_out' => '0.000000',
+                        'source_type' => 'goods_receipt',
+                        'source_id' => $receipt->id,
+                        'source_line_id' => $receiptItem->id,
+                        'source_reference' => $receipt->document_no,
+                        'reason' => 'Penerimaan dari Purchase Order '.$order->document_no,
+                        'created_by' => $request->user()->id,
+                        'occurred_at' => $data['received_at'],
+                        'transaction_date' => $data['received_at'],
+                        'posted_at' => now(),
                     ]);
                 }
-                $balance->increment('on_hand', $quantity);
-
-                $eventId = (string) Str::uuid();
-                StockLedger::query()->create([
-                    'event_id' => $eventId,
-                    'transaction_uuid' => $eventId,
-                    'branch_id' => $order->branch_id,
-                    'stock_dimension_id' => $dimension->id,
-                    'warehouse_id' => $warehouse->id,
-                    'product_id' => $product->id,
-                    'variant_id' => null,
-                    'movement_type' => 'goods_receipt',
-                    'quantity_delta' => $quantity,
-                    'qty_in' => $quantity,
-                    'qty_out' => '0.000000',
-                    'source_type' => 'goods_receipt',
-                    'source_id' => $receipt->id,
-                    'source_line_id' => $receiptItem->id,
-                    'source_reference' => $receipt->document_no,
-                    'reason' => 'Penerimaan dari Purchase Order '.$order->document_no,
-                    'created_by' => $request->user()->id,
-                    'occurred_at' => $data['received_at'],
-                    'transaction_date' => $data['received_at'],
-                    'posted_at' => now(),
-                ]);
             }
 
             $order->load('items');
