@@ -81,6 +81,8 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
   const reservedTotal = balances.reduce((sum, row) => sum + Number(row.reserved_quantity ?? 0), 0)
   const availableTotal = balances.reduce((sum, row) => sum + Number(row.available_quantity ?? 0), 0)
   const inTransitTotal = balances.reduce((sum, row) => sum + Number(row.qty_in_transit ?? 0), 0)
+  const quarantineTotal = balances.reduce((sum, row) => sum + Number(row.qty_quarantine ?? 0), 0)
+  const damagedTotal = balances.reduce((sum, row) => sum + Number(row.qty_damaged ?? 0), 0)
 
   return <section className="workspace-card inventory-workspace">
     <div className="workspace-toolbar"><div><h2>Persediaan</h2><p>Pantau saldo fisik, reservation aktif, ketersediaan, dan histori pergerakan stok.</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button></div>
@@ -88,10 +90,29 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canView ? <p className="empty-table">Akun tidak memiliki izin melihat persediaan.</p> : <>
       <div className="inventory-toolbar"><label>Filter gudang<select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setBalancePage(1); setLedgerPage(1) }}><option value="">Semua gudang yang dapat diakses</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label><span className="inventory-count">Saldo dan ledger dipaginasi oleh server (50 baris per halaman).</span></div>
-      <div className="inventory-kpis"><article><span>On-hand · halaman ini</span><strong>{number(balanceTotal)}</strong></article><article><span>Reserved · halaman ini</span><strong>{number(reservedTotal)}</strong></article><article><span>Available · halaman ini</span><strong>{number(availableTotal)}</strong></article><article><span>In-transit · halaman ini</span><strong>{number(inTransitTotal)}</strong></article></div>
-      <div className="inventory-section"><h3>Saldo Persediaan</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Varian</th><th>On-hand</th><th>Reserved</th><th>Available</th><th>In-transit</th></tr></thead><tbody>
-        {balances.map(row => <tr key={row.id}><td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td><td>{String(((row.product as Row | undefined)?.code ?? '—'))} — {String(((row.product as Row | undefined)?.name ?? ''))}</td><td>{String(((row.variant as Row | undefined)?.sku ?? '—'))}</td><td>{number(row.on_hand)}</td><td>{number(row.reserved_quantity)}</td><td><strong>{number(row.available_quantity)}</strong></td><td>{number(row.qty_in_transit)}</td></tr>)}
-        {!balances.length && !loading && <tr><td colSpan={7}>Belum ada saldo persediaan untuk filter ini.</td></tr>}
+      <div className="inventory-kpis"><article><span>On-hand · halaman ini</span><strong>{number(balanceTotal)}</strong></article><article><span>Reserved · halaman ini</span><strong>{number(reservedTotal)}</strong></article><article><span>Available · halaman ini</span><strong>{number(availableTotal)}</strong></article><article><span>In-transit · halaman ini</span><strong>{number(inTransitTotal)}</strong></article><article><span>Quarantine · halaman ini</span><strong>{number(quarantineTotal)}</strong></article><article><span>Damaged · halaman ini</span><strong>{number(damagedTotal)}</strong></article></div>
+      <div className="inventory-section"><h3>Saldo Persediaan</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Varian</th><th>Lokasi</th><th>Batch</th><th>Serial</th><th>On-hand</th><th>Reserved</th><th>Quarantine</th><th>Damaged</th><th>Available</th><th>In-transit</th></tr></thead><tbody>
+        {balances.map(row => {
+          const dimension = row.dimension as Row | undefined
+          const location = dimension?.location as Row | undefined
+          const batch = dimension?.batch as Row | undefined
+          const serial = dimension?.serial as Row | undefined
+          return <tr key={row.id}>
+            <td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td>
+            <td>{String(((row.product as Row | undefined)?.code ?? '—'))} — {String(((row.product as Row | undefined)?.name ?? ''))}</td>
+            <td>{String(((row.variant as Row | undefined)?.sku ?? '—'))}</td>
+            <td>{String(location?.code ?? '—')}</td>
+            <td>{String(batch?.batch_no ?? '—')}</td>
+            <td>{String(serial?.serial_no ?? '—')}</td>
+            <td>{number(row.on_hand)}</td>
+            <td>{number(row.reserved_quantity)}</td>
+            <td>{number(row.qty_quarantine)}</td>
+            <td>{number(row.qty_damaged)}</td>
+            <td><strong>{number(row.available_quantity)}</strong></td>
+            <td>{number(row.qty_in_transit)}</td>
+          </tr>
+        })}
+        {!balances.length && !loading && <tr><td colSpan={12}>Belum ada saldo persediaan untuk filter ini.</td></tr>}
       </tbody></table></div><div className="inventory-pagination"><span>{balanceMeta.pagination?.total ?? 0} saldo</span><button className="secondary-button" disabled={balancePage <= 1 || loading} onClick={() => setBalancePage(page => page - 1)}>Sebelumnya</button><span>Halaman {balanceMeta.pagination?.current_page ?? 1} / {balanceMeta.pagination?.last_page ?? 1}</span><button className="secondary-button" disabled={balancePage >= (balanceMeta.pagination?.last_page ?? 1) || loading} onClick={() => setBalancePage(page => page + 1)}>Berikutnya</button></div></div>
       {canManage && <form className="inventory-adjustment" onSubmit={submitAdjustment}><div><h3>Penyesuaian Stok Manual</h3><p>Pengeluaran manual hanya dapat menggunakan kuantitas available; reservation aktif tetap terlindungi.</p></div>
         <label>Gudang<select required value={adjustment.warehouse_id} onChange={event => setAdjustment(value => ({ ...value, warehouse_id: event.target.value }))}><option value="">Pilih gudang</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
@@ -100,13 +121,13 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
         <label>Arah<select value={adjustment.direction} onChange={event => setAdjustment(value => ({ ...value, direction: event.target.value }))}><option value="in">Masuk</option><option value="out">Keluar</option></select></label>
         <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={adjustment.quantity} onChange={event => setAdjustment(value => ({ ...value, quantity: event.target.value }))}/></label>
         <label className="inventory-reason">Alasan<input required minLength={3} maxLength={500} value={adjustment.reason} onChange={event => setAdjustment(value => ({ ...value, reason: event.target.value }))}/></label>
-        <button className="primary-button" disabled={busy}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
+        <button className="primary-button" disabled={busy || Boolean(selectedProduct && selectedProduct.tracking_type !== 'none')}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
         {selectedProduct && selectedProduct.tracking_type !== 'none' && <p className="form-error">Produk dengan batch/serial tracking belum didukung oleh endpoint penyesuaian ini.</p>}
       </form>}
       <StockTransferPanel user={user} />
-      <div className="inventory-section"><h3>Stock Ledger</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Waktu</th><th>Gudang</th><th>Produk</th><th>Jenis</th><th>Perubahan</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>
-        {ledger.map(row => <tr key={row.id}><td>{String(row.occurred_at ?? '—')}</td><td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td><td>{String(((row.product as Row | undefined)?.code ?? '—'))}</td><td>{String(row.movement_type ?? '—')}</td><td>{number(row.quantity_delta)}</td><td>{String(row.source_reference ?? row.source_type ?? '—')}</td><td>{String(row.reason ?? '—')}</td></tr>)}
-        {!ledger.length && !loading && <tr><td colSpan={7}>Belum ada pergerakan stok.</td></tr>}
+      <div className="inventory-section"><h3>Stock Ledger</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Waktu</th><th>Gudang</th><th>Produk</th><th>Jenis</th><th>Qty In</th><th>Qty Out</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>
+        {ledger.map(row => <tr key={row.id}><td>{String(row.transaction_date ?? row.occurred_at ?? '—')}</td><td>{String(((row.warehouse as Row | undefined)?.code ?? '—'))}</td><td>{String(((row.product as Row | undefined)?.code ?? '—'))}</td><td>{String(row.movement_type ?? '—')}</td><td>{number(row.qty_in)}</td><td>{number(row.qty_out)}</td><td>{String(row.source_reference ?? row.source_type ?? '—')}</td><td>{String(row.reason ?? '—')}</td></tr>)}
+        {!ledger.length && !loading && <tr><td colSpan={8}>Belum ada pergerakan stok.</td></tr>}
       </tbody></table></div><div className="inventory-pagination"><span>{ledgerMeta.pagination?.total ?? 0} pergerakan</span><button className="secondary-button" disabled={ledgerPage <= 1 || loading} onClick={() => setLedgerPage(page => page - 1)}>Sebelumnya</button><span>Halaman {ledgerMeta.pagination?.current_page ?? 1} / {ledgerMeta.pagination?.last_page ?? 1}</span><button className="secondary-button" disabled={ledgerPage >= (ledgerMeta.pagination?.last_page ?? 1) || loading} onClick={() => setLedgerPage(page => page + 1)}>Berikutnya</button></div></div>
     </>}
     {loading && <p className="loading-note">Memuat saldo dan Stock Ledger...</p>}
