@@ -88,12 +88,18 @@ class InventoryController extends Controller
                 }
             }
 
-            $balance = StockBalance::query()->where('warehouse_id', $warehouse->id)
-                ->where('product_id', $product->id)->where('variant_key', $variantId ?? 0)
+            $dimension = app(StockDimensionService::class)->getOrCreate(
+                $warehouse,
+                $product->id,
+                $variantId,
+                (int) $request->user()->id,
+            );
+            $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)
                 ->lockForUpdate()->first();
 
             if (!$balance) {
                 $balance = StockBalance::query()->create([
+                    'stock_dimension_id' => $dimension->id,
                     'warehouse_id' => $warehouse->id,
                     'product_id' => $product->id,
                     'variant_id' => $variantId,
@@ -116,18 +122,27 @@ class InventoryController extends Controller
                 $delta = $quantity;
             }
 
+            $eventId = (string) Str::uuid();
+            $occurredAt = $data['occurred_at'] ?? now();
             return StockLedger::query()->create([
-                'event_id' => (string) Str::uuid(),
+                'event_id' => $eventId,
+                'transaction_uuid' => $eventId,
+                'branch_id' => $warehouse->branch_id,
+                'stock_dimension_id' => $dimension->id,
                 'warehouse_id' => $warehouse->id,
                 'product_id' => $product->id,
                 'variant_id' => $variantId,
                 'movement_type' => $movementType,
                 'quantity_delta' => $delta,
+                'qty_in' => $data['direction'] === 'in' ? $quantity : '0.000000',
+                'qty_out' => $data['direction'] === 'out' ? $quantity : '0.000000',
                 'source_type' => 'manual_adjustment',
                 'source_reference' => $data['source_reference'] ?? null,
                 'reason' => $data['reason'],
                 'created_by' => $request->user()->id,
-                'occurred_at' => $data['occurred_at'] ?? now(),
+                'occurred_at' => $occurredAt,
+                'transaction_date' => $occurredAt,
+                'posted_at' => now(),
             ]);
         }, 3);
 
