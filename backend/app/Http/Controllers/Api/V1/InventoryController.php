@@ -53,6 +53,53 @@ class InventoryController extends Controller
         return $this->success($query->latest('id')->paginate(50));
     }
 
+    public function reconciliation(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.view');
+
+        $ledgerTotals = DB::table('stock_ledger')
+            ->select('stock_dimension_id')
+            ->selectRaw('SUM(qty_in - qty_out) AS ledger_quantity')
+            ->groupBy('stock_dimension_id');
+
+        $query = DB::table('stock_dimensions as dimensions')
+            ->leftJoin('stock_balances as balances', 'balances.stock_dimension_id', '=', 'dimensions.id')
+            ->leftJoinSub($ledgerTotals, 'ledger_totals', function ($join): void {
+                $join->on('ledger_totals.stock_dimension_id', '=', 'dimensions.id');
+            })
+            ->join('warehouses', 'warehouses.id', '=', 'dimensions.warehouse_id')
+            ->join('products', 'products.id', '=', 'dimensions.product_id')
+            ->whereIn('dimensions.warehouse_id', Warehouse::query()->visibleTo($request->user())->select('id'))
+            ->select([
+                'dimensions.id as stock_dimension_id',
+                'dimensions.branch_id',
+                'dimensions.warehouse_id',
+                'warehouses.code as warehouse_code',
+                'warehouses.name as warehouse_name',
+                'dimensions.product_id',
+                'products.code as product_code',
+                'products.name as product_name',
+                'dimensions.variant_id',
+                'dimensions.location_id',
+                'dimensions.batch_id',
+                'dimensions.serial_id',
+                'balances.id as stock_balance_id',
+            ])
+            ->selectRaw('COALESCE(balances.on_hand, 0) AS on_hand')
+            ->selectRaw('COALESCE(ledger_totals.ledger_quantity, 0) AS ledger_quantity')
+            ->selectRaw('COALESCE(balances.on_hand, 0) - COALESCE(ledger_totals.ledger_quantity, 0) AS discrepancy')
+            ->whereRaw('COALESCE(balances.on_hand, 0) <> COALESCE(ledger_totals.ledger_quantity, 0)');
+
+        if ($request->filled('warehouse_id')) {
+            $query->where('dimensions.warehouse_id', $request->integer('warehouse_id'));
+        }
+        if ($request->filled('product_id')) {
+            $query->where('dimensions.product_id', $request->integer('product_id'));
+        }
+
+        return $this->success($query->orderBy('dimensions.warehouse_id')->orderBy('dimensions.product_id')->orderBy('dimensions.id')->paginate(50));
+    }
+
     public function adjust(Request $request): JsonResponse
     {
         Gate::authorize('inventory.stock.manage');
