@@ -14,7 +14,6 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\SupplierGroup;
-use App\Models\ThreeWayMatchAllocation;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -89,7 +88,7 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             'warehouse_id' => $warehouse->id,
             'received_at' => '2026-12-12',
             'status' => $overrides['gr_status'] ?? 'posted',
-            'created_by' => 1,
+            'created_by' => $actor->id,
         ]);
         $grItem = GoodsReceiptItem::query()->create([
             'goods_receipt_id' => $receipt->id,
