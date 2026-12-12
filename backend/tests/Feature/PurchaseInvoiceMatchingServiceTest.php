@@ -149,6 +149,8 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             '60.0000',
         );
         self::assertSame('0.600000', $second->matched_qty);
+        self::assertCount(2, $scenario['invoice']->matchAllocations()->get());
+        self::assertEqualsCanonicalizing([$first->id, $second->id], $scenario['invoice']->matchAllocations()->pluck('three_way_match_allocations.id')->all());
 
         $this->expectException(ValidationException::class);
         $service->allocate(
@@ -373,6 +375,7 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
         self::assertSame('PRICE_VARIANCE', $dispute->reason_code);
         self::assertSame('open', $dispute->status);
         self::assertSame(['note' => 'Supplier invoice price requires review.'], $dispute->variance_detail);
+        self::assertSame($dispute->id, $scenario['invoice']->matchDisputes()->firstOrFail()->id);
     }
 
     public function test_matching_service_rejects_dispute_allocation_from_another_invoice(): void
