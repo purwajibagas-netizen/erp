@@ -27,13 +27,14 @@ class DeliveryOrderApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000'): StockBalance
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000', ?int $batchId = null): StockBalance
     {
         $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
             $warehouse,
             (int) $product->id,
             null,
             $actorId,
+            batchId: $batchId,
         );
 
         return StockBalance::query()->create([
@@ -128,24 +129,8 @@ class DeliveryOrderApiTest extends TestCase
             ])->assertCreated();
         $orderId = (int) $orderResponse->json('data.sales_order.id');
         $lineId = (int) SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
-        $balance = $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '2.000000', '0.000000');
-        $dimension = \App\Models\StockDimension::query()->where('id', $balance->stock_dimension_id)->firstOrFail();
-        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
-            $refs['warehouse'],
-            (int) $refs['product']->id,
-            null,
-            (int) $refs['user']->id,
-            batchId: (int) $batch->id,
-        );
-        $balance->delete();
-        $balance = StockBalance::query()->create([
-            'stock_dimension_id' => $dimension->id,
-            'warehouse_id' => $refs['warehouse']->id,
-            'product_id' => $refs['product']->id,
-            'variant_id' => null,
-            'variant_key' => 0,
-            'on_hand' => '2.000000',
-        ]);
+        $balance = $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '2.000000', '0.000000', $batch->id);
+        $dimension = \App\Models\StockDimension::query()->findOrFail($balance->stock_dimension_id);
 
         $reservation = $this->withHeader('Idempotency-Key', 'do-batch-reserve-001')
             ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
