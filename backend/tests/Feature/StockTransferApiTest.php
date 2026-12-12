@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Role;
+use App\Models\SerialNumber;
 use App\Models\StockBalance;
 use App\Models\Unit;
 use App\Models\User;
@@ -61,6 +62,71 @@ class StockTransferApiTest extends TestCase
         ]);
         $user->warehouseAccess()->attach([$source->id, $destination->id]);
         return compact('user', 'source', 'destination', 'product');
+    }
+
+
+    public function test_serial_transfer_clears_source_dimension_during_transit_and_sets_destination_on_receipt(): void
+    {
+        $refs = $this->setupActor();
+        $refs['product']->update(['tracking_type' => 'serial']);
+        $serial = SerialNumber::query()->create([
+            'product_id' => $refs['product']->id,
+            'serial_no' => 'TR-SERIAL-001',
+        ]);
+        $sourceDimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $refs['source'],
+            (int) $refs['product']->id,
+            null,
+            (int) $refs['user']->id,
+            serialId: (int) $serial->id,
+        );
+        $serial->update(['current_stock_dimension_id' => $sourceDimension->id]);
+        StockBalance::query()->create([
+            'stock_dimension_id' => $sourceDimension->id,
+            'warehouse_id' => $refs['source']->id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => '1.000000',
+        ]);
+
+        $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'transfer-serial-create-001')
+            ->postJson('/api/v1/inventory/transfers', [
+                'source_warehouse_id' => $refs['source']->id,
+                'destination_warehouse_id' => $refs['destination']->id,
+                'items' => [[
+                    'product_id' => $refs['product']->id,
+                    'serial_id' => $serial->id,
+                    'quantity' => '1.000000',
+                ]],
+            ])->assertCreated();
+        $transferId = (int) \App\Models\StockTransfer::query()->value('id');
+
+        $this->withHeader('Idempotency-Key', 'transfer-serial-dispatch-001')
+            ->postJson("/api/v1/inventory/transfers/{$transferId}/dispatch")
+            ->assertOk();
+        $this->assertDatabaseHas('serial_numbers', ['id' => $serial->id, 'current_stock_dimension_id' => null]);
+        $this->assertDatabaseHas('stock_balances', [
+            'stock_dimension_id' => $sourceDimension->id,
+            'on_hand' => '0.000000',
+            'qty_in_transit' => '1.000000',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'transfer-serial-receive-001')
+            ->postJson("/api/v1/inventory/transfers/{$transferId}/receive")
+            ->assertOk();
+        $destinationDimensionId = (int) \App\Models\StockDimension::query()
+            ->where('warehouse_id', $refs['destination']->id)
+            ->where('serial_id', $serial->id)
+            ->value('id');
+        $this->assertGreaterThan(0, $destinationDimensionId);
+        $this->assertDatabaseHas('serial_numbers', ['id' => $serial->id, 'current_stock_dimension_id' => $destinationDimensionId]);
+        $this->assertDatabaseHas('stock_balances', [
+            'stock_dimension_id' => $destinationDimensionId,
+            'on_hand' => '1.000000',
+            'qty_in_transit' => '0.000000',
+        ]);
+        $this->assertDatabaseCount('stock_ledger', 2);
     }
 
     public function test_dispatch_moves_stock_to_in_transit_and_receipt_adds_destination_stock(): void
