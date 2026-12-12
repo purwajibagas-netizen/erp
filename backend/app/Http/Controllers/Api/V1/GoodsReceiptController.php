@@ -101,7 +101,7 @@ class GoodsReceiptController extends Controller
                         $hasBeenDelivered = DB::table('stock_ledger')
                             ->join('stock_dimensions', 'stock_dimensions.id', '=', 'stock_ledger.stock_dimension_id')
                             ->where('stock_dimensions.serial_id', $serial->id)
-                            ->where('stock_ledger.movement_type', 'delivery_out')
+                            ->whereIn('stock_ledger.movement_type', ['delivery_out', 'transfer_dispatch'])
                             ->exists();
                         if ((int) $serial->product_id !== (int) $product->id || $serial->current_stock_dimension_id !== null || $hasBeenDelivered) {
                             throw ValidationException::withMessages(['items' => 'Serial number harus milik produk, belum berada di stok, dan belum pernah dikeluarkan melalui Delivery Order.']);
