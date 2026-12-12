@@ -401,3 +401,11 @@ Every source submodule above must eventually be split into independently traceab
 - Applied directly to `feature/core-organization-foundation` (PR #1 branch), commit `d9ef0a60404c7406adb06af3cdead8e479553551015743ae47e80d728b0afe9b`.
 - No production application behavior, schema, API contract, or business rule changed.
 - Verification: pending CI for this branch head. Do not mark concurrent HTTP idempotency acceptance as passed until MariaDB executes the test successfully.
+
+### Stock dimension and ledger traceability update
+- Added canonical stock dimensions for branch, warehouse, product, variant, location, batch, and serial identity, with deterministic canonical-key lookup.
+- Enforced product tracking constraints in the dimension resolver: non-tracked products cannot carry batch/serial identifiers; batch-tracked products require a valid active batch; serial-tracked products require a valid available/in-stock serial and inherit its batch when present. Variant, location, batch, serial, and product ownership are validated.
+- Linked Stock Ledger movements from Goods Receipt, Delivery Order, and both Stock Transfer legs to their source document and source line via `source_id` and `source_line_id`; added a dedicated source-document index without reusing the legacy `stock_ledger_source_idx` name.
+- Updated Inventory feature fixtures to create balances through the canonical dimension service and added batch/serial dimension regression coverage.
+- Migration rollback now removes foreign keys and dependent indexes in a deliberate order so SQLite and MariaDB can reverse the schema safely.
+- Verification: latest CI run `48905352644`: Laravel 13 tests passed and React/TypeScript checks passed; MariaDB 10.11 still running. Keep MariaDB-specific acceptance pending until that job completes successfully.
