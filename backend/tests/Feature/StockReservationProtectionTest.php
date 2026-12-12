@@ -19,6 +19,28 @@ class StockReservationProtectionTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000', string $inTransit = '0.000000'): StockBalance
+    {
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+            'qty_in_transit' => $inTransit,
+        ]);
+    }
+
+
     public function test_manual_issue_cannot_reduce_on_hand_below_reserved_quantity(): void
     {
         $user = User::create(['name' => 'Stock Manager', 'email' => 'stock-manager@example.test', 'password' => 'StrongPassword!123']);
@@ -37,10 +59,7 @@ class StockReservationProtectionTest extends TestCase
             'tracking_type' => 'none', 'is_stock_item' => true, 'is_purchasable' => true, 'is_sellable' => true,
         ]);
         $user->warehouseAccess()->attach($warehouse);
-        $balance = StockBalance::query()->create([
-            'warehouse_id' => $warehouse->id, 'product_id' => $product->id,
-            'variant_key' => 0, 'on_hand' => '5.000000', 'reserved_quantity' => '5.000000',
-        ]);
+        $balance = $this->createStockBalance($warehouse, $product, $user->id, '5.000000', '5.000000');
 
         $this->actingAs($user, 'web')
             ->withHeader('Idempotency-Key', 'reserved-stock-issue-001')
