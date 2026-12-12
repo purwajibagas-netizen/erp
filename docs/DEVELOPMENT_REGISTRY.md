@@ -432,3 +432,11 @@ Every source submodule above must eventually be split into independently traceab
 - Initial PR CI exposed a malformed route declaration in `backend/routes/api.php` (escaped newline characters and missing controller import). The route declaration and import have since been corrected in subsequent branch commits.
 - The COA list response and feature assertion were aligned to the existing API pagination envelope (`data` items plus `meta.pagination`).
 - React lint/build passed in the initial CI run. Laravel 13 stopped during Composer's `artisan package:discover` because of the route parse error; the feature test suite did not execute in that job. A fresh CI result on the corrected head is still required.
+
+
+#### Frontend slice — CHG-ACC-001
+
+- Added `frontend/src/features/accounting/AccountingWorkspace.tsx` and feature export.
+- Connected the Keuangan navigation page to the COA workspace. The workspace checks `accounting.coa.view` and `accounting.coa.manage`, loads the paginated API, and supports create/update with parent selection.
+- This does not implement journal entry, posting, accounting mapping, GL, or financial statements.
+- Browser/E2E acceptance and a fresh CI run on the corrected branch head remain pending.
