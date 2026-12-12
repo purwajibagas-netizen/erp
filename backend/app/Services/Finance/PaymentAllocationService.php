@@ -15,6 +15,8 @@ class PaymentAllocationService
 {
     public function allocateCustomerReceipt(int $receiptId, int $invoiceId, string $amount): CustomerReceiptAllocation
     {
+        $this->assertAmount($amount);
+
         return DB::transaction(function () use ($receiptId, $invoiceId, $amount): CustomerReceiptAllocation {
             $receipt = CustomerReceipt::query()->lockForUpdate()->findOrFail($receiptId);
             $invoice = SalesInvoice::query()->lockForUpdate()->findOrFail($invoiceId);
@@ -27,7 +29,6 @@ class PaymentAllocationService
                 throw ValidationException::withMessages(['invoice_id' => ['Customer dan mata uang receipt harus sama dengan Sales Invoice.']]);
             }
 
-            $this->assertAmount($amount);
             $receiptAllocated = (string) CustomerReceiptAllocation::query()->where('customer_receipt_id', $receipt->id)->sum('allocated_amount');
             $invoiceAllocated = (string) CustomerReceiptAllocation::query()->where('sales_invoice_id', $invoice->id)->sum('allocated_amount');
             $receiptAvailable = bcsub((string) $receipt->amount, $receiptAllocated, 4);
@@ -60,6 +61,8 @@ class PaymentAllocationService
 
     public function allocateSupplierPayment(int $paymentId, int $invoiceId, string $amount): SupplierPaymentAllocation
     {
+        $this->assertAmount($amount);
+
         return DB::transaction(function () use ($paymentId, $invoiceId, $amount): SupplierPaymentAllocation {
             $payment = SupplierPayment::query()->lockForUpdate()->findOrFail($paymentId);
             $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoiceId);
@@ -105,8 +108,8 @@ class PaymentAllocationService
 
     private function assertAmount(string $amount): void
     {
-        if (bccomp($amount, '0.0000', 4) <= 0) {
-            throw ValidationException::withMessages(['allocated_amount' => ['Nilai alokasi harus lebih besar dari nol.']]);
+        if (!preg_match('/^\\d{1,16}(?:\\.\\d{1,4})?$/', $amount) || bccomp($amount, '0.0000', 4) <= 0) {
+            throw ValidationException::withMessages(['allocated_amount' => ['Nilai alokasi harus berupa angka positif dengan maksimal 16 digit integer dan 4 digit desimal.']]);
         }
     }
 }
