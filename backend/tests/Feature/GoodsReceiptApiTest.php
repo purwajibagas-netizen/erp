@@ -215,7 +215,8 @@ class GoodsReceiptApiTest extends TestCase
             ])->assertCreated()->assertJsonPath('data.goods_receipt.status', 'posted');
 
         $this->assertDatabaseHas('purchase_order_items', ['id' => $line->id, 'qty_received' => '2.000000']);
-        $this->assertDatabaseCount('goods_receipt_items', 2);
+        $this->assertDatabaseCount('goods_receipt_items', 1);
+        $this->assertDatabaseCount('goods_receipt_item_serials', 2);
         $this->assertDatabaseCount('stock_dimensions', 2);
         $this->assertDatabaseCount('stock_ledger', 2);
         $this->assertDatabaseCount('stock_balances', 2);
