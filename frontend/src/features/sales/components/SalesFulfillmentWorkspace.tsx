@@ -30,6 +30,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [serialSelection, setSerialSelection] = useState<Record<string, string>>({})
   const [serialsByProduct, setSerialsByProduct] = useState<Record<string, Row[]>>({})
+  const [serialDoSelection, setSerialDoSelection] = useState<Record<string, string[]>>({})
   const [serialRefresh, setSerialRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -93,6 +94,17 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     return Math.max(0, outstanding - allocatedToDrafts)
   }
 
+  const availableSerialReservations = (line: OrderLine) => activeReservations.filter(reservation => {
+    if (Number(reservation.source_line_id) !== Number(line.id) || Number(reservation.warehouse_id) !== Number(selectedWarehouseId)) return false
+    const dimension = reservation.dimension as Row | undefined
+    if (!dimension?.serial) return false
+    const allocated = deliveryOrders.filter(order => order.status === 'draft' && Number(order.warehouse_id) === Number(selectedWarehouseId))
+      .flatMap(order => order.items ?? [])
+      .filter(item => Number(item.stock_reservation_id) === Number(reservation.id))
+      .reduce((sum, item) => sum + Number(item.qty ?? 0), 0)
+    return Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0) - allocated > 0
+  })
+
   async function runCommand(key: string, path: string, body: Record<string, unknown>) {
     const signature = JSON.stringify({ path, body })
     if (!pending.current[key] || pending.current[key].startsWith('sig:') && pending.current[key] !== 'sig:' + signature) pending.current[key] = 'sig:' + signature + ':' + crypto.randomUUID()
@@ -130,11 +142,18 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
 
   async function createDeliveryOrder() {
     if (!selectedOrder || !selectedWarehouseId) return
-    const items = (selectedOrder.items ?? []).map(line => ({
-      sales_order_item_id: line.id,
-      qty: quantities['do-' + line.id] || String(remainingReserved(line)),
-    })).filter(item => Number(item.qty) > 0)
-    if (!items.length) { setError('Isi kuantitas DO untuk minimal satu baris yang memiliki reservation aktif.'); return }
+    const items = (selectedOrder.items ?? []).flatMap(line => {
+      if ((line.product as Row | undefined)?.tracking_type === 'serial') {
+        return (serialDoSelection[String(line.id)] ?? []).map(reservationId => ({
+          sales_order_item_id: line.id,
+          stock_reservation_id: Number(reservationId),
+          qty: '1.000000',
+        }))
+      }
+      const item = { sales_order_item_id: line.id, qty: quantities['do-' + line.id] || String(remainingReserved(line)) }
+      return Number(item.qty) > 0 ? [item] : []
+    })
+    if (!items.length) { setError('Pilih reservation serial atau isi kuantitas DO untuk minimal satu baris.'); return }
     await runCommand('do-create-' + selectedOrderId, '/api/v1/sales/delivery-orders', {
       sales_order_id: Number(selectedOrderId), warehouse_id: Number(selectedWarehouseId), delivery_date: deliveryDate, items,
     })
@@ -167,7 +186,9 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
         {activeReservations.filter(r => Number(r.warehouse_id) === Number(selectedWarehouseId)).length === 0 && <tr><td colSpan={7}>Belum ada reservation aktif untuk gudang ini.</td></tr>}
       </tbody></table></div></>}
       {canManageDelivery && <div className="do-create-panel"><h3>Buat Delivery Order draft</h3><label>Tanggal pengiriman<input type="date" required value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)}/></label><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Sisa reservation gudang ini</th><th>Qty DO</th></tr></thead><tbody>
-        {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}</td><td>{qty(remainingReserved(line))}</td><td><input aria-label={'Kuantitas DO baris ' + line.id} className="fulfillment-qty" type="number" min="0" max={remainingReserved(line)} step="0.000001" value={quantities['do-' + line.id] ?? ''} onChange={event => setQuantities(value => ({ ...value, ['do-' + line.id]: event.target.value }))} placeholder="0"/></td></tr>)}
+        {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}</td><td>{qty(remainingReserved(line))}</td><td>{(line.product as Row | undefined)?.tracking_type === 'serial'
+          ? <select multiple size={3} aria-label={'Reservation serial DO baris ' + line.id} className="fulfillment-qty" value={serialDoSelection[String(line.id)] ?? []} onChange={event => setSerialDoSelection(value => ({ ...value, [String(line.id)]: Array.from(event.currentTarget.selectedOptions).map(option => option.value) }))}>{availableSerialReservations(line).map(reservation => <option key={reservation.id} value={String(reservation.id)}>{String((((reservation.dimension as Row).serial as Row).serial_no) ?? reservation.id)}</option>)}</select>
+          : <input aria-label={'Kuantitas DO baris ' + line.id} className="fulfillment-qty" type="number" min="0" max={remainingReserved(line)} step="0.000001" value={quantities['do-' + line.id] ?? ''} onChange={event => setQuantities(value => ({ ...value, ['do-' + line.id]: event.target.value }))} placeholder="0"/>}</td></tr>)}
       </tbody></table></div><button className="primary-button" type="button" disabled={busy} onClick={() => void createDeliveryOrder()}>Simpan DO draft</button></div>}
     </div>}
     {canViewDelivery && <div className="fulfillment-section"><h3>Daftar Delivery Order</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor DO</th><th>Sales Order</th><th>Gudang</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
