@@ -16,7 +16,7 @@ class StockReservationController extends Controller
     {
         Gate::authorize('inventory.stock.view');
         $query = StockReservation::query()
-            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'dimension.batch:id,product_id,batch_no,expiry_date', 'dimension.serial:id,product_id,serial_no'])
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'dimension.batch:id,product_id,batch_no,expiry_date', 'dimension.serial:id,product_id,serial_no', 'dimension.serial:id,product_id,serial_no'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('sales_order_id')) {
