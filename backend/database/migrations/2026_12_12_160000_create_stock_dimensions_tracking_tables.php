@@ -245,12 +245,22 @@ return new class extends Migration
         });
 
         Schema::dropIfExists('goods_receipt_item_serials');
-        Schema::table('goods_receipt_items', function (Blueprint $table): void {
-            $table->dropIndex('goods_receipt_items_stock_dimension_idx');
-            $table->dropConstrainedForeignId('stock_dimension_id');
-            $table->dropConstrainedForeignId('serial_id');
-            $table->dropConstrainedForeignId('batch_id');
-        });
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('goods_receipt_items', function (Blueprint $table): void {
+                $table->dropIndex('goods_receipt_items_stock_dimension_idx');
+                $table->dropConstrainedForeignId('stock_dimension_id');
+                $table->dropConstrainedForeignId('serial_id');
+                $table->dropConstrainedForeignId('batch_id');
+            });
+        } else {
+            Schema::table('goods_receipt_items', function (Blueprint $table): void {
+                $table->dropForeign(['stock_dimension_id']);
+                $table->dropForeign(['serial_id']);
+                $table->dropForeign(['batch_id']);
+                $table->dropIndex('goods_receipt_items_stock_dimension_idx');
+                $table->dropColumn(['stock_dimension_id', 'serial_id', 'batch_id']);
+            });
+        }
 
         Schema::table('stock_reservations', function (Blueprint $table): void {
             $table->dropUnique('stock_reservation_source_stock_dimension_unique');
