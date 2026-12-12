@@ -510,3 +510,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added feature tests for posted-only results, opening balance aggregation, period totals and authorization.
 - No Trial Balance, financial statements, period close, currency conversion or frontend ledger screen is included.
 - Tests prepared but not run, per project instruction.
+
+
+### CHG-ACC-003 — General Ledger frontend completion
+- Integrated General Ledger into the existing Accounting workspace with permission-aware access, account selector/ID fallback, date and branch filters, summary totals, journal detail table, refresh and pagination.
+- Added responsive styling for ledger summaries and numeric columns.
+- Backend feature tests are prepared but not run. Frontend package has no configured test runner; browser acceptance remains pending.
+- Trial Balance, financial statements, period close, FX and exports remain outside this change.
