@@ -22,6 +22,27 @@ class StockReservationApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000'): StockBalance
+    {
+        $dimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+        ]);
+    }
+
+
     private function setupReferences(): array
     {
         $branch = Branch::create(['code' => 'RSV', 'name' => 'Reservation Branch']);
@@ -74,10 +95,7 @@ class StockReservationApiTest extends TestCase
         $this->actingAs($refs['user'], 'web');
         $orderId = $this->createSalesOrder($refs);
         $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
-        $balance = StockBalance::query()->create([
-            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
-        ]);
+        $balance = $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '10.000000');
 
         $reserved = $this->withHeader('Idempotency-Key', 'reservation-create-0001')->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
             'sales_order_item_id' => $lineId,
@@ -105,10 +123,7 @@ class StockReservationApiTest extends TestCase
         $this->actingAs($refs['user'], 'web');
         $orderId = $this->createSalesOrder($refs);
         $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
-        StockBalance::query()->create([
-            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-            'variant_key' => 0, 'on_hand' => '3.000000', 'reserved_quantity' => '0.000000',
-        ]);
+        $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '3.000000');
 
         $this->withHeader('Idempotency-Key', 'reservation-insufficient-0001')
             ->postJson('/api/v1/inventory/reservations', [
@@ -133,10 +148,7 @@ class StockReservationApiTest extends TestCase
             'currency_id' => $refs['currency']->id, 'exchange_rate' => 1, 'status' => 'draft',
             'subtotal' => 10, 'tax_total' => 0, 'grand_total' => 10, 'created_by' => $refs['user']->id,
         ]);
-        StockBalance::query()->create([
-            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '0.000000',
-        ]);
+        $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '10.000000');
 
         $this->withHeader('Idempotency-Key', 'reservation-wrong-line-0001')
             ->postJson('/api/v1/inventory/reservations', [
@@ -165,10 +177,7 @@ class StockReservationApiTest extends TestCase
 
         $foreignBranch = Branch::create(['code' => 'RSV-OTHER', 'name' => 'Other Branch']);
         $foreignWarehouse = Warehouse::create(['branch_id' => $foreignBranch->id, 'code' => 'RSV-OTHER-WH', 'name' => 'Other Warehouse']);
-        $foreignBalance = StockBalance::query()->create([
-            'warehouse_id' => $foreignWarehouse->id, 'product_id' => $refs['product']->id,
-            'variant_key' => 0, 'on_hand' => '10.000000', 'reserved_quantity' => '1.000000',
-        ]);
+        $foreignBalance = $this->createStockBalance($foreignWarehouse, $refs['product'], $refs['user']->id, '10.000000', '1.000000');
         \App\Models\StockReservation::query()->create([
             'reservation_no' => 'RSV-FOREIGN-001', 'branch_id' => $foreignBranch->id,
             'warehouse_id' => $foreignWarehouse->id, 'source_type' => 'sales_order',
