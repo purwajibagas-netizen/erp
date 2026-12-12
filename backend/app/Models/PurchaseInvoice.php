@@ -10,7 +10,8 @@ class PurchaseInvoice extends Model {
  public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
  public function supplier(): BelongsTo { return $this->belongsTo(Supplier::class); }
  public function currency(): BelongsTo { return $this->belongsTo(Currency::class); }
- public function paymentAllocations(): HasMany { return $this->hasMany(SupplierPaymentAllocation::class); }\n public function items(): HasMany { return $this->hasMany(PurchaseInvoiceItem::class); }
+ public function paymentAllocations(): HasMany { return $this->hasMany(SupplierPaymentAllocation::class); }
+ public function items(): HasMany { return $this->hasMany(PurchaseInvoiceItem::class); }
  public function matchDisputes(): HasMany { return $this->hasMany(MatchDispute::class); }
  public function matchAllocations(): HasManyThrough { return $this->hasManyThrough(ThreeWayMatchAllocation::class, PurchaseInvoiceItem::class, 'purchase_invoice_id', 'purchase_invoice_item_id', 'id', 'id'); }
 }
