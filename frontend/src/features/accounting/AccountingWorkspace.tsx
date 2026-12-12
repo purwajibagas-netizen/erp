@@ -38,6 +38,7 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
   const [notice, setNotice] = useState('')
   const canView = user.is_super_admin || user.permissions.includes('accounting.coa.view')
   const canManage = user.is_super_admin || user.permissions.includes('accounting.coa.manage')
+  const canViewLedger = user.is_super_admin || user.permissions.includes('accounting.ledger.view')
 
   const load = useCallback(async () => {
     if (!canView) return
@@ -105,9 +106,10 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
     }
   }
 
-  if (!canView) return <section className="workspace-card"><h2>Akses tidak tersedia</h2><p>Akun ini tidak memiliki izin untuk melihat bagan akun.</p></section>
+  if (!canView && !canViewLedger) return <section className="workspace-card"><h2>Akses tidak tersedia</h2><p>Akun ini tidak memiliki izin untuk melihat bagan akun atau buku besar.</p></section>
 
-  return <section className="workspace-card">
+  return <>
+  {canView && <section className="workspace-card">
     <div className="workspace-toolbar">
       <div><h2>Bagan akun (Chart of Accounts)</h2><p>Kelola struktur akun buku besar perusahaan. Nilai jenis akun dan saldo normal mengikuti kebijakan akuntansi yang ditetapkan perusahaan.</p></div>
       <button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button>
@@ -146,5 +148,100 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
       <div className="form-actions"><button className="primary-button" disabled={saving}>{saving ? 'Menyimpan...' : editing === null ? 'Simpan akun' : 'Simpan perubahan'}</button>{editing !== null && <button className="secondary-button" type="button" onClick={resetForm}>Batal</button>}</div>
       <p className="field-hint">Jenis akun dan saldo normal belum dibatasi ke daftar baku karena dokumen spesifikasi belum menetapkan enumerasi nilainya.</p>
     </form>}
+  </section>}
+  {canViewLedger && <GeneralLedgerPanel accounts={rows} canSelectAccounts={canView} />}
+  </>
+}
+
+
+
+type LedgerEntry = {
+  id: number
+  journal_entry_id: number
+  line_no: number
+  branch_id: number | null
+  line_description: string | null
+  base_debit: string
+  base_credit: string
+  journal_no: string
+  journal_date: string
+  journal_description: string
+}
+type LedgerResponse = {
+  account: Account
+  opening: { debit: string; credit: string }
+  period_totals: { debit: string; credit: string }
+  net_movement: string
+  entries: LedgerEntry[]
+}
+function GeneralLedgerPanel({ accounts, canSelectAccounts }: { accounts: Account[]; canSelectAccounts: boolean }) {
+  const [accountId, setAccountId] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [branchId, setBranchId] = useState('')
+  const [page, setPage] = useState(1)
+  const [lastPage, setLastPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [result, setResult] = useState<LedgerResponse | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [searched, setSearched] = useState(false)
+
+  async function load(nextPage = 1) {
+    if (!accountId) { setError('Pilih atau masukkan ID akun terlebih dahulu.'); return }
+    if (Boolean(dateFrom) !== Boolean(dateTo)) { setError('Tanggal awal dan akhir harus diisi berpasangan.'); return }
+    if (dateFrom && dateTo && dateTo < dateFrom) { setError('Tanggal akhir tidak boleh lebih awal dari tanggal awal.'); return }
+    setLoading(true); setError('')
+    const params = new URLSearchParams({ account_id: accountId, per_page: '25', page: String(nextPage) })
+    if (dateFrom) { params.set('date_from', dateFrom); params.set('date_to', dateTo) }
+    if (branchId) params.set('branch_id', branchId)
+    try {
+      const response = await api(`/api/v1/accounting/general-ledger?${params.toString()}`)
+      const data = response.data as LedgerResponse
+      setResult(data)
+      setLastPage(response.meta?.pagination?.last_page ?? 1)
+      setTotal(response.meta?.pagination?.total ?? 0)
+      setPage(nextPage); setSearched(true)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal memuat buku besar.')
+      setResult(null)
+    } finally { setLoading(false) }
+  }
+  const amount = (value: string) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(value || 0))
+  return <section className="workspace-card ledger-panel">
+    <div className="workspace-toolbar">
+      <div><h2>Buku Besar (General Ledger)</h2><p>Telusuri mutasi akun dari jurnal yang sudah diposting. Saldo dan mutasi menggunakan nilai base debit/credit yang tersimpan.</p></div>
+      <button className="secondary-button" type="button" onClick={() => void load(page)} disabled={loading || !searched}>Muat ulang</button>
+    </div>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    <form className="data-form compact-form ledger-filter" onSubmit={event => { event.preventDefault(); void load(1) }}>
+      <label>Akun buku besar
+        {canSelectAccounts && accounts.length > 0
+          ? <select required value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Pilih akun</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.account_code} — {account.account_name}</option>)}</select>
+          : <input required type="number" min="1" step="1" value={accountId} onChange={event => setAccountId(event.target.value)} placeholder="ID akun" />}
+      </label>
+      <label>Tanggal awal<input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} /></label>
+      <label>Tanggal akhir<input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} /></label>
+      <label>ID cabang (opsional)<input type="number" min="1" step="1" value={branchId} onChange={event => setBranchId(event.target.value)} placeholder="Semua cabang yang diizinkan" /></label>
+      <div className="form-actions"><button className="primary-button" type="submit" disabled={loading}>{loading ? 'Memuat...' : 'Tampilkan buku besar'}</button></div>
+    </form>
+    {result && <>
+      <div className="ledger-account-heading"><strong>{result.account.account_code} — {result.account.account_name}</strong><span>{total} baris jurnal</span></div>
+      <div className="ledger-summary-grid">
+        <article><span>Saldo awal · Debit</span><strong>{amount(result.opening.debit)}</strong></article>
+        <article><span>Saldo awal · Kredit</span><strong>{amount(result.opening.credit)}</strong></article>
+        <article><span>Mutasi periode · Debit</span><strong>{amount(result.period_totals.debit)}</strong></article>
+        <article><span>Mutasi periode · Kredit</span><strong>{amount(result.period_totals.credit)}</strong></article>
+        <article><span>Mutasi bersih (Debit − Kredit)</span><strong>{amount(result.net_movement)}</strong></article>
+      </div>
+      <div className="data-table-wrap">
+        <table className="data-table"><thead><tr><th>Tanggal</th><th>No. jurnal</th><th>Deskripsi</th><th>Cabang</th><th className="number-cell">Debit</th><th className="number-cell">Kredit</th></tr></thead>
+          <tbody>{result.entries.map(entry => <tr key={entry.id}><td>{entry.journal_date}</td><td>{entry.journal_no}</td><td>{entry.line_description || entry.journal_description || '—'}</td><td>{entry.branch_id ?? 'Global'}</td><td className="number-cell">{amount(entry.base_debit)}</td><td className="number-cell">{amount(entry.base_credit)}</td></tr>)}</tbody>
+        </table>
+        {result.entries.length === 0 && <p className="empty-table">Tidak ada jurnal posted pada rentang tanggal tersebut.</p>}
+      </div>
+      <div className="pagination"><span>Halaman {page} dari {lastPage} · {total} baris</span><div><button type="button" disabled={page <= 1 || loading} onClick={() => void load(page - 1)}>Sebelumnya</button><button type="button" disabled={page >= lastPage || loading} onClick={() => void load(page + 1)}>Berikutnya</button></div></div>
+    </>}
+    {!result && !loading && !searched && <p className="empty-table">Pilih akun dan rentang tanggal untuk menampilkan mutasi buku besar.</p>}
   </section>
 }
