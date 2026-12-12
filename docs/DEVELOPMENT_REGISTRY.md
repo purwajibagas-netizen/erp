@@ -69,12 +69,16 @@
 - Branch and warehouse endpoints require Sanctum authentication and the corresponding organization permission. Listing and detail access are filtered by branch/warehouse assignment.
 - Currency and exchange-rate endpoints require explicit permissions. Exchange rates must be positive and cannot convert a currency to itself.
 - Financial-year ranges cannot overlap. Period ranges must be inside their financial year and cannot overlap another period in that year.
-- Frontend organization workspace supports profile update; branch, warehouse and currency edit; create/list for exchange rates and financial years/periods; branch and currency reference selectors; server pagination for paginated endpoints; and permission-based tab visibility. Exchange-rate and financial-year update APIs do not currently exist. Browser integration and MariaDB verification remain pending.\n- Financial period closure/reopening is intentionally not exposed yet; it requires posting controls, audit history and authorization rules.
+- Frontend organization workspace supports profile update; branch, warehouse and currency edit; create/list for exchange rates and financial years/periods; branch and currency reference selectors; server pagination for paginated endpoints; and permission-based tab visibility. Exchange-rate and financial-year update APIs do not currently exist. Browser integration and MariaDB verification remain pending.
+- Financial period closure/reopening is intentionally not exposed yet; it requires posting controls, audit history and authorization rules.
 - Document numbering is deferred to a separate design because concurrent allocation must be atomic and its period/reset scope must be precise.
 
 ## Open decisions
 
-- Canonical stock dimensions use a SHA-256 key over branch, warehouse, product, variant, location, batch and serial identifiers. Existing balance, ledger and reservation rows are backfilled to the canonical dimension; application writes resolve dimensions through `StockDimensionService`.\n- `stock_ledger` carries branch/dimension IDs, unique transaction UUID, qty_in/qty_out, source document/line IDs, transaction/posted timestamps and nullable cost columns. Posted ledger rows reject Eloquent update/delete; corrections must be new movements.\n- Available quantity is on-hand minus quarantine, damaged and reserved quantities. In-transit remains separate from on-hand.\n- DEC-001: default product valuation method (FIFO or Moving Weighted Average). Product costing configuration is deliberately not exposed until Finance + Inventory approve the method and effective-dated change policy.
+- Canonical stock dimensions use a SHA-256 key over branch, warehouse, product, variant, location, batch and serial identifiers. Existing balance, ledger and reservation rows are backfilled to the canonical dimension; application writes resolve dimensions through `StockDimensionService`.
+- `stock_ledger` carries branch/dimension IDs, unique transaction UUID, qty_in/qty_out, source document/line IDs, transaction/posted timestamps and nullable cost columns. Posted ledger rows reject Eloquent update/delete; corrections must be new movements.
+- Available quantity is on-hand minus quarantine, damaged and reserved quantities. In-transit remains separate from on-hand.
+- DEC-001: default product valuation method (FIFO or Moving Weighted Average). Product costing configuration is deliberately not exposed until Finance + Inventory approve the method and effective-dated change policy.
 - DEC-002: company base currency.
 - DEC-003: tax policy and reporting period.
 - DEC-004: three-way matching tolerance.
