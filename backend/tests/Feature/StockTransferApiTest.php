@@ -106,6 +106,8 @@ class StockTransferApiTest extends TestCase
             ->postJson("/api/v1/inventory/transfers/{$transferId}/dispatch")
             ->assertOk();
         $this->assertDatabaseHas('serial_numbers', ['id' => $serial->id, 'current_stock_dimension_id' => null]);
+        $this->getJson('/api/v1/inventory/serial-numbers?product_id='.$refs['product']->id.'&available_for_receipt=1')
+            ->assertOk()->assertJsonCount(0, 'data');
         $this->assertDatabaseHas('stock_balances', [
             'stock_dimension_id' => $sourceDimension->id,
             'on_hand' => '0.000000',
