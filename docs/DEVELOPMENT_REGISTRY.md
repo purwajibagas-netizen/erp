@@ -551,3 +551,11 @@ Every source submodule above must eventually be split into independently traceab
 - Both write endpoints use the existing idempotency middleware. Matching remains provisional (`pending_tolerance_review`); no tolerance approval, posting, accounting journal, amount cap, or supplier invoice duplicate policy is introduced.
 - Added `PurchaseInvoiceMatchingApiContractTest` for route registration, authentication middleware, and idempotency middleware, alongside the existing service unit/feature test files.
 - Tests are provided but were not executed, as requested. No passing status is claimed. SQLite/MariaDB compatibility, API authorization behavior, and HTTP payload integration remain unverified.
+
+### CHG-PUR-INV-004 — Purchase Invoice read API hardening
+
+- Added the missing `PurchaseInvoiceItem::unit()` relationship and eager-loaded item units in Purchase Invoice list/detail responses so the API can return the unit reference alongside product and quantity.
+- Added request validation for list filters: status is a bounded string, supplier_id is a positive integer, and per_page is constrained to 1–100. The status remains an open string because the source schema does not define a closed status enumeration.
+- Extended API contract tests for numeric invoice route constraints and GET-only list semantics.
+- No invoice creation/update/posting behavior or financial calculation was added. Document numbering, tax/total calculation, duplicate supplier invoice policy, and posting policy remain unresolved and are not inferred.
+- Tests were added but not executed, per the project instruction. API runtime behavior and database compatibility remain unverified.
