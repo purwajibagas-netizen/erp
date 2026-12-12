@@ -178,7 +178,6 @@ class InventoryStockApiTest extends TestCase
         $serial = SerialNumber::query()->create([
             'product_id' => $product->id,
             'serial_no' => 'SERIAL-0001',
-            'status' => 'available',
         ]);
         try {
             $service->getOrCreate($warehouse, $product->id, null, $user->id);
