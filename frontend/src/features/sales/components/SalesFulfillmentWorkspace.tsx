@@ -73,7 +73,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     const serialProducts = [...new Set((order?.items ?? []).filter(line => (line.product as Row | undefined)?.tracking_type === 'serial').map(line => String(line.product_id)))]
     if (!serialProducts.length) { setSerialsByProduct({}); return }
     Promise.all(serialProducts.map(async productId => {
-      const response = await api('/api/v1/inventory/serial-numbers?product_id=' + encodeURIComponent(productId) + '&per_page=100')
+      const response = await api('/api/v1/inventory/serial-numbers?product_id=' + encodeURIComponent(productId) + '&available_for_reservation=1&per_page=100')
       const available = asRows(response.data).filter(serial => {
         const dimension = serial.current_dimension as Row | undefined
         return Number(dimension?.warehouse_id) === Number(selectedWarehouseId)
@@ -114,6 +114,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       await api(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': idempotencyKey } })
       delete pending.current[key]
       setNotice('Perintah berhasil diproses.')
+      setSerialDoSelection({})
       await load()
       if (selectedOrderId && canViewReservations) await loadReservations(selectedOrderId)
       setSerialRefresh(value => value + 1)
@@ -170,7 +171,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canViewOrders && <p className="empty-table">Anda tidak memiliki izin melihat Sales Order.</p>}
     {canViewOrders && <div className="fulfillment-controls">
-      <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setReservations([]); setQuantities({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
+      <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setReservations([]); setQuantities({}); setSerialSelection({}); setSerialDoSelection({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
       <label>Gudang<select value={selectedWarehouseId} onChange={event => setSelectedWarehouseId(event.target.value)} disabled={!selectedOrderId}><option value="">Pilih gudang</option>{eligibleWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
     </div>}
     {selectedOrder && selectedWarehouseId && <div className="fulfillment-section">
