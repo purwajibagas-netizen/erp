@@ -606,3 +606,12 @@ Every source submodule above must eventually be split into independently traceab
 - Added responsive summary layout and numeric alignment styles.
 - Backend feature test: `backend/tests/Feature/GeneralLedgerApiTest.php` (prepared, not run). Frontend package currently has no test runner configured; manual browser acceptance remains pending.
 - Remaining Accounting gaps: Trial Balance, financial statements, period closing, FX policy/processing, ledger export, and reconciliation/UAT. This endpoint is not a complete accounting module.
+
+
+## CHG-ACC-004 — Trial Balance full-stack foundation
+
+- Added `GET /api/v1/accounting/trial-balance` with inclusive `as_of` cutoff, optional authorized branch filter, optional inactive accounts, active accounts (including zero-activity accounts) by default, and account-level base debit/base credit/net debit plus grand totals/difference.
+- Only posted journal entries through the cutoff date contribute. The endpoint reports imbalance; it does not auto-correct or create journals.
+- Added `accounting.trial-balance.view` permission and a Trial Balance panel in the Accounting workspace with as-of date, branch ID, inactive-account toggle, totals and account table.
+- Added `backend/tests/Feature/TrialBalanceApiTest.php` for cutoff, posted-only aggregation, balancing totals and permission denial. Tests prepared but not run.
+- No normal-balance sign conversion, FX conversion, financial statement mapping, closing entries, export or frontend browser acceptance is included. This is a report foundation, not completed financial statements.
