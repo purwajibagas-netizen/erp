@@ -127,7 +127,7 @@ class PurchaseOrderController extends Controller
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
             abort_unless($order->status === 'draft', 409, 'Hanya Purchase Order berstatus draft yang dapat diubah.');
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
-            $supplier = \\App\\Models\\Supplier::query()->findOrFail($data['supplier_id']);
+            $supplier = \App\Models\Supplier::query()->findOrFail($data['supplier_id']);
             abort_if(!$branch->is_active || !$supplier->is_active, 422, 'Cabang dan supplier harus aktif.');
 
             $lines = $this->validatedLines($data['items']);
