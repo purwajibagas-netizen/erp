@@ -15,12 +15,15 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
   const canViewWarehouses = user.is_super_admin || user.permissions.includes('organization.warehouses.view')
   const [balances, setBalances] = useState<Row[]>([])
   const [ledger, setLedger] = useState<Row[]>([])
+  const [reconciliation, setReconciliation] = useState<Row[]>([])
   const [warehouses, setWarehouses] = useState<Row[]>([])
   const [warehouseId, setWarehouseId] = useState('')
   const [balancePage, setBalancePage] = useState(1)
   const [ledgerPage, setLedgerPage] = useState(1)
+  const [reconciliationPage, setReconciliationPage] = useState(1)
   const [balanceMeta, setBalanceMeta] = useState<PageMeta>({})
   const [ledgerMeta, setLedgerMeta] = useState<PageMeta>({})
+  const [reconciliationMeta, setReconciliationMeta] = useState<PageMeta>({})
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -34,19 +37,22 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
     setLoading(true); setError('')
     try {
       const suffix = warehouseId ? '&warehouse_id=' + encodeURIComponent(warehouseId) : ''
-      const [balanceResult, ledgerResult, warehouseResult] = await Promise.all([
+      const [balanceResult, ledgerResult, reconciliationResult, warehouseResult] = await Promise.all([
         api('/api/v1/inventory/balances?page=' + balancePage + suffix),
         api('/api/v1/inventory/ledger?page=' + ledgerPage + suffix),
+        api('/api/v1/inventory/reconciliation?page=' + reconciliationPage + suffix),
         canViewWarehouses ? api('/api/v1/organization/warehouses') : Promise.resolve({ data: [] }),
       ])
       setBalances(rows(balanceResult.data))
       setLedger(rows(ledgerResult.data))
+      setReconciliation(rows(reconciliationResult.data))
       setBalanceMeta((balanceResult.meta ?? {}) as PageMeta)
       setLedgerMeta((ledgerResult.meta ?? {}) as PageMeta)
+      setReconciliationMeta((reconciliationResult.meta ?? {}) as PageMeta)
       setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data persediaan.') }
     finally { setLoading(false) }
-  }, [canView, canViewWarehouses, warehouseId, balancePage, ledgerPage])
+  }, [canView, canViewWarehouses, warehouseId, balancePage, ledgerPage, reconciliationPage])
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
@@ -89,8 +95,12 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canView ? <p className="empty-table">Akun tidak memiliki izin melihat persediaan.</p> : <>
-      <div className="inventory-toolbar"><label>Filter gudang<select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setBalancePage(1); setLedgerPage(1) }}><option value="">Semua gudang yang dapat diakses</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label><span className="inventory-count">Saldo dan ledger dipaginasi oleh server (50 baris per halaman).</span></div>
+      <div className="inventory-toolbar"><label>Filter gudang<select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setBalancePage(1); setLedgerPage(1); setReconciliationPage(1) }}><option value="">Semua gudang yang dapat diakses</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label><span className="inventory-count">Saldo dan ledger dipaginasi oleh server (50 baris per halaman).</span></div>
       <div className="inventory-kpis"><article><span>On-hand · halaman ini</span><strong>{number(balanceTotal)}</strong></article><article><span>Reserved · halaman ini</span><strong>{number(reservedTotal)}</strong></article><article><span>Available · halaman ini</span><strong>{number(availableTotal)}</strong></article><article><span>In-transit · halaman ini</span><strong>{number(inTransitTotal)}</strong></article><article><span>Quarantine · halaman ini</span><strong>{number(quarantineTotal)}</strong></article><article><span>Damaged · halaman ini</span><strong>{number(damagedTotal)}</strong></article></div>
+      <div className="inventory-section"><h3>Rekonsiliasi Stock Ledger</h3><p>Menampilkan dimensi dengan selisih antara saldo on-hand dan akumulasi Qty In − Qty Out. Laporan bersifat read-only; koreksi harus dibuat sebagai transaksi adjustment/reversal yang dapat diaudit.</p><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Dimension ID</th><th>On-hand</th><th>Ledger net</th><th>Selisih</th></tr></thead><tbody>
+        {reconciliation.map(row => <tr key={row.id}><td>{String(row.warehouse_code ?? '—')}</td><td>{String(row.product_code ?? '—')} — {String(row.product_name ?? '')}</td><td>{String(row.stock_dimension_id ?? '—')}</td><td>{number(row.on_hand)}</td><td>{number(row.ledger_quantity)}</td><td><strong>{number(row.discrepancy)}</strong></td></tr>)}
+        {!reconciliation.length && !loading && <tr><td colSpan={6}>Tidak ditemukan selisih on-hand terhadap Stock Ledger pada filter ini.</td></tr>}
+      </tbody></table></div><div className="inventory-pagination"><span>{reconciliationMeta.pagination?.total ?? 0} selisih</span><button className="secondary-button" disabled={reconciliationPage <= 1 || loading} onClick={() => setReconciliationPage(page => page - 1)}>Sebelumnya</button><span>Halaman {reconciliationMeta.pagination?.current_page ?? 1} / {reconciliationMeta.pagination?.last_page ?? 1}</span><button className="secondary-button" disabled={reconciliationPage >= (reconciliationMeta.pagination?.last_page ?? 1) || loading} onClick={() => setReconciliationPage(page => page + 1)}>Berikutnya</button></div></div>
       <div className="inventory-section"><h3>Saldo Persediaan</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Varian</th><th>Lokasi</th><th>Batch</th><th>Serial</th><th>On-hand</th><th>Reserved</th><th>Quarantine</th><th>Damaged</th><th>Available</th><th>In-transit</th></tr></thead><tbody>
         {balances.map(row => {
           const dimension = row.dimension as Row | undefined
