@@ -383,7 +383,7 @@ Every source submodule above must eventually be split into independently traceab
 - Added `MariaDbDeliveryOrderConcurrencyTest`: two independently bootstrapped Laravel workers attempt to post the same draft Delivery Order concurrently.
 - Expected invariant: exactly one controller post succeeds; the competing worker observes the committed posted state and is rejected; stock on-hand/reserved, Sales Order delivered quantity, ledger and outbox reflect one posting only.
 - The worker invokes the actual controller using separate Laravel application processes and database connections. It does not traverse HTTP routing, Sanctum middleware, or IdempotencyMiddleware; complete HTTP concurrency remains a separate acceptance gate.
-- Status: implementation added; MariaDB CI verification pending. Do not mark this test VERIFIED until the MariaDB job executes and passes.
+- Status: VERIFIED by CI run `48905352644` on MariaDB 10.11; the concurrency test passed.
 
 
 ### Stock Transfer concurrency status update
@@ -391,7 +391,7 @@ Every source submodule above must eventually be split into independently traceab
 - Added `MariaDbStockTransferConcurrencyTest`: two independent Laravel workers concurrently dispatch the same draft transfer.
 - Expected invariant: one dispatch succeeds and the second observes the committed non-draft state; source on-hand decreases once, source in-transit increases once, and exactly one dispatch ledger row, transfer leg and outbox event are committed.
 - This is direct-controller multi-process coverage, not concurrent HTTP/middleware coverage.
-- Status: implementation added; MariaDB CI verification pending.
+- Status: VERIFIED by CI run `48905352644` on MariaDB 10.11; the concurrency test passed.
 
 
 ## CHG-INV-008 — MariaDB HTTP idempotency worker harness correction
@@ -400,7 +400,7 @@ Every source submodule above must eventually be split into independently traceab
 - Replaced inline PHP source execution with a temporary PHP worker file, invoked as a separate process with a base64-encoded payload argument. The test retains two independent Laravel applications, a shared start barrier, real HTTP kernel handling, same-key response replay assertions, and exactly-once outbox/idempotency persistence checks.
 - Applied directly to `feature/core-organization-foundation` (PR #1 branch), commit `d9ef0a60404c7406adb06af3cdead8e479553551015743ae47e80d728b0afe9b`.
 - No production application behavior, schema, API contract, or business rule changed.
-- Verification: pending CI for this branch head. Do not mark concurrent HTTP idempotency acceptance as passed until MariaDB executes the test successfully.
+- Verification: PASSED in CI run `48905352644`; MariaDB 10.11 executed `MariaDbIdempotencyHttpConcurrencyTest` successfully.
 
 ### Stock dimension and ledger traceability update
 - Added canonical stock dimensions for branch, warehouse, product, variant, location, batch, and serial identity, with deterministic canonical-key lookup.
@@ -408,4 +408,4 @@ Every source submodule above must eventually be split into independently traceab
 - Linked Stock Ledger movements from Goods Receipt, Delivery Order, and both Stock Transfer legs to their source document and source line via `source_id` and `source_line_id`; added a dedicated source-document index without reusing the legacy `stock_ledger_source_idx` name.
 - Updated Inventory feature fixtures to create balances through the canonical dimension service and added batch/serial dimension regression coverage.
 - Migration rollback now removes foreign keys and dependent indexes in a deliberate order so SQLite and MariaDB can reverse the schema safely.
-- Verification: latest CI run `48905352644`: Laravel 13 tests passed and React/TypeScript checks passed; MariaDB 10.11 still running. Keep MariaDB-specific acceptance pending until that job completes successfully.
+- Verification: CI run `48905352644` passed all jobs. MariaDB 10.11 suite: 90 tests passed (613 assertions), including the Inventory and concurrency regressions; Laravel 13 and React/TypeScript checks also passed.
