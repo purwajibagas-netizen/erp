@@ -111,7 +111,7 @@ class InventoryController extends Controller
 
             $quantity = $data['quantity'];
             if ($data['direction'] === 'out') {
-                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand >= reserved_quantity + ?', [$quantity])->decrement('on_hand', $quantity);
+                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand - qty_quarantine - qty_damaged >= reserved_quantity + ?', [$quantity])->decrement('on_hand', $quantity);
                 if ($updated !== 1) {
                     throw ValidationException::withMessages(['quantity' => 'Stok tersedia tidak mencukupi setelah memperhitungkan reservation aktif.']);
                 }
