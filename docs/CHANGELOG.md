@@ -584,3 +584,11 @@ All material repository changes are recorded here. This log does not replace the
 - Validate positive decimal amount at service boundary before database work; maximum precision follows the existing API contract (16 integer digits, 4 decimals).
 - Add regression coverage for malformed numeric input such as scientific notation.
 - Tests not run.
+
+## [Unreleased] — Inventory stock transfer regression coverage
+
+- Added regression assertions rejecting a second dispatch and a second receipt for the same stock transfer when submitted with new idempotency keys.
+- Asserted rejected duplicate lifecycle actions do not create extra stock ledger entries, transfer legs, or outbox messages.
+- Updated Finance bank reconciliation tests to remove a duplicate PHPUnit method declaration and cover statement-line date-range rollback.
+- Added Journal Entry lifecycle assertions for duplicate posting and duplicate reversal.
+- Tests are prepared but not executed; no GitHub Actions workflow was run.
