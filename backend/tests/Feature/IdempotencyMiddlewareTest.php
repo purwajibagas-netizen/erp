@@ -36,6 +36,37 @@ class IdempotencyMiddlewareTest extends TestCase
         })->middleware(['auth:sanctum', 'idempotency'])->name('tests.idempotency.store');
     }
 
+
+    public function test_all_authenticated_api_write_routes_use_idempotency_middleware(): void
+    {
+        $exemptRoutes = [
+            'api/auth/login',
+            'api/auth/logout',
+        ];
+        $unprotectedWrites = [];
+
+        foreach (app('router')->getRoutes() as $route) {
+            if (! str_starts_with($route->uri(), 'api/')) {
+                continue;
+            }
+
+            $mutatingMethods = array_intersect($route->methods(), ['POST', 'PUT', 'PATCH', 'DELETE']);
+            if ($mutatingMethods === [] || in_array($route->uri(), $exemptRoutes, true)) {
+                continue;
+            }
+
+            if (! in_array('auth:sanctum', $route->gatherMiddleware(), true)) {
+                continue;
+            }
+
+            if (! in_array('idempotency', $route->gatherMiddleware(), true)) {
+                $unprotectedWrites[] = implode('|', $mutatingMethods).' '.$route->uri();
+            }
+        }
+
+        self::assertSame([], $unprotectedWrites, 'Authenticated API write routes must enforce idempotency.');
+    }
+
     public function test_same_key_and_payload_replays_successful_response_without_repeating_effect(): void
     {
         $actor = User::query()->create([
