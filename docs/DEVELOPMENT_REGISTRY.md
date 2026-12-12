@@ -615,3 +615,13 @@ Every source submodule above must eventually be split into independently traceab
 - Added `accounting.trial-balance.view` permission and a Trial Balance panel in the Accounting workspace with as-of date, branch ID, inactive-account toggle, totals and account table.
 - Added `backend/tests/Feature/TrialBalanceApiTest.php` for cutoff, posted-only aggregation, balancing totals and permission denial. Tests prepared but not run.
 - No normal-balance sign conversion, FX conversion, financial statement mapping, closing entries, export or frontend browser acceptance is included. This is a report foundation, not completed financial statements.
+
+
+## CHG-FIN-003 — Finance operations frontend foundation
+
+- Added `frontend/src/features/finance/FinanceWorkspace.tsx` and connected it to the Finance navigation entry in `frontend/src/App.tsx`.
+- Frontend covers existing APIs for Cash & Bank accounts and transactions, bank transfer headers, bank reconciliation headers, payment methods, Customer Receipt drafts, and Supplier Payment drafts.
+- UI is permission-aware for `finance.cash-bank.*`, `finance.bank-reconciliation.*`, and `finance.receipts-payments.*`. Lookup dropdowns are used when accessible lists are available; numeric ID entry remains available when a user has a feature permission but lacks access to the related master-list permission.
+- Added manual acceptance checklist at `docs/tests/CHG-FIN-003-finance-workspace-manual-test.md`.
+- No backend posting, cash balance movement, transfer ledger movement, bank statement matching workflow, receipt/payment allocation, GL journal generation, FX calculation, or automatic status policy was added. Existing endpoints are draft/header foundations only.
+- Frontend has no configured automated test runner in `frontend/package.json`; manual acceptance and `npm run build` are pending. No tests/build were run per instruction.
