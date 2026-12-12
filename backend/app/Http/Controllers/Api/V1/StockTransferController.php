@@ -119,6 +119,12 @@ class StockTransferController extends Controller
                     batchId: $line->batch_id,
                     serialId: $line->serial_id,
                 );
+                if ($line->serial_id !== null) {
+                    $serial = DB::table('serial_numbers')->where('id', $line->serial_id)->lockForUpdate()->first();
+                    if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
+                        throw ValidationException::withMessages(['items' => 'Serial number tidak lagi berada pada dimensi stok gudang asal.']);
+                    }
+                }
                 $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                 if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
                     throw ValidationException::withMessages(['items' => 'Available stock tidak mencukupi untuk dispatch seluruh transfer.']);
@@ -127,6 +133,13 @@ class StockTransferController extends Controller
                 if ($updated !== 1) throw ValidationException::withMessages(['items' => 'Saldo berubah; transfer dibatalkan. Muat ulang dan coba kembali.']);
                 $balance->refresh();
                 $balance->increment('qty_in_transit', $line->quantity);
+                if ($line->serial_id !== null) {
+                    DB::table('serial_numbers')->where('id', $line->serial_id)->update([
+                        'current_stock_dimension_id' => null,
+                        'updated_by' => $request->user()->id,
+                        'updated_at' => now(),
+                    ]);
+                }
                 $eventId = (string) Str::uuid();
                 $occurredAt = now();
                 $ledger = StockLedger::query()->create([
@@ -179,6 +192,12 @@ class StockTransferController extends Controller
                     throw ValidationException::withMessages(['items' => 'Saldo in-transit tidak mencukupi; receipt dibatalkan.']);
                 }
                 $transitBalance->decrement('qty_in_transit', $line->quantity);
+                if ($line->serial_id !== null) {
+                    $serial = DB::table('serial_numbers')->where('id', $line->serial_id)->lockForUpdate()->first();
+                    if (!$serial || $serial->current_stock_dimension_id !== null) {
+                        throw ValidationException::withMessages(['items' => 'Serial number sedang berada di gudang lain atau belum menyelesaikan perpindahan sebelumnya.']);
+                    }
+                }
                 $destinationDimension = app(StockDimensionService::class)->getOrCreate(
                     $destination,
                     (int) $line->product_id,
