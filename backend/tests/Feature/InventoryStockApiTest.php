@@ -92,7 +92,7 @@ class InventoryStockApiTest extends TestCase
         $product = $refs['product'];
         $warehouse = $refs['warehouse'];
         $user = $refs['user'];
-        $service = app(\\App\\Services\\Inventory\\StockDimensionService::class);
+        $service = app(\App\Services\Inventory\StockDimensionService::class);
 
         $product->update(['tracking_type' => 'batch']);
         $location = WarehouseLocation::query()->create([
@@ -108,7 +108,7 @@ class InventoryStockApiTest extends TestCase
         try {
             $service->getOrCreate($warehouse, $product->id, null, $user->id);
             $this->fail('Batch-tracked products must include a batch dimension.');
-        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+        } catch (\Illuminate\Validation\ValidationException $exception) {
             $this->assertArrayHasKey('batch_id', $exception->errors());
         }
 
@@ -129,7 +129,7 @@ class InventoryStockApiTest extends TestCase
         try {
             $service->getOrCreate($warehouse, $product->id, null, $user->id);
             $this->fail('Serial-tracked products must include a serial number dimension.');
-        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+        } catch (\Illuminate\Validation\ValidationException $exception) {
             $this->assertArrayHasKey('serial_id', $exception->errors());
         }
         $serialDimension = $service->getOrCreate($warehouse, $product->id, null, $user->id, $location->id, null, $serial->id);
