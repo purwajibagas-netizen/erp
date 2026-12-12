@@ -571,3 +571,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added AR/AP Outstanding view in Finance workspace.
 - Added regression assertions for partial allocation outstanding calculations; tests prepared but not run.
 - Corrected escaped newline artifacts in allocation model relations, route declarations and feature test imports.
+
+
+### CHG-FIN-009 — Finance workspace resilience and allocation guard regression
+- Finance workspace now loads independent data sources with `Promise.allSettled`, retaining successful sections if one request fails.
+- Corrected escaped newline artifacts in Customer Receipt and Supplier Payment model declarations.
+- Added regression assertions that draft receipt/payment cannot be allocated.
+- Tests and frontend build not run.
