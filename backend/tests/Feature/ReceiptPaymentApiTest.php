@@ -6,7 +6,11 @@ use App\Models\CashBankAccount;
 use App\Models\ChartOfAccount;
 use App\Models\Currency;
 use App\Models\Customer;
-use App\Models\CustomerGroup;\nuse App\Models\CustomerReceipt;\nuse App\Models\SalesInvoice;\nuse App\Models\PurchaseInvoice;\nuse App\Models\SupplierPayment;
+use App\Models\CustomerGroup;
+use App\Models\CustomerReceipt;
+use App\Models\SalesInvoice;
+use App\Models\PurchaseInvoice;
+use App\Models\SupplierPayment;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Role;
@@ -63,6 +67,11 @@ class ReceiptPaymentApiTest extends TestCase
         $this->postJson('/api/v1/finance/customer-receipts/'.CustomerReceipt::query()->where('document_no', 'CR-0001')->value('id').'/allocations', [
             'sales_invoice_id' => $salesInvoice->id, 'allocated_amount' => '80.0000',
         ])->assertCreated()->assertJsonPath('data.allocated_amount', '80.0000');
+        $this->getJson('/api/v1/finance/ar/outstanding')
+            ->assertOk()
+            ->assertJsonPath('data.0.document_no', 'SI-ALLOC-01')
+            ->assertJsonPath('data.0.allocated_amount', '80.0000')
+            ->assertJsonPath('data.0.outstanding_amount', '20.0000');
         $this->postJson('/api/v1/finance/customer-receipts/'.CustomerReceipt::query()->where('document_no', 'CR-0001')->value('id').'/allocations', [
             'sales_invoice_id' => $salesInvoice->id, 'allocated_amount' => '30.0000',
         ])->assertUnprocessable();
@@ -79,11 +88,16 @@ class ReceiptPaymentApiTest extends TestCase
             'document_no' => 'PI-ALLOC-01', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
             'supplier_invoice_no' => 'SUP-INV-01', 'invoice_date' => '2027-01-10', 'due_date' => '2027-02-10',
             'currency_id' => $currency->id, 'exchange_rate' => '1.00000000', 'status' => 'posted',
-            'grand_total' => '50.0000', 'matching_status' => 'matched',
+            'grand_total' => '60.0000', 'matching_status' => 'matched',
         ]);
         $this->postJson('/api/v1/finance/supplier-payments/'.SupplierPayment::query()->where('document_no', 'SP-0001')->value('id').'/allocations', [
             'purchase_invoice_id' => $purchaseInvoice->id, 'allocated_amount' => '50.0000',
         ])->assertCreated()->assertJsonPath('data.allocated_amount', '50.0000');
+        $this->getJson('/api/v1/finance/ap/outstanding')
+            ->assertOk()
+            ->assertJsonPath('data.0.document_no', 'PI-ALLOC-01')
+            ->assertJsonPath('data.0.allocated_amount', '50.0000')
+            ->assertJsonPath('data.0.outstanding_amount', '10.0000');
         $this->postJson('/api/v1/finance/supplier-payments/'.SupplierPayment::query()->where('document_no', 'SP-0001')->value('id').'/allocations', [
             'purchase_invoice_id' => $purchaseInvoice->id, 'allocated_amount' => '1.0000',
         ])->assertUnprocessable();
