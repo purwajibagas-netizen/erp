@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\StockBalance;
 use App\Models\StockLedger;
+use App\Models\SerialNumber;
+use App\Models\WarehouseLocation;
 use App\Models\ProductCategory;
 use App\Models\Role;
 use App\Models\Unit;
@@ -81,6 +84,57 @@ class InventoryStockApiTest extends TestCase
         ]);
     }
 
+
+
+    public function test_stock_dimensions_are_canonical_and_enforce_batch_or_serial_tracking(): void
+    {
+        $refs = $this->setupInventoryActor();
+        $product = $refs['product'];
+        $warehouse = $refs['warehouse'];
+        $user = $refs['user'];
+        $service = app(\\App\\Services\\Inventory\\StockDimensionService::class);
+
+        $product->update(['tracking_type' => 'batch']);
+        $location = WarehouseLocation::query()->create([
+            'warehouse_id' => $warehouse->id,
+            'code' => 'A-01',
+            'name' => 'Rack A / Bin 01',
+            'location_type' => 'bin',
+            'is_active' => true,
+        ]);
+        $batchA = Batch::query()->create(['product_id' => $product->id, 'batch_no' => 'BATCH-A', 'status' => 'active']);
+        $batchB = Batch::query()->create(['product_id' => $product->id, 'batch_no' => 'BATCH-B', 'status' => 'active']);
+
+        try {
+            $service->getOrCreate($warehouse, $product->id, null, $user->id);
+            $this->fail('Batch-tracked products must include a batch dimension.');
+        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+            $this->assertArrayHasKey('batch_id', $exception->errors());
+        }
+
+        $dimensionA = $service->getOrCreate($warehouse, $product->id, null, $user->id, $location->id, $batchA->id);
+        $dimensionAAgain = $service->getOrCreate($warehouse, $product->id, null, $user->id, $location->id, $batchA->id);
+        $dimensionB = $service->getOrCreate($warehouse, $product->id, null, $user->id, $location->id, $batchB->id);
+
+        $this->assertSame($dimensionA->id, $dimensionAAgain->id);
+        $this->assertNotSame($dimensionA->id, $dimensionB->id);
+        $this->assertDatabaseCount('stock_dimensions', 2);
+
+        $product->update(['tracking_type' => 'serial']);
+        $serial = SerialNumber::query()->create([
+            'product_id' => $product->id,
+            'serial_no' => 'SERIAL-0001',
+            'status' => 'available',
+        ]);
+        try {
+            $service->getOrCreate($warehouse, $product->id, null, $user->id);
+            $this->fail('Serial-tracked products must include a serial number dimension.');
+        } catch (\\Illuminate\\Validation\\ValidationException $exception) {
+            $this->assertArrayHasKey('serial_id', $exception->errors());
+        }
+        $serialDimension = $service->getOrCreate($warehouse, $product->id, null, $user->id, $location->id, null, $serial->id);
+        $this->assertSame($serial->id, $serialDimension->serial_id);
+    }
 
     public function test_stock_ledger_is_immutable_and_available_quantity_excludes_blocked_stock(): void
     {
