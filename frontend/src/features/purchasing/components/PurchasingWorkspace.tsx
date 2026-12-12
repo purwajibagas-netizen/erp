@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ApiUser, Row, OrderLine } from '../types/order'
 import { useOrderLoader } from '../hooks/useOrderLoader'
-import { createOrder, submitApproval as submitApprovalRequest } from '../api/orderApi'
+import { createOrder, updateOrder, submitApproval as submitApprovalRequest } from '../api/orderApi'
 import '../styles/order.css'
 import { orderEndpoint } from '../api/orderEndpoint'
 import { GoodsReceiptWorkspace } from './GoodsReceiptWorkspace'
@@ -22,6 +22,7 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
  const [form,setForm]=useState(()=>{const today=new Date().toISOString().slice(0,10);return {branch_id:'',partner_id:'',order_date:today,expected_date:today,currency_id:'',exchange_rate:'1'}})
  const emptyLine=():OrderLine=>({product_id:'',variant_id:'',qty_ordered:'1',unit_id:'',unit_price:'0',discount_rate:'0'})
  const [items,setItems]=useState<OrderLine[]>([emptyLine()])
+ const [editingId,setEditingId]=useState<string|null>(null)
  const pendingIdempotency=useRef<{signature:string;key:string}|null>(null)
  const pendingApprovalKeys=useRef<Record<string,{signature:string;key:string}>>({})
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[variantsUnavailable,setVariantsUnavailable]=useState(false)
@@ -34,14 +35,31 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
    const payload:Record<string,unknown>={branch_id:Number(form.branch_id),[sales?'customer_id':'supplier_id']:Number(form.partner_id),order_date:form.order_date,currency_id:Number(form.currency_id),exchange_rate:form.exchange_rate,items:items.map(line=>({product_id:Number(line.product_id),...(sales&&line.variant_id?{variant_id:Number(line.variant_id)}:{}),qty_ordered:line.qty_ordered,unit_id:Number(line.unit_id),unit_price:line.unit_price,discount_rate:line.discount_rate}))}
    if(!sales)payload.expected_date=form.expected_date
    const body=JSON.stringify(payload)
-   if(!pendingIdempotency.current||pendingIdempotency.current.signature!==body){
-    pendingIdempotency.current={signature:body,key:crypto.randomUUID()}
+   const signature=`${editingId??'new'}:${body}`
+   if(!pendingIdempotency.current||pendingIdempotency.current.signature!==signature){
+    pendingIdempotency.current={signature,key:crypto.randomUUID()}
    }
-   await createOrder(endpoint,body,pendingIdempotency.current.key)
+   if(editingId)await updateOrder(endpoint,editingId,body,pendingIdempotency.current.key)
+   else await createOrder(endpoint,body,pendingIdempotency.current.key)
    pendingIdempotency.current=null
-   setItems([emptyLine()]);setNotice('Draft berhasil disimpan. Total akhir dikonfirmasi oleh server.');await load()
+   setEditingId(null);setItems([emptyLine()])
+   setForm(v=>({...v,partner_id:'',branch_id:'',currency_id:''}))
+   setNotice(editingId?'Draft berhasil diperbarui. Total akhir dikonfirmasi oleh server.':'Draft berhasil disimpan. Total akhir dikonfirmasi oleh server.');await load()
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan draft.')}
   finally{setBusy(false)}
+ }
+ function editDraft(row:Row){
+  const id=String(row.id??'');if(!id)return
+  const orderItems=Array.isArray(row.items)?row.items as Row[]:[]
+  setEditingId(id)
+  setForm({branch_id:String(row.branch_id??''),partner_id:String(row.supplier_id??''),order_date:String(row.order_date??''),expected_date:String(row.expected_date??''),currency_id:String(row.currency_id??''),exchange_rate:String(row.exchange_rate??'1')})
+  setItems(orderItems.map(item=>({product_id:String(item.product_id??''),variant_id:String(item.variant_id??''),qty_ordered:String(item.qty_ordered??'1'),unit_id:String(item.unit_id??''),unit_price:String(item.unit_price??'0'),discount_rate:String(item.discount_rate??'0')})))
+  setNotice(`Draft ${String(row.document_no??id)} dimuat untuk diedit. Perubahan disimpan setelah menekan tombol perbarui.`)
+ }
+ function cancelEdit(){
+  setEditingId(null);setItems([emptyLine()])
+  setForm(v=>({...v,partner_id:'',branch_id:'',currency_id:''}))
+  pendingIdempotency.current=null;setNotice('Mode edit dibatalkan.')
  }
  async function submitApproval(row:Row){
   const id=String(row.id??'');if(!id)return
@@ -59,9 +77,9 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
   {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   {variantsUnavailable&&sales&&<div className="form-notice" role="status">Daftar varian tidak dapat dimuat. Pastikan akun memiliki permission master-data.products.view; transaksi tetap dapat dibuat tanpa memilih varian.</div>}
   {!canView?<div className="empty-table">Akun tidak memiliki izin melihat transaksi ini.</div>:<>
-   <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor draft</th><th>Tanggal</th><th>{sales?'Pelanggan':'Supplier'}</th><th>Cabang</th><th>Baris</th><th>Total</th><th>Status</th>{canSubmitApproval&&<th>Aksi</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}><td>{String(r.document_no??'—')}</td><td>{String(r.order_date??'—')}</td><td>{String(((sales?r.customer:r.supplier) as Row|undefined)?.name??'—')}</td><td>{String((r.branch as Row|undefined)?.name??'—')}</td><td>{Array.isArray(r.items)?r.items.length:0}</td><td>{money(r.grand_total)}</td><td>{String(r.status??'—')}</td>{canSubmitApproval&&<td>{r.status==='draft'?<button className="table-action" type="button" disabled={busy} onClick={()=>void submitApproval(r)}>Ajukan approval</button>:'—'}</td>}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada dokumen.</p>}</div>
+   <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor draft</th><th>Tanggal</th><th>{sales?'Pelanggan':'Supplier'}</th><th>Cabang</th><th>Baris</th><th>Total</th><th>Status</th>{(canManage||canSubmitApproval)&&<th>Aksi</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={String(r.id??i)}><td>{String(r.document_no??'—')}</td><td>{String(r.order_date??'—')}</td><td>{String(((sales?r.customer:r.supplier) as Row|undefined)?.name??'—')}</td><td>{String((r.branch as Row|undefined)?.name??'—')}</td><td>{Array.isArray(r.items)?r.items.length:0}</td><td>{money(r.grand_total)}</td><td>{String(r.status??'—')}</td>{(canManage||canSubmitApproval)&&<td>{r.status==='draft'?<>{canManage&&<button className="table-action" type="button" disabled={busy} onClick={()=>editDraft(r)}>Edit draft</button>}{canSubmitApproval&&<button className="table-action" type="button" disabled={busy} onClick={()=>void submitApproval(r)}>Ajukan approval</button>}</>:'—'}</td>}</tr>)}</tbody></table>{!loading&&rows.length===0&&<p className="empty-table">Belum ada dokumen.</p>}</div>
    {canManage&&<form className="order-form" onSubmit={save}>
-    <h3>Buat {sales?'Sales Order':'Purchase Order'} draft</h3>
+    <h3>{editingId?'Edit':'Buat'} {sales?'Sales Order':'Purchase Order'} draft</h3>
     <label>Cabang<select required value={form.branch_id} onChange={e=>setForm(v=>({...v,branch_id:e.target.value}))}><option value="">Pilih cabang</option>{branches.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
     <label>{sales?'Pelanggan':'Supplier'}<select required value={form.partner_id} onChange={e=>setForm(v=>({...v,partner_id:e.target.value}))}><option value="">Pilih {sales?'pelanggan':'supplier'}</option>{partners.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.code)} — {String(x.name)}</option>)}</select></label>
     <label>Tanggal order<input type="date" required value={form.order_date} onChange={e=>setForm(v=>({...v,order_date:e.target.value}))}/></label>
@@ -80,7 +98,7 @@ export function PurchasingWorkspace({user}:{user:ApiUser}){
      </div>)}
     </div>
     <div className="order-summary"><span>Estimasi subtotal</span><strong>{money(estimate)}</strong><small>Pajak belum dihitung sampai keputusan DEC-003 ditetapkan. Nilai final berasal dari respons server.</small></div>
-    <button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan draft'}</button>
+    <div className="form-actions"><button className="primary-button" disabled={busy}>{busy?(editingId?'Memperbarui...':'Menyimpan...'):(editingId?'Perbarui draft':'Simpan draft')}</button>{editingId&&<button className="secondary-button" type="button" disabled={busy} onClick={cancelEdit}>Batal edit</button>}</div>
    </form>}
   </>}
   {loading&&<p className="loading-note">Memuat data...</p>}
