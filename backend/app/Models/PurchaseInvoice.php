@@ -10,5 +10,5 @@ class PurchaseInvoice extends Model {
  public function supplier(): BelongsTo { return $this->belongsTo(Supplier::class); }
  public function currency(): BelongsTo { return $this->belongsTo(Currency::class); }
  public function items(): HasMany { return $this->hasMany(PurchaseInvoiceItem::class); }
- public function matchDisputes(): HasMany { return $this->hasMany(MatchDispute::class); }
+ public function matchDisputes(): HasMany { return $this->hasMany(MatchDispute::class); }\n public function matchAllocations(): HasManyThrough { return $this->hasManyThrough(ThreeWayMatchAllocation::class, PurchaseInvoiceItem::class, 'purchase_invoice_id', 'purchase_invoice_item_id', 'id', 'id'); }
 }
