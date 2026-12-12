@@ -15,8 +15,16 @@ class ChartOfAccountController extends Controller
     {
         Gate::authorize('accounting.coa.view');
 
+        $search = trim((string) request('search', ''));
+
         $rows = ChartOfAccount::query()
             ->with('parent:id,account_code,account_name')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($matches) use ($search): void {
+                    $matches->where('account_code', 'like', '%'.$search.'%')
+                        ->orWhere('account_name', 'like', '%'.$search.'%');
+                });
+            })
             ->orderBy('account_code')
             ->paginate(min(max((int) request('per_page', 50), 1), 100));
 
