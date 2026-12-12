@@ -66,3 +66,10 @@ Automated frontend test framework is not configured in `frontend/package.json`; 
 - [ ] Backend rejects a statement line date outside the reconciliation period.
 - [ ] Backend rejects a linked transaction belonging to another cash/bank account or outside the period.
 - [ ] A reconciliation without an initial line can still be created.
+
+
+## Receipt/payment exchange-rate input
+- [ ] Customer Receipt form accepts an optional positive exchange rate and submits it when supplied.
+- [ ] Supplier Payment form accepts an optional positive exchange rate and submits it when supplied.
+- [ ] Leaving exchange rate blank omits the field and retains the API's existing nullable behavior.
+- [ ] No UI conversion or base-currency calculation is assumed from this field.
