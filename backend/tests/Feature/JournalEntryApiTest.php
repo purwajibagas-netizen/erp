@@ -29,7 +29,7 @@ class JournalEntryApiTest extends TestCase
 
     private function period(string $status = 'open'): FinancialPeriod
     {
-        $year = FinancialYear::query()->create(['name' => 'FY2027', 'start_date' => '2027-01-01', 'end_date' => '2027-12-31', 'status' => 'open']);
+        $year = FinancialYear::query()->create(['name' => 'FY2027-'.$this->getName(), 'start_date' => '2027-01-01', 'end_date' => '2027-12-31', 'status' => 'open']);
         return FinancialPeriod::query()->create(['financial_year_id' => $year->id, 'period_code' => 'P01', 'start_date' => '2027-01-01', 'end_date' => '2027-01-31', 'status' => $status]);
     }
 
