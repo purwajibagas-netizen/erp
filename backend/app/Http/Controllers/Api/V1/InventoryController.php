@@ -8,6 +8,7 @@ use App\Models\ProductVariant;
 use App\Models\StockBalance;
 use App\Models\StockLedger;
 use App\Models\Warehouse;
+use App\Services\Inventory\StockDimensionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
