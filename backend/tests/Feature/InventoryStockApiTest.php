@@ -66,6 +66,28 @@ class InventoryStockApiTest extends TestCase
         $balance = StockBalance::query()->firstOrFail();
         $balance->update(['on_hand' => '9.000000']);
 
+        // A second warehouse in the same branch is not visible merely because
+        // the operator can access the first warehouse directly.
+        $otherWarehouse = Warehouse::query()->create([
+            'branch_id' => $refs['branch']->id,
+            'code' => 'OTHER',
+            'name' => 'Other Warehouse',
+        ]);
+        $otherDimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+            $otherWarehouse,
+            $refs['product']->id,
+            null,
+            $refs['user']->id,
+        );
+        StockBalance::query()->create([
+            'stock_dimension_id' => $otherDimension->id,
+            'warehouse_id' => $otherWarehouse->id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => '5.000000',
+        ]);
+
         $response = $this->getJson('/api/v1/inventory/reconciliation')->assertOk();
         $response->assertJsonCount(1, 'data');
         $item = $response->json('data.0');
