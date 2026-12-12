@@ -9,3 +9,6 @@
 .do-create-panel{display:grid;gap:10px;margin-top:20px;padding:15px;border:1px solid #e5ebf0;border-radius:7px;background:#fbfcfd}
 .do-create-panel .primary-button{justify-self:start}
 @media(max-width:650px){.fulfillment-controls{grid-template-columns:1fr}.fulfillment-qty{width:92px}}
+
+.fulfillment-batch-do{display:flex;flex-direction:column;gap:6px;min-width:180px}
+.fulfillment-batch-do .fulfillment-qty{width:100%;max-width:240px}
