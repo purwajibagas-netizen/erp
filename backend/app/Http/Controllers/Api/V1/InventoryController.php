@@ -145,6 +145,7 @@ class InventoryController extends Controller
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
+            'location_id' => ['nullable', 'integer', 'exists:warehouse_locations,id'],
             'direction' => ['required', 'in:in,out'],
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -179,6 +180,7 @@ class InventoryController extends Controller
                 $product->id,
                 $variantId,
                 (int) $request->user()->id,
+                locationId: isset($data['location_id']) ? (int) $data['location_id'] : null,
                 batchId: isset($data['batch_id']) ? (int) $data['batch_id'] : null,
             );
             $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)
