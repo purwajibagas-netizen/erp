@@ -8,5 +8,6 @@ class PurchaseInvoiceItem extends Model {
  protected function casts(): array { return ['qty'=>'decimal:6','unit_price'=>'decimal:4','line_total'=>'decimal:4']; }
  public function invoice(): BelongsTo { return $this->belongsTo(PurchaseInvoice::class,'purchase_invoice_id'); }
  public function product(): BelongsTo { return $this->belongsTo(Product::class); }
+ public function unit(): BelongsTo { return $this->belongsTo(Unit::class); }
  public function matchAllocations(): HasMany { return $this->hasMany(ThreeWayMatchAllocation::class); }
 }
