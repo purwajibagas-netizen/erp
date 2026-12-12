@@ -16,7 +16,7 @@ class StockReservationController extends Controller
     {
         Gate::authorize('inventory.stock.view');
         $query = StockReservation::query()
-            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'dimension.batch:id,product_id,batch_no,expiry_date', 'dimension.serial:id,product_id,serial_no', 'dimension.serial:id,product_id,serial_no'])
+            ->with(['warehouse:id,branch_id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name', 'dimension.batch:id,product_id,batch_no,expiry_date', 'dimension.serial:id,product_id,serial_no', 'dimension.location:id,warehouse_id,code,name'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('sales_order_id')) {
@@ -57,7 +57,7 @@ class StockReservationController extends Controller
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
             'serial_id' => ['nullable', 'integer', 'exists:serial_numbers,id'],
-            'serial_id' => ['nullable', 'integer', 'exists:serial_numbers,id'],
+            'location_id' => ['nullable', 'integer', 'exists:warehouse_locations,id'],
         ]);
 
         $order = SalesOrder::query()->findOrFail($data['sales_order_id']);
@@ -72,6 +72,7 @@ class StockReservationController extends Controller
             (int) $request->user()->id,
             isset($data['batch_id']) ? (int) $data['batch_id'] : null,
             isset($data['serial_id']) ? (int) $data['serial_id'] : null,
+            isset($data['location_id']) ? (int) $data['location_id'] : null,
         );
 
         return response()->json([
@@ -93,6 +94,7 @@ class StockReservationController extends Controller
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
             'batch_id' => ['nullable', 'integer', 'exists:batches,id'],
             'serial_id' => ['nullable', 'integer', 'exists:serial_numbers,id'],
+            'location_id' => ['nullable', 'integer', 'exists:warehouse_locations,id'],
         ]);
         abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
 
