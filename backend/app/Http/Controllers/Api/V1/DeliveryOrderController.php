@@ -95,15 +95,15 @@ class DeliveryOrderController extends Controller
                 }
 
                 $product = Product::query()->findOrFail($line->product_id);
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial') {
-                    throw ValidationException::withMessages(['items' => 'Delivery Order serial belum tersedia; produk harus aktif dan merupakan item stok.']);
+                if (!$product->is_active || !$product->is_stock_item) {
+                    throw ValidationException::withMessages(['items' => 'Produk harus aktif dan merupakan item stok.']);
                 }
 
-                if ($product->tracking_type === 'batch' && empty($input['stock_reservation_id'])) {
-                    throw ValidationException::withMessages(['items' => 'Delivery Order batch-tracked harus menunjuk stock_reservation_id agar batch yang dipenuhi eksplisit.']);
+                if ($product->tracking_type !== 'none' && empty($input['stock_reservation_id'])) {
+                    throw ValidationException::withMessages(['items' => 'Produk batch/serial harus menunjuk stock_reservation_id agar dimensi stok yang dipenuhi eksplisit.']);
                 }
-                if ($product->tracking_type === 'batch' && $item->stock_reservation_id === null) {
-                    throw ValidationException::withMessages(['items' => 'Delivery Order batch-tracked harus memiliki stock_reservation_id.']);
+                if ($product->tracking_type !== 'none' && $item->stock_reservation_id === null) {
+                    throw ValidationException::withMessages(['items' => 'Delivery Order batch/serial harus memiliki stock_reservation_id.']);
                 }
 
                 $reservationQuery = StockReservation::query()
@@ -207,7 +207,7 @@ class DeliveryOrderController extends Controller
                 $line = SalesOrderItem::query()->whereKey($item->sales_order_item_id)
                     ->where('sales_order_id', $order->id)->lockForUpdate()->firstOrFail();
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->firstOrFail();
-                if (!$product->is_active || !$product->is_stock_item || $product->tracking_type === 'serial'
+                if (!$product->is_active || !$product->is_stock_item
                     || (int) $line->product_id !== (int) $product->id || (int) $line->variant_id !== (int) $item->variant_id) {
                     throw ValidationException::withMessages(['items' => 'Produk atau varian DO tidak lagi valid untuk posting.']);
                 }
@@ -237,6 +237,14 @@ class DeliveryOrderController extends Controller
                     throw ValidationException::withMessages(['items' => 'Kuantitas DO melebihi reservation yang masih aktif.']);
                 }
 
+                $dimension = $reservation->dimension()->first();
+                if ($dimension?->serial_id !== null) {
+                    $serial = DB::table('serial_numbers')->where('id', $dimension->serial_id)->lockForUpdate()->first();
+                    if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
+                        throw ValidationException::withMessages(['items' => 'Serial number tidak lagi berada pada dimensi stok reservation.']);
+                    }
+                }
+
                 $balance = StockBalance::query()
                     ->where('stock_dimension_id', $reservation->stock_dimension_id)
                     ->lockForUpdate()
@@ -263,6 +271,13 @@ class DeliveryOrderController extends Controller
                 }
                 $reservation->last_fulfilled_at = now();
                 $reservation->save();
+                if ($dimension?->serial_id !== null) {
+                    DB::table('serial_numbers')->where('id', $dimension->serial_id)->update([
+                        'current_stock_dimension_id' => null,
+                        'updated_by' => $request->user()->id,
+                        'updated_at' => now(),
+                    ]);
+                }
 
                 $line->qty_reserved = DecimalAmount::subtractQuantities((string) $line->qty_reserved, (string) $item->qty);
                 $line->qty_delivered = DecimalAmount::addQuantities((string) $line->qty_delivered, (string) $item->qty);
