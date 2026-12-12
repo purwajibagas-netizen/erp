@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\FinanceCashBankController;
 use App\Http\Controllers\Api\V1\ReceiptPaymentController;
+use App\Http\Controllers\Api\V1\PurchaseInvoiceMatchingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -130,6 +131,12 @@ Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')
     Route::post('/orders', [PurchaseOrderController::class, 'storePurchaseOrder'])->middleware('idempotency');
 });
 
+Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
+    Route::get('/invoices', [PurchaseInvoiceMatchingController::class, 'index'])->name('invoices.index');
+    Route::get('/invoices/{purchaseInvoice}', [PurchaseInvoiceMatchingController::class, 'show'])->whereNumber('purchaseInvoice')->name('invoices.show');
+    Route::post('/invoices/{purchaseInvoice}/match-allocations', [PurchaseInvoiceMatchingController::class, 'allocate'])->whereNumber('purchaseInvoice')->middleware('idempotency')->name('invoices.match-allocations.store');
+    Route::post('/invoices/{purchaseInvoice}/disputes', [PurchaseInvoiceMatchingController::class, 'openDispute'])->whereNumber('purchaseInvoice')->middleware('idempotency')->name('invoices.disputes.store');
+});
 Route::middleware('auth:sanctum')->prefix('workflow')->name('api.workflow.')->group(function (): void {
     Route::get('/definitions', [WorkflowController::class, 'definitions'])->name('definitions.index');
     Route::post('/definitions', [WorkflowController::class, 'storeDefinition'])->middleware('idempotency')->name('definitions.store');
