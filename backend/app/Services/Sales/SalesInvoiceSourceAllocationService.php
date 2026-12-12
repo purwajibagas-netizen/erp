@@ -1,22 +1,16 @@
 <?php
 
-namespace App\\Services\\Sales;
+namespace App\Services\Sales;
 
-use App\\Models\\DeliveryOrderItem;
-use App\\Models\\InvoiceSourceAllocation;
-use App\\Models\\SalesInvoiceItem;
-use App\\Models\\SalesOrderItem;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\ValidationException;
+use App\Models\DeliveryOrderItem;
+use App\Models\InvoiceSourceAllocation;
+use App\Models\SalesInvoiceItem;
+use App\Models\SalesOrderItem;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SalesInvoiceSourceAllocationService
 {
-    /**
-     * Allocate an invoice line to a Sales Order line.
-     *
-     * The source line is locked before the cumulative allocation is checked,
-     * so concurrent invoice drafts cannot consume the same remaining quantity.
-     */
     public function allocateFromSalesOrder(
         int $invoiceItemId,
         int $salesOrderItemId,
@@ -29,9 +23,10 @@ class SalesInvoiceSourceAllocationService
             $invoice = $invoiceItem->invoice()->lockForUpdate()->firstOrFail();
             $order = $source->salesOrder()->lockForUpdate()->firstOrFail();
 
-            $this->assertPositiveDecimal($quantity, 'quantity');
-            $this->assertNonNegativeDecimal($amount, 'amount');
+            $this->assertPositiveDecimal($quantity, 'quantity', 6);
+            $this->assertNonNegativeDecimal($amount, 'amount', 4);
             $this->assertSameInvoiceLine($invoiceItem, $source->product_id, $source->variant_id, $source->unit_id);
+
             if ((int) $invoice->branch_id !== (int) $order->branch_id
                 || (int) $invoice->customer_id !== (int) $order->customer_id) {
                 throw ValidationException::withMessages(['source' => 'Sales Order source must belong to the same branch and customer as the invoice.']);
@@ -40,10 +35,7 @@ class SalesInvoiceSourceAllocationService
             $alreadyAllocated = InvoiceSourceAllocation::query()
                 ->where('sales_order_item_id', $source->id)
                 ->sum('allocated_qty');
-            $remaining = $this->decimalSubtract((string) $source->qty_ordered, (string) $alreadyAllocated, 6);
-            if ($this->decimalCompare($quantity, $remaining, 6) === 1) {
-                throw ValidationException::withMessages(['quantity' => 'Allocation exceeds the remaining Sales Order quantity.']);
-            }
+            $this->assertWithinRemaining((string) $source->qty_ordered, (string) $alreadyAllocated, $quantity, 'Sales Order');
 
             return InvoiceSourceAllocation::query()->create([
                 'sales_invoice_item_id' => $invoiceItem->id,
@@ -55,9 +47,6 @@ class SalesInvoiceSourceAllocationService
         }, 3);
     }
 
-    /**
-     * Allocate an invoice line to a posted Delivery Order line.
-     */
     public function allocateFromDeliveryOrder(
         int $invoiceItemId,
         int $deliveryOrderItemId,
@@ -70,25 +59,35 @@ class SalesInvoiceSourceAllocationService
             $delivery = $source->deliveryOrder()->lockForUpdate()->firstOrFail();
             $orderItem = $source->salesOrderItem()->lockForUpdate()->firstOrFail();
             $invoice = $invoiceItem->invoice()->lockForUpdate()->firstOrFail();
+            $order = $orderItem->salesOrder()->lockForUpdate()->firstOrFail();
 
-            $this->assertPositiveDecimal($quantity, 'quantity');
-            $this->assertNonNegativeDecimal($amount, 'amount');
+            $this->assertPositiveDecimal($quantity, 'quantity', 6);
+            $this->assertNonNegativeDecimal($amount, 'amount', 4);
+
             if ($delivery->status !== 'posted') {
                 throw ValidationException::withMessages(['source' => 'Only a posted Delivery Order can be invoiced.']);
             }
+
             $this->assertSameInvoiceLine($invoiceItem, $source->product_id, $source->variant_id, $source->unit_id);
             if ((int) $invoice->branch_id !== (int) $delivery->branch_id
-                || (int) $invoice->customer_id !== (int) $delivery->customer_id) {
-                throw ValidationException::withMessages(['source' => 'Delivery Order source must belong to the same branch and customer as the invoice.']);
+                || (int) $invoice->customer_id !== (int) $delivery->customer_id
+                || (int) $delivery->branch_id !== (int) $order->branch_id
+                || (int) $delivery->customer_id !== (int) $order->customer_id) {
+                throw ValidationException::withMessages(['source' => 'Delivery Order source must belong to the same branch and customer as its Sales Order and invoice.']);
             }
 
-            $alreadyAllocated = InvoiceSourceAllocation::query()
+            $alreadyAllocatedForDelivery = InvoiceSourceAllocation::query()
                 ->where('delivery_order_item_id', $source->id)
                 ->sum('allocated_qty');
-            $remaining = $this->decimalSubtract((string) $source->qty, (string) $alreadyAllocated, 6);
-            if (bccomp($quantity, $remaining, 6) === 1) {
-                throw ValidationException::withMessages(['quantity' => 'Allocation exceeds the remaining delivered quantity.']);
-            }
+            $this->assertWithinRemaining((string) $source->qty, (string) $alreadyAllocatedForDelivery, $quantity, 'Delivery Order');
+
+            // A Sales Order line may be invoiced directly or through Delivery Orders.
+            // Locking the Sales Order item serializes both allocation paths.
+            $alreadyAllocatedForOrder = InvoiceSourceAllocation::query()
+                ->where('sales_order_item_id', $orderItem->id)
+                ->orWhereHas('deliveryOrderItem', fn ($query) => $query->where('sales_order_item_id', $orderItem->id))
+                ->sum('allocated_qty');
+            $this->assertWithinRemaining((string) $orderItem->qty_ordered, (string) $alreadyAllocatedForOrder, $quantity, 'Sales Order');
 
             return InvoiceSourceAllocation::query()->create([
                 'sales_invoice_item_id' => $invoiceItem->id,
@@ -113,17 +112,35 @@ class SalesInvoiceSourceAllocationService
         }
     }
 
-    private function assertPositiveDecimal(string $value, string $field): void
+    private function assertWithinRemaining(string $sourceQuantity, string $allocatedQuantity, string $requestedQuantity, string $sourceName): void
     {
-        if (! preg_match('/^\\d{1,14}(?:\\.\\d{1,6})?$/', $value) || $this->decimalCompare($value, '0', 6) !== 1) {
+        $remaining = $this->decimalSubtract($sourceQuantity, $allocatedQuantity, 6);
+        if ($this->decimalCompare($requestedQuantity, $remaining, 6) === 1) {
+            throw ValidationException::withMessages(['quantity' => "Allocation exceeds the remaining {$sourceName} quantity."]);
+        }
+    }
+
+    private function assertPositiveDecimal(string $value, string $field, int $scale): void
+    {
+        $this->assertDecimalFormat($value, $field, $scale);
+        if ($this->decimalCompare($value, '0', $scale) !== 1) {
             throw ValidationException::withMessages([$field => 'The value must be greater than zero.']);
         }
     }
 
-    private function assertNonNegativeDecimal(string $value, string $field): void
+    private function assertNonNegativeDecimal(string $value, string $field, int $scale): void
     {
-        if (! preg_match('/^\\d{1,16}(?:\\.\\d{1,4})?$/', $value) || $this->decimalCompare($value, '0', 4) === -1) {
+        $this->assertDecimalFormat($value, $field, $scale);
+        if ($this->decimalCompare($value, '0', $scale) === -1) {
             throw ValidationException::withMessages([$field => 'The value must not be negative.']);
+        }
+    }
+
+    private function assertDecimalFormat(string $value, string $field, int $scale): void
+    {
+        $pattern = '/^\d{1,16}(?:\.\d{1,' . $scale . '})?$/';
+        if (! preg_match($pattern, $value)) {
+            throw ValidationException::withMessages([$field => 'The value has an invalid decimal format or precision.']);
         }
     }
 
