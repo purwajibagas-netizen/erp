@@ -159,15 +159,24 @@ class InventoryStockApiTest extends TestCase
     public function test_adjustment_in_and_out_update_balance_and_append_ledger(): void
     {
         $refs = $this->setupInventoryActor();
+        $location = \\App\\Models\\WarehouseLocation::query()->create([
+            'warehouse_id' => $refs['warehouse']->id,
+            'code' => 'BIN-A-01',
+            'name' => 'Bin A-01',
+            'location_type' => 'bin',
+            'is_active' => true,
+        ]);
         $this->actingAs($refs['user'], 'web')->withHeader('Idempotency-Key', 'inventory-in-0001')
             ->postJson('/api/v1/inventory/adjustments', [
                 'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+                'location_id' => $location->id,
                 'direction' => 'in', 'quantity' => '10.500000', 'reason' => 'Opening stock',
             ])->assertCreated()->assertJsonPath('data.stock_movement.movement_type', 'adjustment_in');
 
         $this->withHeader('Idempotency-Key', 'inventory-out-0001')
             ->postJson('/api/v1/inventory/adjustments', [
                 'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+                'location_id' => $location->id,
                 'direction' => 'out', 'quantity' => '3.250000', 'reason' => 'Koreksi stok opname',
             ])->assertCreated();
 
@@ -188,6 +197,7 @@ class InventoryStockApiTest extends TestCase
         $balance = StockBalance::query()->firstOrFail();
         $this->assertNotNull($balance->stock_dimension_id);
         $this->assertSame(64, strlen((string) $balance->dimension->canonical_key));
+        $this->assertSame($location->id, (int) $balance->dimension->location_id);
         $this->assertDatabaseHas('stock_ledger', [
             'transaction_uuid' => StockLedger::query()->value('event_id'),
             'stock_dimension_id' => $balance->stock_dimension_id,
