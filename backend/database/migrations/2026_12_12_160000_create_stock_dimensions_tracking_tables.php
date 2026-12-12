@@ -28,7 +28,7 @@ return new class extends Migration
             $table->date('manufacture_date')->nullable();
             $table->date('expiry_date')->nullable();
             $table->foreignId('supplier_id')->nullable()->constrained('suppliers')->restrictOnDelete();
-            $table->string('status', 30)->default('active');
+            $table->string('status', 30)->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamps();
@@ -58,7 +58,7 @@ return new class extends Migration
             $table->foreignId('product_id')->constrained('products')->restrictOnDelete();
             $table->string('serial_no', 100)->nullable();
             $table->foreignId('batch_id')->nullable()->constrained('batches')->restrictOnDelete();
-            $table->string('status', 30)->default('available');
+            $table->string('status', 30)->nullable();
             $table->foreignId('current_stock_dimension_id')->nullable()->constrained('stock_dimensions')->restrictOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->restrictOnDelete();
