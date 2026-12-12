@@ -578,3 +578,13 @@ Every source submodule above must eventually be split into independently traceab
 - Added coverage for missing, undersized and oversized `Idempotency-Key` headers. These requests must be rejected before the test business handler creates any effect or idempotency row.
 - No production middleware behavior was changed; this change codifies the existing contract (8–128 characters; non-2xx/3xx responses at or above 400 release the key).
 - Tests are prepared but **not run**, per project execution policy. SQLite/MariaDB behavior and concurrent retry semantics remain unverified.
+
+
+### CHG-CORE-OUTBOX-001 — Outbox dispatch retry regression coverage and delivery semantics audit
+
+- Inspected `PublishOutboxMessages` and `ConsumeNotificationOutbox` command implementations and their existing feature tests.
+- Added a regression test in `backend/tests/Feature/OutboxPublisherTest.php` for listener/dispatcher failure: the message must remain unpublished, increment attempts, record the error, and receive a future retry time.
+- Existing notification consumer coverage already verifies duplicate consume invocation does not create duplicate notifications through `notification_outbox_receipts` and notification uniqueness.
+- Delivery semantics finding: publisher dispatch and `published_at` update are separate operations. A process crash after event dispatch but before marking the row published can dispatch the same event again. Therefore the publisher is **at-least-once**, not exactly-once. Consumers/handlers must be idempotent by `event_id`; the notification consumer has a receipt-based guard. No exactly-once guarantee is claimed for other event listeners.
+- Retry backoff and error persistence are covered statically; retry timing, database locking and crash-window behavior are not runtime-verified.
+- Tests are prepared but **not run**. MariaDB concurrency and failure-injection testing remain pending.
