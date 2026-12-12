@@ -588,3 +588,12 @@ Every source submodule above must eventually be split into independently traceab
 - Delivery semantics finding: publisher dispatch and `published_at` update are separate operations. A process crash after event dispatch but before marking the row published can dispatch the same event again. Therefore the publisher is **at-least-once**, not exactly-once. Consumers/handlers must be idempotent by `event_id`; the notification consumer has a receipt-based guard. No exactly-once guarantee is claimed for other event listeners.
 - Retry backoff and error persistence are covered statically; retry timing, database locking and crash-window behavior are not runtime-verified.
 - Tests are prepared but **not run**. MariaDB concurrency and failure-injection testing remain pending.
+
+
+## CHG-ACC-003 — General Ledger read API foundation
+
+- Added a read-only account ledger endpoint over posted journal lines, with date range, optional branch filter, opening debit/credit, period totals, net movement and paginated detail.
+- Added dedicated `accounting.ledger.view` permission and branch-scope filtering for both journal header and line dimensions.
+- Added `backend/tests/Feature/GeneralLedgerApiTest.php` for posted-only filtering, opening/period totals, and authorization.
+- This is a read model only. Trial Balance, financial statements, period closing, FX and UI integration remain incomplete.
+- Tests prepared but not run per project instruction; MariaDB and browser verification remain pending.
