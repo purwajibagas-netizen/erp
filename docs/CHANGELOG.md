@@ -429,7 +429,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB-only integration test that starts two independent Laravel application workers behind a shared barrier and has both attempt to post the same draft Delivery Order.
 - The test asserts a single successful posting, a domain rejection for the competing worker, one stock-ledger movement, one DO posting outbox event (plus the originating SO event), and exactly-once stock/reservation/Sales Order quantity effects.
 - The test invokes the real Delivery Order controller directly with authenticated actors; HTTP routing, Sanctum middleware and concurrent IdempotencyMiddleware execution are not covered by this test.
-- Verification: pending CI run on the current branch head. No production application behavior or schema changed.
+- Verification: PASSED in MariaDB 10.11 CI run `48905352644`; `MariaDbDeliveryOrderConcurrencyTest` passed. No production application behavior or schema changed.
 
 
 ### CHG-INV-007 — Stock Transfer competing-dispatch concurrency regression
@@ -437,7 +437,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB-only multi-process regression test for two independent Laravel workers dispatching the same draft Stock Transfer at the same time.
 - The test asserts exactly one successful dispatch, one domain rejection, one source stock decrement, one in-transit increment, one dispatch ledger row, one DISPATCH leg and one outbox event.
 - The test invokes the actual controller directly; HTTP routing and concurrent IdempotencyMiddleware behavior remain outside its scope.
-- Verification: pending CI on the current branch head. No production application behavior or schema changed.
+- Verification: PASSED in MariaDB 10.11 CI run `48905352644`; `MariaDbStockTransferConcurrencyTest` passed. No production application behavior or schema changed.
 
 
 ## CHG-INV-008 — MariaDB HTTP idempotency worker harness correction
@@ -446,7 +446,7 @@ All material repository changes are recorded here. This log does not replace the
 - Replaced inline PHP source execution with a temporary PHP worker file, invoked as a separate process with a base64-encoded payload argument. The test retains two independent Laravel applications, a shared start barrier, real HTTP kernel handling, same-key response replay assertions, and exactly-once outbox/idempotency persistence checks.
 - Applied directly to `feature/core-organization-foundation` (PR #1 branch), commit `d9ef0a60404c7406adb06af3cdead8e479553551015743ae47e80d728b0afe9b`.
 - No production application behavior, schema, API contract, or business rule changed.
-- Verification: pending CI for this branch head. Do not mark concurrent HTTP idempotency acceptance as passed until MariaDB executes the test successfully.
+- Verification: PASSED in MariaDB 10.11 CI run `48905352644`; `MariaDbIdempotencyHttpConcurrencyTest` passed.
 
 ## CHG-INV-009 — Stock dimension integrity and ledger source traceability
 - Enforced canonical stock dimension resolution across branch, warehouse, product, variant, location, batch and serial.
@@ -454,4 +454,4 @@ All material repository changes are recorded here. This log does not replace the
 - Added source document and source line identifiers to Stock Ledger entries produced by Goods Receipt, Delivery Order, and Stock Transfer dispatch/receipt.
 - Updated inventory test fixtures and added regression coverage for canonical batch/serial dimensions.
 - Corrected dimension migration index naming and rollback ordering, including foreign-key-supporting indexes.
-- Verification on branch CI run `48905352644`: Laravel 13 suite passed; React/TypeScript checks passed; MariaDB 10.11 remains in progress. No MariaDB pass is claimed until the job completes.
+- Verification: CI run `48905352644` passed all jobs. MariaDB 10.11 suite: 90 tests passed (613 assertions); Laravel 13 and React/TypeScript checks also passed.
