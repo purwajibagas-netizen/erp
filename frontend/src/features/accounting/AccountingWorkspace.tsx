@@ -150,6 +150,7 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
     </form>}
   </section>}
   {canViewLedger && <GeneralLedgerPanel accounts={rows} canSelectAccounts={canView} />}
+  {user.is_super_admin || user.permissions.includes('accounting.trial-balance.view') ? <TrialBalancePanel /> : null}
   </>
 }
 
@@ -243,5 +244,74 @@ function GeneralLedgerPanel({ accounts, canSelectAccounts }: { accounts: Account
       <div className="pagination"><span>Halaman {page} dari {lastPage} · {total} baris</span><div><button type="button" disabled={page <= 1 || loading} onClick={() => void load(page - 1)}>Sebelumnya</button><button type="button" disabled={page >= lastPage || loading} onClick={() => void load(page + 1)}>Berikutnya</button></div></div>
     </>}
     {!result && !loading && !searched && <p className="empty-table">Pilih akun dan rentang tanggal untuk menampilkan mutasi buku besar.</p>}
+  </section>
+}
+
+
+type TrialBalanceRow = {
+  account_id: number
+  account_code: string
+  account_name: string
+  account_type: string
+  normal_balance: string
+  debit: string
+  credit: string
+  net_debit: string
+}
+type TrialBalanceResult = {
+  as_of: string
+  branch_id: number | null
+  accounts: TrialBalanceRow[]
+  totals: { debit: string; credit: string; difference: string }
+}
+function TrialBalancePanel() {
+  const [asOf, setAsOf] = useState('')
+  const [branchId, setBranchId] = useState('')
+  const [includeInactive, setIncludeInactive] = useState(false)
+  const [result, setResult] = useState<TrialBalanceResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  async function load(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!asOf) { setError('Tanggal posisi wajib diisi.'); return }
+    setLoading(true); setError('')
+    const params = new URLSearchParams({ as_of: asOf })
+    if (branchId) params.set('branch_id', branchId)
+    if (includeInactive) params.set('include_inactive', '1')
+    try {
+      const response = await api(`/api/v1/accounting/trial-balance?${params.toString()}`)
+      setResult(response.data as TrialBalanceResult)
+    } catch (cause) {
+      setResult(null)
+      setError(cause instanceof Error ? cause.message : 'Gagal memuat neraca saldo.')
+    } finally { setLoading(false) }
+  }
+  const amount = (value: string) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(value || 0))
+  return <section className="workspace-card ledger-panel">
+    <div className="workspace-toolbar">
+      <div><h2>Neraca Saldo (Trial Balance)</h2><p>Akumulasi debit dan kredit akun dari jurnal berstatus posted sampai tanggal posisi.</p></div>
+    </div>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    <form className="data-form compact-form ledger-filter" onSubmit={load}>
+      <label>Tanggal posisi<input required type="date" value={asOf} onChange={event => setAsOf(event.target.value)} /></label>
+      <label>ID cabang (opsional)<input type="number" min="1" step="1" value={branchId} onChange={event => setBranchId(event.target.value)} placeholder="Semua cabang yang diizinkan" /></label>
+      <label className="remember-option"><input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} /> Sertakan akun nonaktif</label>
+      <div className="form-actions"><button className="primary-button" type="submit" disabled={loading}>{loading ? 'Memuat...' : 'Tampilkan neraca saldo'}</button></div>
+    </form>
+    {result && <>
+      <div className="ledger-account-heading"><strong>Neraca saldo per {result.as_of}</strong><span>{result.accounts.length} akun</span></div>
+      <div className="ledger-summary-grid ledger-summary-three">
+        <article><span>Total Debit</span><strong>{amount(result.totals.debit)}</strong></article>
+        <article><span>Total Kredit</span><strong>{amount(result.totals.credit)}</strong></article>
+        <article><span>Selisih Debit − Kredit</span><strong>{amount(result.totals.difference)}</strong></article>
+      </div>
+      <div className="data-table-wrap">
+        <table className="data-table"><thead><tr><th>Kode akun</th><th>Nama akun</th><th>Jenis</th><th>Saldo normal</th><th className="number-cell">Debit</th><th className="number-cell">Kredit</th><th className="number-cell">Net Debit</th></tr></thead>
+          <tbody>{result.accounts.map(row => <tr key={row.account_id}><td>{row.account_code}</td><td>{row.account_name}</td><td>{row.account_type}</td><td>{row.normal_balance}</td><td className="number-cell">{amount(row.debit)}</td><td className="number-cell">{amount(row.credit)}</td><td className="number-cell">{amount(row.net_debit)}</td></tr>)}</tbody>
+        </table>
+        {result.accounts.length === 0 && <p className="empty-table">Tidak ada akun untuk kriteria ini.</p>}
+      </div>
+    </>}
+    {!result && <p className="empty-table">Tentukan tanggal posisi untuk menyusun neraca saldo.</p>}
   </section>
 }
