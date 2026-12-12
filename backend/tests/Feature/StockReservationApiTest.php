@@ -125,7 +125,7 @@ class StockReservationApiTest extends TestCase
         $this->assertDatabaseHas('stock_reservations', [
             'source_line_id' => $lineId,
             'stock_dimension_id' => $dimensionId,
-            'quantity' => '7.000000',
+            'qty_reserved' => '7.000000',
         ]);
         $this->assertSame('7.000000', (string) $balance->fresh()->reserved_quantity);
         $this->assertSame('0.000000', (string) $balance->fresh()->available_quantity);
