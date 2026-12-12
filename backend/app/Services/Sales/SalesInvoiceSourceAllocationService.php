@@ -34,6 +34,7 @@ class SalesInvoiceSourceAllocationService
 
             $alreadyAllocated = InvoiceSourceAllocation::query()
                 ->where('sales_order_item_id', $source->id)
+                ->orWhereHas('deliveryOrderItem', fn ($query) => $query->where('sales_order_item_id', $source->id))
                 ->sum('allocated_qty');
             $this->assertWithinRemaining((string) $source->qty_ordered, (string) $alreadyAllocated, $quantity, 'Sales Order');
 
