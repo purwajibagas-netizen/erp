@@ -146,6 +146,13 @@ Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')
     Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('chart-of-accounts.update');
 });
 
+Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
+    Route::get('/journals', [JournalEntryController::class, 'index'])->name('journals.index');
+    Route::post('/journals', [JournalEntryController::class, 'store'])->name('journals.store');
+    Route::post('/journals/{journalEntry}/post', [JournalEntryController::class, 'post'])->whereNumber('journalEntry')->name('journals.post');
+    Route::post('/journals/{journalEntry}/reverse', [JournalEntryController::class, 'reverse'])->whereNumber('journalEntry')->name('journals.reverse');
+});
+
 Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
     Route::get('/locations', [InventoryTrackingController::class, 'locations'])->name('locations.index');
     Route::post('/locations', [InventoryTrackingController::class, 'storeLocation'])->middleware('idempotency')->name('locations.store');
