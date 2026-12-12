@@ -28,6 +28,9 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
   const [deliveryDate, setDeliveryDate] = useState(TODAY)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
+  const [serialSelection, setSerialSelection] = useState<Record<string, string>>({})
+  const [serialsByProduct, setSerialsByProduct] = useState<Record<string, Row[]>>({})
+  const [serialRefresh, setSerialRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -63,6 +66,22 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   useEffect(() => { void load() }, [load])
   useEffect(() => { if (selectedOrderId && canViewReservations) void loadReservations(selectedOrderId) }, [loadReservations, selectedOrderId, canViewReservations])
 
+  useEffect(() => {
+    if (!selectedOrderId || !selectedWarehouseId) { setSerialsByProduct({}); return }
+    const order = orders.find(item => String(item.id) === selectedOrderId)
+    const serialProducts = [...new Set((order?.items ?? []).filter(line => (line.product as Row | undefined)?.tracking_type === 'serial').map(line => String(line.product_id)))]
+    if (!serialProducts.length) { setSerialsByProduct({}); return }
+    Promise.all(serialProducts.map(async productId => {
+      const response = await api('/api/v1/inventory/serial-numbers?product_id=' + encodeURIComponent(productId) + '&per_page=100')
+      const available = asRows(response.data).filter(serial => {
+        const dimension = serial.current_dimension as Row | undefined
+        return Number(dimension?.warehouse_id) === Number(selectedWarehouseId)
+      })
+      return [productId, available] as const
+    })).then(results => setSerialsByProduct(Object.fromEntries(results)))
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat serial number yang tersedia.'))
+  }, [selectedOrderId, selectedWarehouseId, orders, serialRefresh])
+
   const selectedOrder = orders.find(order => String(order.id) === selectedOrderId)
   const eligibleWarehouses = warehouses.filter(warehouse => Number(warehouse.branch_id) === Number(selectedOrder?.branch_id))
   const activeReservations = reservations.filter(reservation => reservation.status === 'active')
@@ -85,15 +104,20 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       setNotice('Perintah berhasil diproses.')
       await load()
       if (selectedOrderId && canViewReservations) await loadReservations(selectedOrderId)
+      setSerialRefresh(value => value + 1)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Perintah gagal diproses.')
     } finally { setBusy(false) }
   }
 
   async function reserveLine(line: OrderLine) {
-    const quantity = quantities[getKey(line)] || String(remainingToReserve(line))
-    await runCommand('reserve-' + line.id, '/api/v1/sales/orders/' + selectedOrderId + '/reserve', {
+    const serialTracked = (line.product as Row | undefined)?.tracking_type === 'serial'
+    const serialId = serialSelection[getKey(line)]
+    if (serialTracked && !serialId) { setError('Pilih satu serial number untuk reservasi produk serial.'); return }
+    const quantity = serialTracked ? '1.000000' : (quantities[getKey(line)] || String(remainingToReserve(line)))
+    await runCommand('reserve-' + line.id + (serialId ? '-' + serialId : ''), '/api/v1/sales/orders/' + selectedOrderId + '/reserve', {
       sales_order_item_id: line.id, warehouse_id: Number(selectedWarehouseId), quantity,
+      ...(serialId ? { serial_id: Number(serialId) } : {}),
     })
   }
 
@@ -133,11 +157,13 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     {selectedOrder && selectedWarehouseId && <div className="fulfillment-section">
       <h3>Item Sales Order · {String(selectedOrder.document_no ?? selectedOrder.id)}</h3>
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Qty Order</th><th>Reserved</th><th>Delivered</th><th>Sisa dapat direservasi</th><th>Qty reserve</th><th>Aksi</th></tr></thead><tbody>
-        {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}{line.variant && <small> · {String((line.variant as Row).sku ?? '')}</small>}</td><td>{qty(line.qty_ordered)}</td><td>{qty(line.qty_reserved)}</td><td>{qty(line.qty_delivered)}</td><td>{qty(remainingToReserve(line))}</td><td><input aria-label={'Kuantitas reserve baris ' + line.id} className="fulfillment-qty" type="number" min="0.000001" max={remainingToReserve(line)} step="0.000001" value={quantities[getKey(line)] ?? ''} onChange={event => setQuantities(value => ({ ...value, [getKey(line)]: event.target.value }))} placeholder={String(remainingToReserve(line))}/></td><td><button className="table-action" type="button" disabled={busy || !canReserve || remainingToReserve(line) <= 0 || !Number(quantities[getKey(line)] || remainingToReserve(line))} onClick={() => void reserveLine(line)}>Reserve</button></td></tr>)}
+        {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}{line.variant && <small> · {String((line.variant as Row).sku ?? '')}</small>}</td><td>{qty(line.qty_ordered)}</td><td>{qty(line.qty_reserved)}</td><td>{qty(line.qty_delivered)}</td><td>{qty(remainingToReserve(line))}</td><td>{(line.product as Row | undefined)?.tracking_type === 'serial'
+          ? <select aria-label={'Serial number baris ' + line.id} className="fulfillment-qty" value={serialSelection[getKey(line)] ?? ''} onChange={event => setSerialSelection(value => ({ ...value, [getKey(line)]: event.target.value }))}><option value="">Pilih serial</option>{(serialsByProduct[String(line.product_id)] ?? []).map(serial => <option key={serial.id} value={String(serial.id)}>{String(serial.serial_no ?? serial.id)}</option>)}</select>
+          : <input aria-label={'Kuantitas reserve baris ' + line.id} className="fulfillment-qty" type="number" min="0.000001" max={remainingToReserve(line)} step="0.000001" value={quantities[getKey(line)] ?? ''} onChange={event => setQuantities(value => ({ ...value, [getKey(line)]: event.target.value }))} placeholder={String(remainingToReserve(line))}/>}</td><td><button className="table-action" type="button" disabled={busy || !canReserve || remainingToReserve(line) <= 0 || ((line.product as Row | undefined)?.tracking_type === 'serial' ? !serialSelection[getKey(line)] : !Number(quantities[getKey(line)] || remainingToReserve(line)))} onClick={() => void reserveLine(line)}>Reserve</button></td></tr>)}
       </tbody></table></div>
       {canViewReservations && <><h3>Reservation aktif untuk gudang terpilih</h3>
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor</th><th>Produk</th><th>Qty reserve</th><th>Fulfilled</th><th>Released</th><th>Sisa aktif</th><th>Aksi</th></tr></thead><tbody>
-        {activeReservations.filter(r => Number(r.warehouse_id) === Number(selectedWarehouseId)).map(reservation => { const outstanding = Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0); return <tr key={reservation.id}><td>{String(reservation.reservation_no ?? reservation.id)}</td><td>{String((reservation.product as Row | undefined)?.name ?? reservation.product_id)}</td><td>{qty(reservation.qty_reserved)}</td><td>{qty(reservation.qty_fulfilled)}</td><td>{qty(reservation.qty_released)}</td><td>{qty(outstanding)}</td><td><button className="table-action" type="button" disabled={busy || !canReserve || outstanding <= 0} onClick={() => void releaseReservation(reservation)}>Release</button></td></tr> })}
+        {activeReservations.filter(r => Number(r.warehouse_id) === Number(selectedWarehouseId)).map(reservation => { const outstanding = Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0); return <tr key={reservation.id}><td>{String(reservation.reservation_no ?? reservation.id)}</td><td>{String((reservation.product as Row | undefined)?.name ?? reservation.product_id)}{reservation.dimension && (reservation.dimension as Row).serial && <small> · SN {String(((reservation.dimension as Row).serial as Row).serial_no ?? '')}</small>}</td><td>{qty(reservation.qty_reserved)}</td><td>{qty(reservation.qty_fulfilled)}</td><td>{qty(reservation.qty_released)}</td><td>{qty(outstanding)}</td><td><button className="table-action" type="button" disabled={busy || !canReserve || outstanding <= 0} onClick={() => void releaseReservation(reservation)}>Release</button></td></tr> })}
         {activeReservations.filter(r => Number(r.warehouse_id) === Number(selectedWarehouseId)).length === 0 && <tr><td colSpan={7}>Belum ada reservation aktif untuk gudang ini.</td></tr>}
       </tbody></table></div></>}
       {canManageDelivery && <div className="do-create-panel"><h3>Buat Delivery Order draft</h3><label>Tanggal pengiriman<input type="date" required value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)}/></label><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Sisa reservation gudang ini</th><th>Qty DO</th></tr></thead><tbody>
