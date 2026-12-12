@@ -489,3 +489,14 @@ Every source submodule above must eventually be split into independently traceab
 - Added granular view/manage permissions for Sales Invoice and Purchase Invoice.
 - Scope boundary: no invoice write/posting API is exposed yet. This avoids accepting client-calculated totals, inventing tax/discount formulas, or allowing source allocations without locked cumulative quantity checks. No AR/AP allocation is added in this change.
 - Verification status: migrations/models/permissions are committed; tests and CI have not been executed. MariaDB migration compatibility and constraints remain to be verified.
+
+
+### CHG-INV-002 — Sales Invoice source allocation service (foundation)
+
+- Added a domain service to allocate a Sales Invoice line against either a Sales Order item or a posted Delivery Order item.
+- Each allocation runs in a database transaction, locks the invoice/source rows, checks branch/customer ownership and product/variant/unit consistency, and compares cumulative allocations against the source quantity before inserting.
+- The service stores exactly one source FK for allocations it creates. The existing table still does not enforce the exactly-one-source invariant for direct database writes; no invoice allocation API is exposed in this change.
+- Decimal validation/comparison is performed using database DECIMAL casts; no PHP BCMath extension dependency is introduced.
+- Added the missing SalesOrderItem::salesOrder() relationship required by the service.
+- Scope boundary: no invoice totals/tax calculation, invoice creation/posting, SO-versus-DO policy selection, source allocation reversal/edit lifecycle, AR/AP allocation, or three-way match tolerance was inferred.
+- Verification: implementation committed, but automated tests, MariaDB execution, and concurrency tests have not yet run. Treat this as an unverified foundation, not an accepted invoice workflow.
