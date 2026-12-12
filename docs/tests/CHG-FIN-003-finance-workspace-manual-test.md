@@ -73,3 +73,13 @@ Automated frontend test framework is not configured in `frontend/package.json`; 
 - [ ] Supplier Payment form accepts an optional positive exchange rate and submits it when supplied.
 - [ ] Leaving exchange rate blank omits the field and retains the API's existing nullable behavior.
 - [ ] No UI conversion or base-currency calculation is assumed from this field.
+
+
+## Payment allocation API acceptance (backend)
+- [ ] Customer Receipt allocation is rejected unless receipt and Sales Invoice are both posted.
+- [ ] Supplier Payment allocation is rejected unless payment and Purchase Invoice are both posted.
+- [ ] Customer/supplier mismatch and currency mismatch are rejected.
+- [ ] Allocation is rejected when it exceeds remaining payment amount.
+- [ ] Allocation is rejected when it exceeds invoice outstanding.
+- [ ] Repeated partial allocations for the same payment/invoice pair accumulate without creating duplicate pair rows.
+- [ ] Actor must have branch access to both payment and invoice.
