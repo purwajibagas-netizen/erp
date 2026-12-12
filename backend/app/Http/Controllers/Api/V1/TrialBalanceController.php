@@ -57,7 +57,8 @@ class TrialBalanceController extends Controller
             ->get([
                 'chart_of_accounts.id', 'chart_of_accounts.account_code', 'chart_of_accounts.account_name',
                 'chart_of_accounts.account_type', 'chart_of_accounts.normal_balance',
-            ])
+            ])->addSelect(DB::raw('COALESCE(posted_totals.debit, 0) AS debit'))
+            ->addSelect(DB::raw('COALESCE(posted_totals.credit, 0) AS credit'))
             ->map(function (ChartOfAccount $account): array {
                 $debit = (string) ($account->getAttribute('debit') ?? '0.0000');
                 $credit = (string) ($account->getAttribute('credit') ?? '0.0000');
