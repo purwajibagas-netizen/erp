@@ -2,6 +2,17 @@
 
 All material repository changes are recorded here. This log does not replace the detailed Development Registry.
 
+## 2026-12-12
+
+### CHG-SO-002 — Sales and Purchasing draft maintenance
+- Added idempotent `PUT /api/v1/sales/orders/{salesOrder}` and `PUT /api/v1/purchasing/orders/{purchaseOrder}` endpoints.
+- Updates lock the order header, permit changes only while status is `draft`, recheck branch access and active business partners, validate every line again, recalculate totals with `DecimalAmount`, replace details in the same transaction, and write `SalesOrderDraftUpdated` / `PurchaseOrderDraftUpdated` outbox events.
+- Added draft-edit workflows to Sales and Purchasing workspaces. Users can load an existing draft into the form, edit header/detail, update it with an idempotency key, or cancel edit mode. Non-draft rows do not expose edit actions.
+- Hardened idempotency expiry handling: expired rows are now reused under a row lock rather than deleted before the unique-key insert. This avoids an InnoDB gap-lock race observed in the independent HTTP concurrency test.
+- Regression coverage verifies Sales and Purchase draft updates recalculate totals, replace lines, preserve document numbers, and emit outbox events.
+- Verification: CI run `48903084250` passed all jobs. Laravel 13: 80 passed / 490 assertions; MariaDB 10.11: 88 passed / 598 assertions; React lint and production build passed.
+- Remaining acceptance gates: browser E2E/UAT, order-list pagination/search, and production deployment validation.
+
 ## 2026-12-11
 
 ### CHG-DB-001 — MariaDB 10.11 integration CI and migration compatibility
