@@ -6,7 +6,7 @@ type OrderLine = Row & { product?: Row; variant?: Row; unit?: Row }
 type SalesOrder = Row & { items?: OrderLine[]; customer?: Row; branch?: Row }
 type DeliveryOrder = Row & { items?: Row[]; sales_order?: Row; customer?: Row; warehouse?: Row }
 type Warehouse = Row & { branch?: Row }
-type Reservation = Row & { product?: Row; variant?: Row; warehouse?: Row }
+type Reservation = Row & { product?: Row; variant?: Row; warehouse?: Row; dimension?: Row }
 
 const TODAY = new Date().toISOString().slice(0, 10)
 const asRows = (value: unknown): Row[] => Array.isArray(value) ? value as Row[] : []
@@ -29,6 +29,9 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   const [deliveryDate, setDeliveryDate] = useState(TODAY)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [serialSelection, setSerialSelection] = useState<Record<string, string>>({})
+  const [batchesByProduct, setBatchesByProduct] = useState<Record<string, Row[]>>({})
+  const [batchSelection, setBatchSelection] = useState<Record<string, string>>({})
+  const [batchDoSelection, setBatchDoSelection] = useState<Record<string, string>>({})
   const [serialsByProduct, setSerialsByProduct] = useState<Record<string, Row[]>>({})
   const [serialDoSelection, setSerialDoSelection] = useState<Record<string, string[]>>({})
   const [serialRefresh, setSerialRefresh] = useState(0)
@@ -83,11 +86,35 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat serial number yang tersedia.'))
   }, [selectedOrderId, selectedWarehouseId, orders, serialRefresh])
 
+  useEffect(() => {
+    if (!selectedOrderId) { setBatchesByProduct({}); return }
+    const order = orders.find(item => String(item.id) === selectedOrderId)
+    const batchProducts = [...new Set((order?.items ?? []).filter(line => (line.product as Row | undefined)?.tracking_type === 'batch').map(line => String(line.product_id)))]
+    if (!batchProducts.length) { setBatchesByProduct({}); return }
+    Promise.all(batchProducts.map(async productId => {
+      const response = await api('/api/v1/inventory/batches?product_id=' + encodeURIComponent(productId) + '&per_page=100')
+      return [productId, asRows(response.data)] as const
+    })).then(results => setBatchesByProduct(Object.fromEntries(results)))
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat batch produk.'))
+  }, [selectedOrderId, orders])
+
   const selectedOrder = orders.find(order => String(order.id) === selectedOrderId)
   const eligibleWarehouses = warehouses.filter(warehouse => Number(warehouse.branch_id) === Number(selectedOrder?.branch_id))
   const activeReservations = reservations.filter(reservation => reservation.status === 'active')
   const getKey = (line: OrderLine) => String(line.id)
   const remainingToReserve = (line: OrderLine) => Math.max(0, Number(line.qty_ordered ?? 0) - Number(line.qty_reserved ?? 0) - Number(line.qty_delivered ?? 0))
+  const remainingForReservation = (reservation: Reservation) => {
+    const allocated = deliveryOrders.filter(order => order.status === 'draft' && Number(order.warehouse_id) === Number(selectedWarehouseId))
+      .flatMap(order => order.items ?? [])
+      .filter(item => Number(item.stock_reservation_id) === Number(reservation.id))
+      .reduce((sum, item) => sum + Number(item.qty ?? 0), 0)
+    return Math.max(0, Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0) - allocated)
+  }
+  const availableBatchReservations = (line: OrderLine) => activeReservations.filter(reservation =>
+    Number(reservation.source_line_id) === Number(line.id) &&
+    Number(reservation.warehouse_id) === Number(selectedWarehouseId) &&
+    remainingForReservation(reservation) > 0
+  )
   const remainingReserved = (line: OrderLine) => {
     const outstanding = activeReservations.filter(r => Number(r.source_line_id) === Number(line.id) && Number(r.warehouse_id) === Number(selectedWarehouseId)).reduce((sum, r) => sum + Number(r.qty_reserved ?? 0) - Number(r.qty_fulfilled ?? 0) - Number(r.qty_released ?? 0), 0)
     const allocatedToDrafts = deliveryOrders.filter(order => order.status === 'draft' && Number(order.warehouse_id) === Number(selectedWarehouseId)).flatMap(order => order.items ?? []).filter(item => Number(item.sales_order_item_id) === Number(line.id)).reduce((sum, item) => sum + Number(item.qty ?? 0), 0)
@@ -124,13 +151,16 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   }
 
   async function reserveLine(line: OrderLine) {
-    const serialTracked = (line.product as Row | undefined)?.tracking_type === 'serial'
+    const trackingType = (line.product as Row | undefined)?.tracking_type
+    const serialTracked = trackingType === 'serial'
     const serialId = serialSelection[getKey(line)]
+    const batchId = batchSelection[getKey(line)]
     if (serialTracked && !serialId) { setError('Pilih satu serial number untuk reservasi produk serial.'); return }
     const quantity = serialTracked ? '1.000000' : (quantities[getKey(line)] || String(remainingToReserve(line)))
-    await runCommand('reserve-' + line.id + (serialId ? '-' + serialId : ''), '/api/v1/sales/orders/' + selectedOrderId + '/reserve', {
+    await runCommand('reserve-' + line.id + (serialId ? '-' + serialId : batchId ? '-batch-' + batchId : ''), '/api/v1/sales/orders/' + selectedOrderId + '/reserve', {
       sales_order_item_id: line.id, warehouse_id: Number(selectedWarehouseId), quantity,
       ...(serialId ? { serial_id: Number(serialId) } : {}),
+      ...(batchId ? { batch_id: Number(batchId) } : {}),
     })
   }
 
@@ -144,12 +174,20 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   async function createDeliveryOrder() {
     if (!selectedOrder || !selectedWarehouseId) return
     const items = (selectedOrder.items ?? []).flatMap(line => {
-      if ((line.product as Row | undefined)?.tracking_type === 'serial') {
+      const trackingType = (line.product as Row | undefined)?.tracking_type
+      if (trackingType === 'serial') {
         return (serialDoSelection[String(line.id)] ?? []).map(reservationId => ({
           sales_order_item_id: line.id,
           stock_reservation_id: Number(reservationId),
           qty: '1.000000',
         }))
+      }
+      if (trackingType === 'batch') {
+        const reservationId = batchDoSelection[String(line.id)]
+        if (!reservationId) return []
+        const reservation = activeReservations.find(item => String(item.id) === reservationId)
+        const item = { sales_order_item_id: line.id, stock_reservation_id: Number(reservationId), qty: quantities['do-' + line.id] || String(reservation ? remainingForReservation(reservation) : 0) }
+        return Number(item.qty) > 0 ? [item] : []
       }
       const item = { sales_order_item_id: line.id, qty: quantities['do-' + line.id] || String(remainingReserved(line)) }
       return Number(item.qty) > 0 ? [item] : []
@@ -171,7 +209,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canViewOrders && <p className="empty-table">Anda tidak memiliki izin melihat Sales Order.</p>}
     {canViewOrders && <div className="fulfillment-controls">
-      <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setReservations([]); setQuantities({}); setSerialSelection({}); setSerialDoSelection({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
+      <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setReservations([]); setQuantities({}); setSerialSelection({}); setSerialDoSelection({}); setBatchSelection({}); setBatchDoSelection({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
       <label>Gudang<select value={selectedWarehouseId} onChange={event => setSelectedWarehouseId(event.target.value)} disabled={!selectedOrderId}><option value="">Pilih gudang</option>{eligibleWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
     </div>}
     {selectedOrder && selectedWarehouseId && <div className="fulfillment-section">
@@ -179,7 +217,9 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Qty Order</th><th>Reserved</th><th>Delivered</th><th>Sisa dapat direservasi</th><th>Qty reserve</th><th>Aksi</th></tr></thead><tbody>
         {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}{line.variant && <small> · {String((line.variant as Row).sku ?? '')}</small>}</td><td>{qty(line.qty_ordered)}</td><td>{qty(line.qty_reserved)}</td><td>{qty(line.qty_delivered)}</td><td>{qty(remainingToReserve(line))}</td><td>{(line.product as Row | undefined)?.tracking_type === 'serial'
           ? <select aria-label={'Serial number baris ' + line.id} className="fulfillment-qty" value={serialSelection[getKey(line)] ?? ''} onChange={event => setSerialSelection(value => ({ ...value, [getKey(line)]: event.target.value }))}><option value="">Pilih serial</option>{(serialsByProduct[String(line.product_id)] ?? []).map(serial => <option key={serial.id} value={String(serial.id)}>{String(serial.serial_no ?? serial.id)}</option>)}</select>
-          : <input aria-label={'Kuantitas reserve baris ' + line.id} className="fulfillment-qty" type="number" min="0.000001" max={remainingToReserve(line)} step="0.000001" value={quantities[getKey(line)] ?? ''} onChange={event => setQuantities(value => ({ ...value, [getKey(line)]: event.target.value }))} placeholder={String(remainingToReserve(line))}/>}</td><td><button className="table-action" type="button" disabled={busy || !canReserve || remainingToReserve(line) <= 0 || ((line.product as Row | undefined)?.tracking_type === 'serial' ? !serialSelection[getKey(line)] : !Number(quantities[getKey(line)] || remainingToReserve(line)))} onClick={() => void reserveLine(line)}>Reserve</button></td></tr>)}
+          : (line.product as Row | undefined)?.tracking_type === 'batch'
+            ? <select aria-label={'Batch baris ' + line.id} className="fulfillment-qty" value={batchSelection[getKey(line)] ?? ''} onChange={event => setBatchSelection(value => ({ ...value, [getKey(line)]: event.target.value }))}><option value="">Batch (jika diwajibkan)</option>{(batchesByProduct[String(line.product_id)] ?? []).map(batch => <option key={batch.id} value={String(batch.id)}>{String(batch.batch_no ?? batch.id)}</option>)}</select>
+            : <input aria-label={'Kuantitas reserve baris ' + line.id} className="fulfillment-qty" type="number" min="0.000001" max={remainingToReserve(line)} step="0.000001" value={quantities[getKey(line)] ?? ''} onChange={event => setQuantities(value => ({ ...value, [getKey(line)]: event.target.value }))} placeholder={String(remainingToReserve(line))}/>}</td><td><button className="table-action" type="button" disabled={busy || !canReserve || remainingToReserve(line) <= 0 || ((line.product as Row | undefined)?.tracking_type === 'serial' ? !serialSelection[getKey(line)] : (line.product as Row | undefined)?.tracking_type === 'batch' ? false : !Number(quantities[getKey(line)] || remainingToReserve(line)))} onClick={() => void reserveLine(line)}>Reserve</button></td></tr>)}
       </tbody></table></div>
       {canViewReservations && <><h3>Reservation aktif untuk gudang terpilih</h3>
       <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor</th><th>Produk</th><th>Qty reserve</th><th>Fulfilled</th><th>Released</th><th>Sisa aktif</th><th>Aksi</th></tr></thead><tbody>
@@ -189,7 +229,9 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
       {canManageDelivery && <div className="do-create-panel"><h3>Buat Delivery Order draft</h3><label>Tanggal pengiriman<input type="date" required value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)}/></label><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Produk</th><th>Sisa reservation gudang ini</th><th>Qty DO</th></tr></thead><tbody>
         {(selectedOrder.items ?? []).map(line => <tr key={line.id}><td>{String((line.product as Row | undefined)?.name ?? line.product_id)}</td><td>{qty(remainingReserved(line))}</td><td>{(line.product as Row | undefined)?.tracking_type === 'serial'
           ? <select multiple size={3} aria-label={'Reservation serial DO baris ' + line.id} className="fulfillment-qty" value={serialDoSelection[String(line.id)] ?? []} onChange={event => setSerialDoSelection(value => ({ ...value, [String(line.id)]: Array.from(event.currentTarget.selectedOptions).map(option => option.value) }))}>{availableSerialReservations(line).map(reservation => <option key={reservation.id} value={String(reservation.id)}>{String((((reservation.dimension as Row).serial as Row).serial_no) ?? reservation.id)}</option>)}</select>
-          : <input aria-label={'Kuantitas DO baris ' + line.id} className="fulfillment-qty" type="number" min="0" max={remainingReserved(line)} step="0.000001" value={quantities['do-' + line.id] ?? ''} onChange={event => setQuantities(value => ({ ...value, ['do-' + line.id]: event.target.value }))} placeholder="0"/>}</td></tr>)}
+          : (line.product as Row | undefined)?.tracking_type === 'batch'
+            ? <div className="fulfillment-batch-do"><select aria-label={'Reservation batch DO baris ' + line.id} className="fulfillment-qty" value={batchDoSelection[String(line.id)] ?? ''} onChange={event => setBatchDoSelection(value => ({ ...value, [String(line.id)]: event.target.value }))}><option value="">Pilih reservation batch</option>{availableBatchReservations(line).map(reservation => { const dimension = reservation.dimension as Row | undefined; const batch = dimension?.batch as Row | undefined; return <option key={reservation.id} value={String(reservation.id)}>{String(batch?.batch_no ?? 'Tanpa batch')} · sisa {qty(remainingForReservation(reservation))}</option> })}</select><input aria-label={'Kuantitas DO batch baris ' + line.id} className="fulfillment-qty" type="number" min="0" step="0.000001" max={(() => { const r = activeReservations.find(item => String(item.id) === batchDoSelection[String(line.id)]); return r ? remainingForReservation(r) : 0 })()} value={quantities['do-' + line.id] ?? ''} onChange={event => setQuantities(value => ({ ...value, ['do-' + line.id]: event.target.value }))} placeholder="0"/></div>
+            : <input aria-label={'Kuantitas DO baris ' + line.id} className="fulfillment-qty" type="number" min="0" max={remainingReserved(line)} step="0.000001" value={quantities['do-' + line.id] ?? ''} onChange={event => setQuantities(value => ({ ...value, ['do-' + line.id]: event.target.value }))} placeholder="0"/>}</td></tr>)}
       </tbody></table></div><button className="primary-button" type="button" disabled={busy} onClick={() => void createDeliveryOrder()}>Simpan DO draft</button></div>}
     </div>}
     {canViewDelivery && <div className="fulfillment-section"><h3>Daftar Delivery Order</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor DO</th><th>Sales Order</th><th>Gudang</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
