@@ -24,6 +24,28 @@ class MariaDbDeliveryOrderConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000', string $inTransit = '0.000000'): StockBalance
+    {
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+            'qty_in_transit' => $inTransit,
+        ]);
+    }
+
+
     public function test_competing_workers_can_post_a_delivery_order_only_once(): void
     {
         if (! in_array(config('database.default'), ['mysql', 'mariadb'], true) || ! function_exists('proc_open')) {
@@ -79,13 +101,7 @@ class MariaDbDeliveryOrderConcurrencyTest extends TestCase
         $orderId = (int) $orderResponse->json('data.sales_order.id');
         $lineId = (int) SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
 
-        StockBalance::query()->create([
-            'warehouse_id' => $warehouse->id,
-            'product_id' => $product->id,
-            'variant_key' => 0,
-            'on_hand' => '5.000000',
-            'reserved_quantity' => '0.000000',
-        ]);
+        $this->createStockBalance($warehouse, $product, $user->id, '5.000000');
         $this->withHeader('Idempotency-Key', 'do-concurrency-reserve-0001')
             ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
                 'sales_order_item_id' => $lineId,
