@@ -563,3 +563,11 @@ All material repository changes are recorded here. This log does not replace the
 - Partial allocations for the same payment/invoice pair accumulate; over-allocation is rejected.
 - Added feature-test coverage for both directions. Tests prepared but not run.
 - Posting, reversal/unallocation, FX, journal, and outstanding UI/report remain deferred.
+
+
+### CHG-FIN-008 — AR/AP outstanding API and workspace
+- Added paginated AR/AP outstanding read APIs with branch access and optional branch, customer/supplier, and invoice-date filters.
+- Outstanding is invoice grand total less allocations from posted receipts/payments; only posted invoices with a positive balance are returned. Amounts remain in invoice currency.
+- Added AR/AP Outstanding view in Finance workspace.
+- Added regression assertions for partial allocation outstanding calculations; tests prepared but not run.
+- Corrected escaped newline artifacts in allocation model relations, route declarations and feature test imports.
