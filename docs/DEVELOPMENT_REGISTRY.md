@@ -465,3 +465,15 @@ Every source submodule above must eventually be split into independently traceab
 - Added granular finance.cash-bank and finance.bank-reconciliation permissions and feature tests for account, transaction, transfer, reconciliation creation and authorization.
 - Scope boundaries: customer receipts, supplier payments, payment allocation, automatic journal integration, bank statement import, reconciliation completion/balance algorithm, transfer posting/ledger pair, document sequence, FX policy, and frontend remain outstanding.
 - Verification status: tests added but not executed; no current CI or MariaDB verification has been recorded.
+
+
+### CHG-FIN-002 — Customer Receipt & Supplier Payment draft foundation
+
+- Added payment_methods, customer_receipts, and supplier_payments tables with the physical header fields specified in the ERP master document.
+- Added PaymentMethod, CustomerReceipt, and SupplierPayment models.
+- Added protected list/create APIs for payment methods, customer receipts, and supplier payments.
+- Receipt/payment creation validates active customer or supplier, active payment method, active cash/bank account, branch access, account-to-branch compatibility, and account-to-transaction currency consistency. New receipt/payment records are created as draft; no posting state can be supplied by the client.
+- Create endpoints use the existing idempotency middleware.
+- Added feature tests for draft creation, currency mismatch rejection, and permission enforcement.
+- Scope boundary: invoice source tables/models are not present in the current branch yet, so allocation tables and outstanding balance logic are deferred until Sales Invoice and Purchase Invoice foundations exist. Receipt/payment posting, cash-bank ledger movement, journal integration, FX/base-currency conversion, and automatic document numbering remain deferred. Exchange rate is metadata only.
+- Verification status: tests added but not executed; CI/MariaDB verification pending.
