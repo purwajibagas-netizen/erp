@@ -95,47 +95,50 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
     finally { setBusy(false) }
   }
 
-  async function submitTracking(path: string, payload: Record<string, unknown>, successMessage: string) {
+  async function submitTracking(path: string, payload: Record<string, unknown>, successMessage: string): Promise<boolean> {
     setBusy(true); setError(''); setNotice('')
     try {
       await api(path, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload) })
       setNotice(successMessage)
       await load()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data tracking persediaan.') }
+      return true
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data tracking persediaan.'); return false }
     finally { setBusy(false) }
   }
 
   async function submitBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await submitTracking('/api/v1/inventory/batches', {
+    const saved = await submitTracking('/api/v1/inventory/batches', {
       product_id: Number(batchForm.product_id),
       batch_no: batchForm.batch_no,
       ...(batchForm.manufacture_date ? { manufacture_date: batchForm.manufacture_date } : {}),
       ...(batchForm.expiry_date ? { expiry_date: batchForm.expiry_date } : {}),
     }, 'Batch berhasil didaftarkan.')
-    setBatchForm(value => ({ ...value, batch_no: '', manufacture_date: '', expiry_date: '' }))
+    if (saved) setBatchForm(value => ({ ...value, batch_no: '', manufacture_date: '', expiry_date: '' }))
   }
 
   async function submitSerial(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await submitTracking('/api/v1/inventory/serial-numbers', {
+    const saved = await submitTracking('/api/v1/inventory/serial-numbers', {
       product_id: Number(serialForm.product_id),
       serial_no: serialForm.serial_no,
       ...(serialForm.batch_id ? { batch_id: Number(serialForm.batch_id) } : {}),
     }, 'Serial number berhasil didaftarkan.')
-    setSerialForm(value => ({ ...value, serial_no: '', batch_id: '' }))
+    if (saved) setSerialForm(value => ({ ...value, serial_no: '', batch_id: '' }))
   }
 
   async function submitLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await submitTracking('/api/v1/inventory/locations', {
+    const saved = await submitTracking('/api/v1/inventory/locations', {
       warehouse_id: Number(locationForm.warehouse_id),
       code: locationForm.code,
       name: locationForm.name,
       location_type: locationForm.location_type,
     }, 'Lokasi gudang berhasil dibuat.')
-    setWarehouseId(locationForm.warehouse_id)
-    setLocationForm(value => ({ ...value, code: '', name: '' }))
+    if (saved) {
+      setWarehouseId(locationForm.warehouse_id)
+      setLocationForm(value => ({ ...value, code: '', name: '' }))
+    }
   }
 
   const selectedProduct = products.find(product => String(product.id) === adjustment.product_id)
