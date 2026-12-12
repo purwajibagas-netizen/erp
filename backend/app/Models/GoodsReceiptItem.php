@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GoodsReceiptItem extends Model
 {
@@ -21,4 +22,5 @@ class GoodsReceiptItem extends Model
     public function serial(): BelongsTo { return $this->belongsTo(SerialNumber::class, 'serial_id'); }
     public function batch(): BelongsTo { return $this->belongsTo(Batch::class); }
     public function stockDimension(): BelongsTo { return $this->belongsTo(StockDimension::class, 'stock_dimension_id'); }
+    public function serialLinks(): HasMany { return $this->hasMany(GoodsReceiptItemSerial::class); }
 }
