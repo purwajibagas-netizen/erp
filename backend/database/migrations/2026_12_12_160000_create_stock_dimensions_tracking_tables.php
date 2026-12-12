@@ -237,6 +237,7 @@ return new class extends Migration
         Schema::table('stock_balances', function (Blueprint $table): void {
             $table->dropUnique('stock_balances_dimension_unique');
             $table->dropIndex('stock_balance_dimension_quantity_idx');
+            $table->dropIndex('stock_balance_warehouse_id_idx');
             $table->dropConstrainedForeignId('stock_dimension_id');
             $table->dropColumn(['qty_quarantine', 'qty_damaged']);
             $table->unique(['warehouse_id', 'product_id', 'variant_key'], 'stock_balance_dimension_unique');
