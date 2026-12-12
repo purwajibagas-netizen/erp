@@ -161,7 +161,7 @@ PHP;
         }
 
         $this->assertCount(2, $results);
-        $this->assertSame([201, 201], array_column($results, 'status'));
+        $this->assertSame([201, 201], array_column($results, 'status'), 'Concurrent HTTP responses: '.json_encode($results, JSON_THROW_ON_ERROR));
         $this->assertSame($results[0]['body'], $results[1]['body']);
         $this->assertSame(
             ['success' => true, 'document_id' => 731],
