@@ -205,6 +205,43 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
         }
     }
 
+
+    public function test_matching_rejects_negative_amount_without_persisting_allocation(): void
+    {
+        $scenario = $this->matchingScenario();
+
+        try {
+            app(PurchaseInvoiceMatchingService::class)->allocate(
+                $scenario['invoiceItem']->id,
+                $scenario['poItem']->id,
+                $scenario['grItem']->id,
+                '0.500000',
+                '-0.0100',
+            );
+            self::fail('Expected negative matched amount to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('three_way_match_allocations', 0);
+        }
+    }
+
+    public function test_matching_rejects_amount_with_more_than_four_decimal_places_without_persisting_allocation(): void
+    {
+        $scenario = $this->matchingScenario();
+
+        try {
+            app(PurchaseInvoiceMatchingService::class)->allocate(
+                $scenario['invoiceItem']->id,
+                $scenario['poItem']->id,
+                $scenario['grItem']->id,
+                '0.500000',
+                '50.00001',
+            );
+            self::fail('Expected amount precision to be rejected.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('three_way_match_allocations', 0);
+        }
+    }
+
     public function test_matching_rejects_invoice_currency_that_differs_from_purchase_order(): void
     {
         $scenario = $this->matchingScenario();
