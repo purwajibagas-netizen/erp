@@ -40,7 +40,7 @@ class StockReservationService
             $balance = StockBalance::query()
                 ->where('warehouse_id', $warehouse->id)
                 ->where('product_id', $product->id)
-                ->where('variant_key', $variantId ?? 0)
+                ->where('stock_dimension_id', $balance->stock_dimension_id)
                 ->lockForUpdate()
                 ->first();
 
@@ -80,6 +80,7 @@ class StockReservationService
                     'source_id' => $order->id,
                     'source_line_id' => $line->id,
                     'stock_balance_id' => $balance->id,
+                    'stock_dimension_id' => $balance->stock_dimension_id,
                     'product_id' => $product->id,
                     'variant_id' => $variantId,
                     'variant_key' => $variantId ?? 0,
