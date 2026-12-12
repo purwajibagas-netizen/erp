@@ -679,3 +679,9 @@ Every source submodule above must eventually be split into independently traceab
 - Finance workspace data loading now uses `Promise.allSettled` so a failed AR/AP request does not prevent cash/bank, reconciliation, receipt, payment, or other successful datasets from populating. Rejected requests are surfaced in the workspace error region.
 - Extended receipt/payment allocation feature test to assert draft receipts and draft supplier payments are rejected before the fixture transitions them to `posted`.
 - Tests prepared but not run. No frontend build or browser validation was run.
+
+
+### CHG-FIN-010 — Payment allocation service input hardening
+- `PaymentAllocationService` now validates allocation amount format and positivity at the service boundary before loading/locking receipt, payment, or invoice records. Accepted format: up to 16 integer digits and 4 fractional digits, consistent with the allocation API validation contract.
+- Prevents malformed direct service calls (for example scientific notation) from reaching BCMath operations and failing with low-level numeric errors.
+- Added feature regression test for malformed service input. Tests prepared but not run.
