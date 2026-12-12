@@ -20,6 +20,28 @@ class MariaDbStockTransferConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;
 
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000', string $inTransit = '0.000000'): StockBalance
+    {
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $warehouse,
+            (int) $product->id,
+            null,
+            $actorId,
+        );
+
+        return StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $warehouse->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => $onHand,
+            'reserved_quantity' => $reserved,
+            'qty_in_transit' => $inTransit,
+        ]);
+    }
+
+
     public function test_competing_workers_cannot_dispatch_the_same_stock_transfer_twice(): void
     {
         if (! in_array(config('database.default'), ['mysql', 'mariadb'], true) || ! function_exists('proc_open')) {
@@ -57,14 +79,7 @@ class MariaDbStockTransferConcurrencyTest extends TestCase
             'category_id' => $category->id, 'product_type' => 'stock', 'base_unit_id' => $unit->id,
             'tracking_type' => 'none', 'is_stock_item' => true, 'is_purchasable' => true, 'is_sellable' => true,
         ]);
-        StockBalance::query()->create([
-            'warehouse_id' => $source->id,
-            'product_id' => $product->id,
-            'variant_key' => 0,
-            'on_hand' => '10.000000',
-            'reserved_quantity' => '0.000000',
-            'qty_in_transit' => '0.000000',
-        ]);
+        $this->createStockBalance($source, $product, $user->id, '10.000000');
 
         $this->actingAs($user, 'web');
         $created = $this->withHeader('Idempotency-Key', 'transfer-concurrency-create-001')
