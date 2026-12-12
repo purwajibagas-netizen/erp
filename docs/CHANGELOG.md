@@ -578,3 +578,9 @@ All material repository changes are recorded here. This log does not replace the
 - Corrected escaped newline artifacts in Customer Receipt and Supplier Payment model declarations.
 - Added regression assertions that draft receipt/payment cannot be allocated.
 - Tests and frontend build not run.
+
+
+### CHG-FIN-010 — Payment allocation service input hardening
+- Validate positive decimal amount at service boundary before database work; maximum precision follows the existing API contract (16 integer digits, 4 decimals).
+- Add regression coverage for malformed numeric input such as scientific notation.
+- Tests not run.
