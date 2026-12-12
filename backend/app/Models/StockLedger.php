@@ -17,7 +17,7 @@ class StockLedger extends Model
 
     protected $fillable = [
         'event_id', 'transaction_uuid', 'branch_id', 'stock_dimension_id', 'warehouse_id', 'product_id', 'variant_id', 'movement_type',
-        'quantity_delta', 'qty_in', 'qty_out', 'unit_cost', 'total_cost', 'source_type', 'source_reference', 'reason', 'created_by', 'occurred_at', 'transaction_date', 'posted_at',
+        'quantity_delta', 'qty_in', 'qty_out', 'unit_cost', 'total_cost', 'source_type', 'source_id', 'source_line_id', 'source_reference', 'reason', 'created_by', 'occurred_at', 'transaction_date', 'posted_at',
     ];
 
     protected function casts(): array
