@@ -129,6 +129,113 @@ class MultiItemOrdersApiTest extends TestCase
         $this->assertDatabaseCount('sales_orders', 1);
     }
 
+
+    public function test_sales_order_draft_update_replaces_lines_and_recalculates_totals_atomically(): void
+    {
+        $refs = $this->references();
+        $user = $this->actor(['sales.orders.manage']);
+        $user->branchAccess()->attach($refs['branch']);
+
+        $created = $this->actingAs($user, 'web')
+            ->withHeader('Idempotency-Key', 'sales-draft-update-create')
+            ->postJson('/api/v1/sales/orders', [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-11',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['products'][0]->id,
+                    'qty_ordered' => '1',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100',
+                ]],
+            ])->assertCreated();
+        $orderId = $created->json('data.sales_order.id');
+        $documentNo = $created->json('data.sales_order.document_no');
+
+        $this->withHeader('Idempotency-Key', 'sales-draft-update-0001')
+            ->putJson('/api/v1/sales/orders/'.$orderId, [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-12',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['products'][1]->id,
+                    'qty_ordered' => '2',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '150',
+                ]],
+            ])->assertOk()
+            ->assertJsonPath('data.sales_order.document_no', $documentNo)
+            ->assertJsonPath('data.sales_order.subtotal', '300.0000')
+            ->assertJsonCount(1, 'data.sales_order.items');
+
+        $this->assertDatabaseCount('sales_order_items', 1);
+        $this->assertDatabaseHas('sales_order_items', [
+            'sales_order_id' => $orderId,
+            'product_id' => $refs['products'][1]->id,
+            'line_no' => 1,
+        ]);
+        $this->assertDatabaseHas('outbox_messages', [
+            'event_type' => 'SalesOrderDraftUpdated',
+            'aggregate_id' => (string) $orderId,
+        ]);
+    }
+
+    public function test_purchase_order_draft_update_replaces_lines_and_recalculates_totals_atomically(): void
+    {
+        $refs = $this->references();
+        $user = $this->actor(['purchasing.orders.manage']);
+        $user->branchAccess()->attach($refs['branch']);
+
+        $created = $this->actingAs($user, 'web')
+            ->withHeader('Idempotency-Key', 'purchase-draft-update-create')
+            ->postJson('/api/v1/purchasing/orders', [
+                'branch_id' => $refs['branch']->id,
+                'supplier_id' => $refs['supplier']->id,
+                'order_date' => '2026-12-11',
+                'expected_date' => '2026-12-15',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['products'][0]->id,
+                    'qty_ordered' => '1',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100',
+                ]],
+            ])->assertCreated();
+        $orderId = $created->json('data.purchase_order.id');
+        $documentNo = $created->json('data.purchase_order.document_no');
+
+        $this->withHeader('Idempotency-Key', 'purchase-draft-update-0001')
+            ->putJson('/api/v1/purchasing/orders/'.$orderId, [
+                'branch_id' => $refs['branch']->id,
+                'supplier_id' => $refs['supplier']->id,
+                'order_date' => '2026-12-12',
+                'expected_date' => '2026-12-16',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['products'][1]->id,
+                    'qty_ordered' => '2',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '125',
+                ]],
+            ])->assertOk()
+            ->assertJsonPath('data.purchase_order.document_no', $documentNo)
+            ->assertJsonPath('data.purchase_order.subtotal', '250.0000')
+            ->assertJsonCount(1, 'data.purchase_order.items');
+
+        $this->assertDatabaseCount('purchase_order_items', 1);
+        $this->assertDatabaseHas('purchase_order_items', [
+            'purchase_order_id' => $orderId,
+            'product_id' => $refs['products'][1]->id,
+            'line_no' => 1,
+        ]);
+        $this->assertDatabaseHas('outbox_messages', [
+            'event_type' => 'PurchaseOrderDraftUpdated',
+            'aggregate_id' => (string) $orderId,
+        ]);
+    }
+
     public function test_order_line_amounts_use_exact_decimal_arithmetic_and_half_up_rounding(): void
     {
         $this->assertSame('0.0001', DecimalAmount::lineTotal('0.000050', '1.0000', '0'));
