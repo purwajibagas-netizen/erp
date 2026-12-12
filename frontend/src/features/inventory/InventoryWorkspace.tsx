@@ -28,7 +28,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [adjustment, setAdjustment] = useState({ warehouse_id: '', product_id: '', variant_id: '', direction: 'in', quantity: '', reason: '' })
+  const [adjustment, setAdjustment] = useState({ warehouse_id: '', product_id: '', variant_id: '', batch_id: '', direction: 'in', quantity: '', reason: '' })
   const [products, setProducts] = useState<Row[]>([])
   const [variants, setVariants] = useState<Row[]>([])
   const [batches, setBatches] = useState<Row[]>([])
@@ -75,7 +75,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
       .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat referensi adjustment.'))
   }, [canManage])
 
-  const onProductChange = (productId: string) => setAdjustment(value => ({ ...value, product_id: productId, variant_id: '' }))
+  const onProductChange = (productId: string) => setAdjustment(value => ({ ...value, product_id: productId, variant_id: '', batch_id: '' }))
   async function submitAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
@@ -85,6 +85,7 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
         body: JSON.stringify({
           warehouse_id: Number(adjustment.warehouse_id), product_id: Number(adjustment.product_id),
           ...(adjustment.variant_id ? { variant_id: Number(adjustment.variant_id) } : {}),
+          ...(adjustment.batch_id ? { batch_id: Number(adjustment.batch_id) } : {}),
           direction: adjustment.direction, quantity: adjustment.quantity, reason: adjustment.reason,
         }),
       })
@@ -218,11 +219,12 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
         <label>Gudang<select required value={adjustment.warehouse_id} onChange={event => setAdjustment(value => ({ ...value, warehouse_id: event.target.value }))}><option value="">Pilih gudang</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
         <label>Produk<select required value={adjustment.product_id} onChange={event => onProductChange(event.target.value)}><option value="">Pilih produk stok</option>{products.map(product => <option key={product.id} value={product.id}>{String(product.code)} — {String(product.name)}</option>)}</select></label>
         <label>Varian<select value={adjustment.variant_id} onChange={event => setAdjustment(value => ({ ...value, variant_id: event.target.value }))}><option value="">Tanpa varian</option>{variants.filter(variant => Number(variant.product_id) === Number(adjustment.product_id) && variant.is_active).map(variant => <option key={variant.id} value={variant.id}>{String(variant.sku)} — {String(variant.variant_name)}</option>)}</select></label>
+        {selectedProduct?.tracking_type === 'batch' && <label>Batch<select value={adjustment.batch_id} onChange={event => setAdjustment(value => ({ ...value, batch_id: event.target.value }))}><option value="">Pilih batch jika diwajibkan konfigurasi</option>{batches.filter(batch => Number(batch.product_id) === Number(adjustment.product_id)).map(batch => <option key={batch.id} value={batch.id}>{String(batch.batch_no)}</option>)}</select></label>}
         <label>Arah<select value={adjustment.direction} onChange={event => setAdjustment(value => ({ ...value, direction: event.target.value }))}><option value="in">Masuk</option><option value="out">Keluar</option></select></label>
         <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={adjustment.quantity} onChange={event => setAdjustment(value => ({ ...value, quantity: event.target.value }))}/></label>
         <label className="inventory-reason">Alasan<input required minLength={3} maxLength={500} value={adjustment.reason} onChange={event => setAdjustment(value => ({ ...value, reason: event.target.value }))}/></label>
-        <button className="primary-button" disabled={busy || Boolean(selectedProduct && selectedProduct.tracking_type !== 'none')}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
-        {selectedProduct && selectedProduct.tracking_type !== 'none' && <p className="form-error">Produk dengan batch/serial tracking belum didukung oleh endpoint penyesuaian ini.</p>}
+        <button className="primary-button" disabled={busy || selectedProduct?.tracking_type === 'serial'}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
+        {selectedProduct?.tracking_type === 'serial' && <p className="form-error">Penyesuaian serial belum tersedia sampai kebijakan lifecycle serial ditetapkan.</p>}
       </form>}
       <StockTransferPanel user={user} />
       <div className="inventory-section"><h3>Stock Ledger</h3><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Waktu</th><th>Gudang</th><th>Produk</th><th>Jenis</th><th>Qty In</th><th>Qty Out</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>
