@@ -29,8 +29,17 @@ class StockBalance extends Model
 
     public function getAvailableQuantityAttribute(): string
     {
-        return \App\Support\DecimalAmount::subtractQuantities(
+        $eligibleOnHand = \App\Support\DecimalAmount::subtractQuantities(
             (string) $this->on_hand,
+            (string) ($this->qty_quarantine ?? '0.000000')
+        );
+        $eligibleOnHand = \App\Support\DecimalAmount::subtractQuantities(
+            $eligibleOnHand,
+            (string) ($this->qty_damaged ?? '0.000000')
+        );
+
+        return \App\Support\DecimalAmount::subtractQuantities(
+            $eligibleOnHand,
             (string) ($this->reserved_quantity ?? '0.000000')
         );
     }
