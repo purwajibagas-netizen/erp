@@ -98,13 +98,8 @@ class GoodsReceiptController extends Controller
                     }
                     $units = [];
                     foreach ($serials as $serial) {
-                        $hasBeenDelivered = DB::table('stock_ledger')
-                            ->join('stock_dimensions', 'stock_dimensions.id', '=', 'stock_ledger.stock_dimension_id')
-                            ->where('stock_dimensions.serial_id', $serial->id)
-                            ->whereIn('stock_ledger.movement_type', ['delivery_out', 'transfer_dispatch'])
-                            ->exists();
-                        if ((int) $serial->product_id !== (int) $product->id || $serial->current_stock_dimension_id !== null || $hasBeenDelivered) {
-                            throw ValidationException::withMessages(['items' => 'Serial number harus milik produk, belum berada di stok, dan belum pernah dikeluarkan melalui Delivery Order.']);
+                        if ((int) $serial->product_id !== (int) $product->id || $serial->current_stock_dimension_id !== null) {
+                            throw ValidationException::withMessages(['items' => 'Serial number harus milik produk dan belum berada pada dimensi stok mana pun.']);
                         }
                         $serialBatchId = $serial->batch_id === null ? null : (int) $serial->batch_id;
                         $dimension = app(StockDimensionService::class)->getOrCreate(
