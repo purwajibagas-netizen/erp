@@ -175,13 +175,13 @@ class GoodsReceiptApiTest extends TestCase
         $order = PurchaseOrder::create([
             'document_no' => 'PO-SERIAL-001', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
             'order_date' => '2026-12-11', 'expected_date' => '2026-12-12', 'currency_id' => $currency->id,
-            'exchange_rate' => 1, 'status' => 'approved', 'subtotal' => 200, 'tax_total' => 0,
-            'grand_total' => 200, 'created_by' => $user->id,
+            'exchange_rate' => 1, 'status' => 'approved', 'subtotal' => 300, 'tax_total' => 0,
+            'grand_total' => 300, 'created_by' => $user->id,
         ]);
         $line = PurchaseOrderItem::create([
             'purchase_order_id' => $order->id, 'line_no' => 1, 'product_id' => $product->id,
-            'qty_ordered' => '2.000000', 'qty_received' => '0.000000', 'qty_invoiced' => '0.000000',
-            'unit_id' => $unit->id, 'unit_price' => '100.0000', 'discount_rate' => '0.0000', 'line_total' => '200.0000',
+            'qty_ordered' => '3.000000', 'qty_received' => '0.000000', 'qty_invoiced' => '0.000000',
+            'unit_id' => $unit->id, 'unit_price' => '100.0000', 'discount_rate' => '0.0000', 'line_total' => '300.0000',
         ]);
         $serialOne = SerialNumber::create(['product_id' => $product->id, 'serial_no' => 'SER-GR-001']);
         $serialTwo = SerialNumber::create(['product_id' => $product->id, 'serial_no' => 'SER-GR-002']);
