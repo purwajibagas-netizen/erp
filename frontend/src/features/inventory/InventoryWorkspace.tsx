@@ -31,17 +31,27 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
   const [adjustment, setAdjustment] = useState({ warehouse_id: '', product_id: '', variant_id: '', direction: 'in', quantity: '', reason: '' })
   const [products, setProducts] = useState<Row[]>([])
   const [variants, setVariants] = useState<Row[]>([])
+  const [batches, setBatches] = useState<Row[]>([])
+  const [serialNumbers, setSerialNumbers] = useState<Row[]>([])
+  const [locations, setLocations] = useState<Row[]>([])
+  const [batchForm, setBatchForm] = useState({ product_id: '', batch_no: '', manufacture_date: '', expiry_date: '' })
+  const [serialForm, setSerialForm] = useState({ product_id: '', serial_no: '', batch_id: '' })
+  const [locationForm, setLocationForm] = useState({ warehouse_id: '', code: '', name: '', location_type: 'storage' })
 
   const load = useCallback(async () => {
     if (!canView) return
     setLoading(true); setError('')
     try {
       const suffix = warehouseId ? '&warehouse_id=' + encodeURIComponent(warehouseId) : ''
-      const [balanceResult, ledgerResult, reconciliationResult, warehouseResult] = await Promise.all([
+      const locationQuery = warehouseId ? api('/api/v1/inventory/locations?warehouse_id=' + encodeURIComponent(warehouseId) + '&per_page=20') : Promise.resolve({ data: [] })
+      const [balanceResult, ledgerResult, reconciliationResult, warehouseResult, batchResult, serialResult, locationResult] = await Promise.all([
         api('/api/v1/inventory/balances?page=' + balancePage + suffix),
         api('/api/v1/inventory/ledger?page=' + ledgerPage + suffix),
         api('/api/v1/inventory/reconciliation?page=' + reconciliationPage + suffix),
         canViewWarehouses ? api('/api/v1/organization/warehouses') : Promise.resolve({ data: [] }),
+        api('/api/v1/inventory/batches?per_page=20'),
+        api('/api/v1/inventory/serial-numbers?per_page=20'),
+        locationQuery,
       ])
       setBalances(rows(balanceResult.data))
       setLedger(rows(ledgerResult.data))
@@ -50,6 +60,9 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
       setLedgerMeta((ledgerResult.meta ?? {}) as PageMeta)
       setReconciliationMeta((reconciliationResult.meta ?? {}) as PageMeta)
       setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
+      setBatches(rows(batchResult.data))
+      setSerialNumbers(rows(serialResult.data))
+      setLocations(rows(locationResult.data))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data persediaan.') }
     finally { setLoading(false) }
   }, [canView, canViewWarehouses, warehouseId, balancePage, ledgerPage, reconciliationPage])
@@ -82,6 +95,49 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
     finally { setBusy(false) }
   }
 
+  async function submitTracking(path: string, payload: Record<string, unknown>, successMessage: string) {
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await api(path, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload) })
+      setNotice(successMessage)
+      await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data tracking persediaan.') }
+    finally { setBusy(false) }
+  }
+
+  async function submitBatch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await submitTracking('/api/v1/inventory/batches', {
+      product_id: Number(batchForm.product_id),
+      batch_no: batchForm.batch_no,
+      ...(batchForm.manufacture_date ? { manufacture_date: batchForm.manufacture_date } : {}),
+      ...(batchForm.expiry_date ? { expiry_date: batchForm.expiry_date } : {}),
+    }, 'Batch berhasil didaftarkan.')
+    setBatchForm(value => ({ ...value, batch_no: '', manufacture_date: '', expiry_date: '' }))
+  }
+
+  async function submitSerial(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await submitTracking('/api/v1/inventory/serial-numbers', {
+      product_id: Number(serialForm.product_id),
+      serial_no: serialForm.serial_no,
+      ...(serialForm.batch_id ? { batch_id: Number(serialForm.batch_id) } : {}),
+    }, 'Serial number berhasil didaftarkan.')
+    setSerialForm(value => ({ ...value, serial_no: '', batch_id: '' }))
+  }
+
+  async function submitLocation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await submitTracking('/api/v1/inventory/locations', {
+      warehouse_id: Number(locationForm.warehouse_id),
+      code: locationForm.code,
+      name: locationForm.name,
+      location_type: locationForm.location_type,
+    }, 'Lokasi gudang berhasil dibuat.')
+    setWarehouseId(locationForm.warehouse_id)
+    setLocationForm(value => ({ ...value, code: '', name: '' }))
+  }
+
   const selectedProduct = products.find(product => String(product.id) === adjustment.product_id)
   const balanceTotal = balances.reduce((sum, row) => sum + Number(row.on_hand ?? 0), 0)
   const reservedTotal = balances.reduce((sum, row) => sum + Number(row.reserved_quantity ?? 0), 0)
@@ -97,6 +153,37 @@ export function InventoryWorkspace({ user }: { user: { permissions: string[]; is
     {!canView ? <p className="empty-table">Akun tidak memiliki izin melihat persediaan.</p> : <>
       <div className="inventory-toolbar"><label>Filter gudang<select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setBalancePage(1); setLedgerPage(1); setReconciliationPage(1) }}><option value="">Semua gudang yang dapat diakses</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label><span className="inventory-count">Saldo dan ledger dipaginasi oleh server (50 baris per halaman).</span></div>
       <div className="inventory-kpis"><article><span>On-hand · halaman ini</span><strong>{number(balanceTotal)}</strong></article><article><span>Reserved · halaman ini</span><strong>{number(reservedTotal)}</strong></article><article><span>Available · halaman ini</span><strong>{number(availableTotal)}</strong></article><article><span>In-transit · halaman ini</span><strong>{number(inTransitTotal)}</strong></article><article><span>Quarantine · halaman ini</span><strong>{number(quarantineTotal)}</strong></article><article><span>Damaged · halaman ini</span><strong>{number(damagedTotal)}</strong></article></div>
+      {canManage && <section className="inventory-tracking">
+        <div><h3>Batch, Serial Number & Lokasi</h3><p>Master tracking untuk produk batch/serial dan lokasi penyimpanan gudang.</p></div>
+        <div className="inventory-tracking-grid">
+          <form className="inventory-tracking-form" onSubmit={submitBatch}>
+            <h4>Daftarkan Batch</h4>
+            <label>Produk<select required value={batchForm.product_id} onChange={event => setBatchForm(value => ({ ...value, product_id: event.target.value }))}><option value="">Pilih produk batch/serial</option>{products.filter(product => ['batch', 'serial'].includes(String(product.tracking_type))).map(product => <option key={product.id} value={product.id}>{String(product.code)} — {String(product.name)}</option>)}</select></label>
+            <label>Nomor Batch<input required maxLength={190} value={batchForm.batch_no} onChange={event => setBatchForm(value => ({ ...value, batch_no: event.target.value }))}/></label>
+            <label>Tanggal Produksi<input type="date" value={batchForm.manufacture_date} onChange={event => setBatchForm(value => ({ ...value, manufacture_date: event.target.value }))}/></label>
+            <label>Tanggal Kedaluwarsa<input type="date" value={batchForm.expiry_date} onChange={event => setBatchForm(value => ({ ...value, expiry_date: event.target.value }))}/></label>
+            <button className="primary-button" disabled={busy || !batchForm.product_id || !batchForm.batch_no}>Simpan Batch</button>
+            <p>{batches.length} batch terbaru dimuat.</p>
+          </form>
+          <form className="inventory-tracking-form" onSubmit={submitSerial}>
+            <h4>Daftarkan Serial Number</h4>
+            <label>Produk<select required value={serialForm.product_id} onChange={event => setSerialForm(value => ({ ...value, product_id: event.target.value, batch_id: '' }))}><option value="">Pilih produk serial</option>{products.filter(product => product.tracking_type === 'serial').map(product => <option key={product.id} value={product.id}>{String(product.code)} — {String(product.name)}</option>)}</select></label>
+            <label>Nomor Serial<input required maxLength={100} value={serialForm.serial_no} onChange={event => setSerialForm(value => ({ ...value, serial_no: event.target.value }))}/></label>
+            <label>Batch (opsional)<select value={serialForm.batch_id} onChange={event => setSerialForm(value => ({ ...value, batch_id: event.target.value }))}><option value="">Tanpa batch</option>{batches.filter(batch => Number(batch.product_id) === Number(serialForm.product_id)).map(batch => <option key={batch.id} value={batch.id}>{String(batch.batch_no)}</option>)}</select></label>
+            <button className="primary-button" disabled={busy || !serialForm.product_id || !serialForm.serial_no}>Simpan Serial</button>
+            <p>{serialNumbers.length} serial number terbaru dimuat.</p>
+          </form>
+          <form className="inventory-tracking-form" onSubmit={submitLocation}>
+            <h4>Tambah Lokasi Gudang</h4>
+            <label>Gudang<select required value={locationForm.warehouse_id} onChange={event => setLocationForm(value => ({ ...value, warehouse_id: event.target.value }))}><option value="">Pilih gudang</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
+            <label>Kode Lokasi<input required maxLength={64} value={locationForm.code} onChange={event => setLocationForm(value => ({ ...value, code: event.target.value }))}/></label>
+            <label>Nama Lokasi<input required maxLength={150} value={locationForm.name} onChange={event => setLocationForm(value => ({ ...value, name: event.target.value }))}/></label>
+            <label>Tipe Lokasi<select value={locationForm.location_type} onChange={event => setLocationForm(value => ({ ...value, location_type: event.target.value }))}><option value="storage">Storage</option><option value="zone">Zone</option><option value="rack">Rack</option><option value="bin">Bin</option></select></label>
+            <button className="primary-button" disabled={busy || !locationForm.warehouse_id || !locationForm.code || !locationForm.name}>Simpan Lokasi</button>
+            <p>{locations.length} lokasi pada filter gudang dimuat.</p>
+          </form>
+        </div>
+      </section>}
       <div className="inventory-section"><h3>Rekonsiliasi Stock Ledger</h3><p>Menampilkan dimensi dengan selisih antara saldo on-hand dan akumulasi Qty In − Qty Out. Laporan bersifat read-only; koreksi harus dibuat sebagai transaksi adjustment/reversal yang dapat diaudit.</p><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Gudang</th><th>Produk</th><th>Dimension ID</th><th>On-hand</th><th>Ledger net</th><th>Selisih</th></tr></thead><tbody>
         {reconciliation.map(row => <tr key={row.id}><td>{String(row.warehouse_code ?? '—')}</td><td>{String(row.product_code ?? '—')} — {String(row.product_name ?? '')}</td><td>{String(row.stock_dimension_id ?? '—')}</td><td>{number(row.on_hand)}</td><td>{number(row.ledger_quantity)}</td><td><strong>{number(row.discrepancy)}</strong></td></tr>)}
         {!reconciliation.length && !loading && <tr><td colSpan={6}>Tidak ditemukan selisih on-hand terhadap Stock Ledger pada filter ini.</td></tr>}
