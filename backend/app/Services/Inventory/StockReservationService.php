@@ -10,6 +10,7 @@ use App\Models\SalesOrderItem;
 use App\Models\StockBalance;
 use App\Models\StockReservation;
 use App\Models\Warehouse;
+use App\Services\Inventory\StockDimensionService;
 use App\Support\DecimalAmount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -37,10 +38,14 @@ class StockReservationService
                 throw ValidationException::withMessages(['variant_id' => 'Varian tidak aktif atau bukan milik produk pada baris Sales Order.']);
             }
 
+            $dimension = app(StockDimensionService::class)->getOrCreate(
+                $warehouse,
+                $product->id,
+                $variantId,
+                $actorId,
+            );
             $balance = StockBalance::query()
-                ->where('warehouse_id', $warehouse->id)
-                ->where('product_id', $product->id)
-                ->where('stock_dimension_id', $balance->stock_dimension_id)
+                ->where('stock_dimension_id', $dimension->id)
                 ->lockForUpdate()
                 ->first();
 
@@ -67,7 +72,7 @@ class StockReservationService
                 ->where('source_line_id', $line->id)
                 ->where('warehouse_id', $warehouse->id)
                 ->where('product_id', $product->id)
-                ->where('variant_key', $variantId ?? 0)
+                ->where('stock_dimension_id', $dimension->id)
                 ->lockForUpdate()
                 ->first();
 
