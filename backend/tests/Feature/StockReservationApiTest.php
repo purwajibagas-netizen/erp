@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\Customer;
@@ -23,13 +24,14 @@ class StockReservationApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000'): StockBalance
+    private function createStockBalance(Warehouse $warehouse, Product $product, int $actorId, string $onHand, string $reserved = '0.000000', ?int $batchId = null): StockBalance
     {
         $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
             $warehouse,
             (int) $product->id,
             null,
             $actorId,
+            batchId: $batchId,
         );
 
         return StockBalance::query()->create([
@@ -88,6 +90,45 @@ class StockReservationApiTest extends TestCase
             ])->assertCreated();
 
         return (int) $response->json('data.sales_order.id');
+    }
+
+
+    public function test_batch_tracked_reservation_uses_explicit_dimension_and_excludes_quarantine_and_damaged_stock(): void
+    {
+        $refs = $this->setupReferences();
+        $refs['product']->update(['tracking_type' => 'batch']);
+        $batch = Batch::query()->create(['product_id' => $refs['product']->id, 'batch_no' => 'RSV-BATCH-01']);
+        $this->actingAs($refs['user'], 'web');
+        $orderId = $this->createSalesOrder($refs);
+        $lineId = (int) \App\Models\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $balance = $this->createStockBalance($refs['warehouse'], $refs['product'], $refs['user']->id, '10.000000', '0.000000', $batch->id);
+        $balance->update(['qty_quarantine' => '2.000000', 'qty_damaged' => '1.000000']);
+
+        $this->withHeader('Idempotency-Key', 'reservation-batch-over-available')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '8.000000',
+                'batch_id' => $batch->id,
+            ])->assertUnprocessable();
+
+        $response = $this->withHeader('Idempotency-Key', 'reservation-batch-valid-0001')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '7.000000',
+                'batch_id' => $batch->id,
+            ])->assertCreated();
+
+        $dimensionId = (int) $response->json('data.reservation.stock_dimension_id');
+        $this->assertSame($balance->stock_dimension_id, $dimensionId);
+        $this->assertDatabaseHas('stock_reservations', [
+            'source_line_id' => $lineId,
+            'stock_dimension_id' => $dimensionId,
+            'quantity' => '7.000000',
+        ]);
+        $this->assertSame('7.000000', (string) $balance->fresh()->reserved_quantity);
+        $this->assertSame('0.000000', (string) $balance->fresh()->available_quantity);
     }
 
     public function test_reservation_reduces_available_not_physical_on_hand_and_release_restores_availability(): void
