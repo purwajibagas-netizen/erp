@@ -93,3 +93,11 @@ Automated frontend test framework is not configured in `frontend/package.json`; 
 - [ ] Users only see invoices in branches they can access.
 - [ ] Branch and customer/supplier filters constrain results; pagination respects the requested page size.
 - [ ] Fully allocated invoices are omitted; partially allocated invoices remain visible.
+
+
+## Finance workspace partial data failure
+- [ ] If AR Outstanding fails to load, successful cash/bank, reconciliation, receipt and payment datasets remain visible.
+- [ ] If AP Outstanding fails to load, successful AR Outstanding and other finance datasets remain visible.
+- [ ] The workspace displays the failed request error without replacing successful data with an empty state.
+- [ ] Draft Customer Receipt cannot be allocated to a posted Sales Invoice.
+- [ ] Draft Supplier Payment cannot be allocated to a posted Purchase Invoice.
