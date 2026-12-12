@@ -90,7 +90,7 @@ class InventoryTrackingController extends Controller
             ->when($data['batch_id'] ?? null, fn ($query, $id) => $query->where('batch_id', $id))
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($data['q'] ?? null, fn ($query, $q) => $query->where('serial_no', 'like', '%'.$q.'%'))
-            ->when(($data['available_for_receipt'] ?? false) === true, function ($query): void {
+            ->when($request->boolean('available_for_receipt'), function ($query): void {
                 $query->whereNull('current_stock_dimension_id')
                     ->whereNotExists(function ($sub): void {
                         $sub->selectRaw('1')
@@ -100,7 +100,7 @@ class InventoryTrackingController extends Controller
                             ->whereIn('stock_ledger.movement_type', ['delivery_out', 'transfer_dispatch']);
                     });
             })
-            ->when(($data['available_for_reservation'] ?? false) === true, function ($query): void {
+            ->when($request->boolean('available_for_reservation'), function ($query): void {
                 $query->whereNotNull('current_stock_dimension_id')
                     ->whereExists(function ($sub): void {
                         $sub->selectRaw('1')
