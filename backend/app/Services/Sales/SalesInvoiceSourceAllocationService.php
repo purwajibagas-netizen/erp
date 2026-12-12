@@ -68,6 +68,7 @@ class SalesInvoiceSourceAllocationService
             $invoiceItem = SalesInvoiceItem::query()->lockForUpdate()->findOrFail($invoiceItemId);
             $source = DeliveryOrderItem::query()->lockForUpdate()->findOrFail($deliveryOrderItemId);
             $delivery = $source->deliveryOrder()->lockForUpdate()->firstOrFail();
+            $orderItem = $source->salesOrderItem()->lockForUpdate()->firstOrFail();
             $invoice = $invoiceItem->invoice()->lockForUpdate()->firstOrFail();
 
             $this->assertPositiveDecimal($quantity, 'quantity');
