@@ -527,3 +527,18 @@ Every source submodule above must eventually be split into independently traceab
 - CI workflow pull-request target filter now includes `feature/core-organization-foundation`, the actual base branch of PR #4. Latest observed CI run `48942700797` ended in failure across all three jobs with no step records returned by the GitHub API; job logs were unavailable, so the root cause is not yet established. Do not treat this as a test result.
 - Tolerance and variance policy remain undecided. Allocations are marked `pending_tolerance_review`; this service does not approve matching, calculate price/tax variances, post invoices, update PO quantity counters, or create accounting entries. The schema's variance numeric defaults are placeholders and must not be interpreted as a completed tolerance result.
 - No HTTP endpoint is exposed in this change. Tests, MariaDB/SQLite execution, and concurrency verification have not yet run; treat this as unverified foundation code.
+
+
+### CHG-PUR-INV-001 — Three-way matching test coverage extension
+
+- Added independent negative feature tests for the Purchase Invoice line quantity cap, Purchase Order line quantity cap, and Goods Receipt line quantity cap. Each test lowers only the relevant source quantity while keeping the other two limits above the requested allocation.
+- Added a negative feature test proving that a Goods Receipt item linked to a different Purchase Order item is rejected.
+- These tests are committed but remain unexecuted; they are coverage additions, not evidence of passing behavior.
+
+### CI execution diagnosis — run 48942773174
+
+- Inspected the GitHub Actions run and its three job records for head ed282a782dd9a09452e229f4f829c81cf9a3c853aee1a3fc24503c093858def9.
+- All three jobs completed with failure within approximately one to two seconds. GitHub returned runner_id: 0, empty runner_name, and an empty steps array for every job.
+- The workflow is reported as active. Because no job steps or runner were recorded, the available evidence does not show Composer, PHPUnit, npm, lint, or build execution. This is not an application test failure result.
+- Root cause remains undetermined. Repository Actions settings / runner provisioning or service-side diagnostics are not available through the current inspection. Do not infer a cause or mark CI as passed.
+- The workflow file currently references actions/checkout@v7 and actions/setup-node@v7; this was observed but not established as the cause of the no-runner job records.
