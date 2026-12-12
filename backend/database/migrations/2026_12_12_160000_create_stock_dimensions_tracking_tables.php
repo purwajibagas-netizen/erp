@@ -258,7 +258,9 @@ return new class extends Migration
             // dedicated index that currently supports its foreign key.
             $table->unique(['warehouse_id', 'product_id', 'variant_key'], 'stock_balance_dimension_unique');
             $table->dropIndex('stock_balance_warehouse_id_idx');
-            $table->dropConstrainedForeignId('stock_dimension_id');
+            $table->dropForeign(['stock_dimension_id']);
+            $table->dropIndex('stock_balance_dimension_id_idx');
+            $table->dropColumn('stock_dimension_id');
             $table->dropColumn(['qty_quarantine', 'qty_damaged']);
         });
 
