@@ -102,6 +102,10 @@ class DeliveryOrderController extends Controller
                 if ($product->tracking_type === 'batch' && empty($input['stock_reservation_id'])) {
                     throw ValidationException::withMessages(['items' => 'Delivery Order batch-tracked harus menunjuk stock_reservation_id agar batch yang dipenuhi eksplisit.']);
                 }
+                if ($product->tracking_type === 'batch' && $item->stock_reservation_id === null) {
+                    throw ValidationException::withMessages(['items' => 'Delivery Order batch-tracked harus memiliki stock_reservation_id.']);
+                }
+
                 $reservationQuery = StockReservation::query()
                     ->where('source_type', 'sales_order')
                     ->where('source_id', $order->id)
