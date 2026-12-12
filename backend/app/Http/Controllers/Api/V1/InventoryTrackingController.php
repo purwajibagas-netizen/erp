@@ -80,6 +80,7 @@ class InventoryTrackingController extends Controller
             'status' => ['nullable', 'string', 'max:30'],
             'q' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'available_for_receipt' => ['nullable', 'boolean'],
         ]);
 
         $rows = SerialNumber::query()
@@ -88,6 +89,16 @@ class InventoryTrackingController extends Controller
             ->when($data['batch_id'] ?? null, fn ($query, $id) => $query->where('batch_id', $id))
             ->when($data['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($data['q'] ?? null, fn ($query, $q) => $query->where('serial_no', 'like', '%'.$q.'%'))
+            ->when(($data['available_for_receipt'] ?? false) === true, function ($query): void {
+                $query->whereNull('current_stock_dimension_id')
+                    ->whereNotExists(function ($sub): void {
+                        $sub->selectRaw('1')
+                            ->from('stock_ledger')
+                            ->join('stock_dimensions', 'stock_dimensions.id', '=', 'stock_ledger.stock_dimension_id')
+                            ->whereColumn('stock_dimensions.serial_id', 'serial_numbers.id')
+                            ->where('stock_ledger.movement_type', 'delivery_out');
+                    });
+            })
             ->orderByDesc('id')
             ->paginate((int) ($data['per_page'] ?? 50));
 
