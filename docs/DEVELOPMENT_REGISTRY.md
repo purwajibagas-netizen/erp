@@ -710,8 +710,8 @@ Every source submodule above must eventually be split into independently traceab
 
 ### CHG-ACC-006 — Chart of Accounts server-side search
 
-- Added optional `search` query support to `GET /api/v1/accounting/chart-of-accounts`; the backend searches account code and account name while preserving existing permission checks, ordering, eager-loaded parent data, and pagination envelope.
+- Added optional `search` query support to `GET /api/v1/accounting/chart-of-accounts`; the backend validates search input to 100 characters and searches account code and account name while preserving existing permission checks, ordering, eager-loaded parent data, and pagination envelope.
 - Added a search control and explicit no-result state to the Accounting workspace. Search submits to the backend and resets pagination to page 1; the frontend does not filter only the currently loaded page.
-- Added a feature test covering search by account name and account code.
+- Added feature tests covering search by account name and account code, plus rejection of search input longer than 100 characters.
 - No schema, account classification vocabulary, journal behavior, or accounting policy was changed.
 - Test prepared but **not executed**. Frontend lint/build and browser/API integration were not run; no GitHub Actions workflow was triggered.
