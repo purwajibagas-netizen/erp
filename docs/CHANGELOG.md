@@ -555,3 +555,11 @@ All material repository changes are recorded here. This log does not replace the
 - Customer Receipt and Supplier Payment draft forms now expose the optional exchange-rate field already supported by the API.
 - Added regression assertion for customer receipt exchange-rate persistence; test prepared but not run.
 - FX conversion and base-currency policy remain out of scope.
+
+
+### CHG-FIN-007 — Posted payment allocation foundation (AR/AP)
+- Added customer receipt and supplier payment allocation tables, models, relationships, service, and API endpoints.
+- Allocation requires posted payment and posted invoice, same customer/supplier and currency, branch access to both records, positive amount, and remaining payment/invoice capacity.
+- Partial allocations for the same payment/invoice pair accumulate; over-allocation is rejected.
+- Added feature-test coverage for both directions. Tests prepared but not run.
+- Posting, reversal/unallocation, FX, journal, and outstanding UI/report remain deferred.
