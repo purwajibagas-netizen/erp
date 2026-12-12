@@ -164,6 +164,58 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
 
 
 
+
+    public function test_matching_caps_shared_purchase_order_and_goods_receipt_across_invoices(): void
+    {
+        $scenario = $this->matchingScenario();
+        $otherInvoice = PurchaseInvoice::query()->create([
+            'document_no' => 'PI-MATCH-SECOND',
+            'branch_id' => $scenario['invoice']->branch_id,
+            'supplier_id' => $scenario['invoice']->supplier_id,
+            'supplier_invoice_no' => 'SUP-INV-SECOND',
+            'invoice_date' => '2026-12-12',
+            'due_date' => '2027-01-11',
+            'currency_id' => $scenario['currency']->id,
+            'exchange_rate' => '1.00000000',
+            'status' => 'draft',
+            'subtotal' => '100.0000',
+            'tax_total' => '0.0000',
+            'grand_total' => '100.0000',
+            'matching_status' => 'unmatched',
+        ]);
+        $otherInvoiceItem = PurchaseInvoiceItem::query()->create([
+            'purchase_invoice_id' => $otherInvoice->id,
+            'line_no' => 1,
+            'product_id' => $scenario['invoiceItem']->product_id,
+            'qty' => '1.000000',
+            'unit_id' => $scenario['invoiceItem']->unit_id,
+            'unit_price' => '100.0000',
+            'line_total' => '100.0000',
+        ]);
+        $service = app(PurchaseInvoiceMatchingService::class);
+
+        $service->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.600000',
+            '60.0000',
+        );
+
+        try {
+            $service->allocate(
+                $otherInvoiceItem->id,
+                $scenario['poItem']->id,
+                $scenario['grItem']->id,
+                '0.500000',
+                '50.0000',
+            );
+            self::fail('Expected shared PO/GR source caps to prevent over-allocation across invoices.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('three_way_match_allocations', 1);
+        }
+    }
+
     public function test_matching_caps_shared_purchase_order_and_goods_receipt_across_invoice_lines(): void
     {
         $scenario = $this->matchingScenario();
