@@ -209,7 +209,7 @@ return new class extends Migration
             $table->unique('transaction_uuid', 'stock_ledger_transaction_uuid_unique');
             $table->index(['branch_id', 'transaction_date'], 'stock_ledger_branch_date_idx');
             $table->index(['stock_dimension_id', 'transaction_date'], 'stock_ledger_dimension_date_idx');
-            $table->index(['source_type', 'source_id', 'source_line_id'], 'stock_ledger_source_idx');
+            $table->index(['source_type', 'source_id', 'source_line_id'], 'stock_ledger_source_document_idx');
         });
 
         Schema::table('stock_reservations', function (Blueprint $table): void {
@@ -232,7 +232,7 @@ return new class extends Migration
             $table->dropUnique('stock_ledger_transaction_uuid_unique');
             $table->dropIndex('stock_ledger_branch_date_idx');
             $table->dropIndex('stock_ledger_dimension_date_idx');
-            $table->dropIndex('stock_ledger_source_idx');
+            $table->dropIndex('stock_ledger_source_document_idx');
             $table->dropConstrainedForeignId('stock_dimension_id');
             $table->dropConstrainedForeignId('branch_id');
             $table->dropColumn(['transaction_uuid', 'qty_in', 'qty_out', 'unit_cost', 'total_cost', 'source_id', 'source_line_id', 'transaction_date', 'posted_at']);
