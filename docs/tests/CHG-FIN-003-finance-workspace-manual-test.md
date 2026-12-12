@@ -1,0 +1,35 @@
+# CHG-FIN-003 — Finance workspace manual acceptance checklist
+
+Automated frontend test framework is not configured in `frontend/package.json`; do not treat this checklist as an executed test.
+
+## Access control
+- [ ] User without Finance permissions sees the access-denied state.
+- [ ] Cash-bank viewer can open Cash & Bank and Transfer Bank tabs.
+- [ ] Reconciliation viewer can open Rekonsiliasi tab.
+- [ ] Receipt/payment viewer can open Penerimaan & Pembayaran tab.
+- [ ] Manage permissions expose the relevant create forms; view-only users do not see them.
+
+## Cash & Bank
+- [ ] Account list shows code, name, type, branch, currency, GL account and active state.
+- [ ] Account creation posts required IDs and optional branch to `POST /api/v1/finance/cash-bank/accounts`.
+- [ ] Transaction creation posts transaction number, account, type, date, currency, amount, base amount and caller-provided status.
+- [ ] Invalid account/currency/branch is surfaced as API validation error.
+- [ ] No UI action claims that cash balance or GL journal was updated.
+
+## Transfer and reconciliation
+- [ ] Transfer form requires distinct source and destination accounts and displays API errors.
+- [ ] UI explains that current transfer endpoint creates a transfer header only.
+- [ ] Reconciliation header form submits date range and opening/closing balances.
+- [ ] UI does not imply bank statement lines were imported or matched automatically.
+
+## Customer receipt and supplier payment
+- [ ] Active payment methods are loaded and displayed.
+- [ ] Customer receipt form submits draft data and displays the returned status in the refreshed list.
+- [ ] Supplier payment form submits draft data and displays the returned status in the refreshed list.
+- [ ] Branch/customer/supplier/currency/account IDs are validated by backend and errors are displayed.
+- [ ] No posting, allocation, outstanding balance or journal generation is implied.
+
+## Responsive and accessibility
+- [ ] Tabs are keyboard-operable and expose selected state.
+- [ ] Tables are horizontally scrollable on narrow screens.
+- [ ] Loading, empty, success and error states are readable.
