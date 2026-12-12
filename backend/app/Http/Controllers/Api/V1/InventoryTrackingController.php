@@ -137,7 +137,7 @@ class InventoryTrackingController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $warehouse = Warehouse::query()->findOrFail($data['warehouse_id']);
-        abort_unless($request->user()->canAccessBranch((int) $warehouse->branch_id), 403);
+        abort_unless($request->user()->canAccessWarehouse((int) $warehouse->id), 403);
 
         $rows = WarehouseLocation::query()
             ->where('warehouse_id', $warehouse->id)
@@ -161,7 +161,7 @@ class InventoryTrackingController extends Controller
 
         $location = DB::transaction(function () use ($data, $request): WarehouseLocation {
             $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($data['warehouse_id']);
-            abort_unless($request->user()->canAccessBranch((int) $warehouse->branch_id), 403);
+            abort_unless($request->user()->canAccessWarehouse((int) $warehouse->id), 403);
             $duplicate = WarehouseLocation::query()->where('warehouse_id', $warehouse->id)->where('code', $data['code'])->exists();
             if ($duplicate) {
                 throw ValidationException::withMessages(['code' => 'Kode lokasi sudah digunakan pada gudang ini.']);
