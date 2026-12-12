@@ -521,5 +521,7 @@ Every source submodule above must eventually be split into independently traceab
 - Enforces cumulative quantity caps independently for the invoice line, PO line, and GR line; partial allocations are supported.
 - Added an explicit dispute-opening operation scoped to the owning Purchase Invoice.
 - Added the missing `PurchaseOrderItem::purchaseOrder()` relationship.
+- Quantity aggregation and remaining-quantity arithmetic use BCMath string operations rather than SQL `SUM()`/database decimal casts, avoiding SQLite binary-float aggregation and preserving configured six-decimal quantity precision. The backend runtime therefore requires PHP BCMath (already enabled in the CI PHP setup).
+- Added unit coverage for six-decimal compare/subtract, exact aggregation, and precision rejection. These tests have been committed but are not yet executed.
 - Tolerance and variance policy remain undecided. Allocations are marked `pending_tolerance_review`; this service does not approve matching, calculate price/tax variances, post invoices, update PO quantity counters, or create accounting entries. The schema's variance numeric defaults are placeholders and must not be interpreted as a completed tolerance result.
 - No HTTP endpoint is exposed in this change. Tests, MariaDB/SQLite execution, and concurrency verification have not yet run; treat this as unverified foundation code.
