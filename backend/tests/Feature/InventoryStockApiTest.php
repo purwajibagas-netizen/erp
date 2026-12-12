@@ -159,7 +159,7 @@ class InventoryStockApiTest extends TestCase
     public function test_adjustment_in_and_out_update_balance_and_append_ledger(): void
     {
         $refs = $this->setupInventoryActor();
-        $location = \\App\\Models\\WarehouseLocation::query()->create([
+        $location = \App\Models\WarehouseLocation::query()->create([
             'warehouse_id' => $refs['warehouse']->id,
             'code' => 'BIN-A-01',
             'name' => 'Bin A-01',
