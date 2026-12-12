@@ -10,6 +10,7 @@ use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Role;
+use App\Models\SerialNumber;
 use App\Models\StockBalance;
 use App\Models\Unit;
 use App\Models\User;
@@ -198,6 +199,69 @@ class StockReservationApiTest extends TestCase
         $this->actingAs($unauthorized, 'sanctum')
             ->getJson('/api/v1/inventory/reservations')
             ->assertForbidden();
+    }
+
+
+    public function test_serial_tracked_stock_requires_one_available_serial_per_reservation(): void
+    {
+        $refs = $this->setupReferences();
+        $refs['product']->update(['tracking_type' => 'serial']);
+        $this->actingAs($refs['user'], 'web');
+        $orderId = $this->createSalesOrder($refs, '2.000000');
+        $lineId = (int) \\App\\Models\\SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+        $serial = SerialNumber::query()->create([
+            'product_id' => $refs['product']->id,
+            'serial_no' => 'RSV-SERIAL-001',
+        ]);
+        $dimension = app(\\App\\Services\\Inventory\\StockDimensionService::class)->getOrCreate(
+            $refs['warehouse'],
+            (int) $refs['product']->id,
+            null,
+            (int) $refs['user']->id,
+            serialId: (int) $serial->id,
+        );
+        $serial->update(['current_stock_dimension_id' => $dimension->id]);
+        $balance = StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id,
+            'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id,
+            'variant_id' => null,
+            'variant_key' => 0,
+            'on_hand' => '1.000000',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'reservation-serial-0001')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '1.000000',
+                'serial_id' => $serial->id,
+            ])->assertCreated()->assertJsonPath('data.reservation.status', 'active');
+
+        $this->assertDatabaseHas('stock_balances', [
+            'id' => $balance->id,
+            'on_hand' => '1.000000',
+            'reserved_quantity' => '1.000000',
+        ]);
+        $this->assertDatabaseHas('stock_reservations', [
+            'stock_dimension_id' => $dimension->id,
+            'qty_reserved' => '1.000000',
+            'status' => 'active',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'reservation-serial-0002')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId,
+                'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '1.000000',
+                'serial_id' => $serial->id,
+            ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('stock_reservations', 1);
+        $this->assertDatabaseHas('stock_balances', [
+            'id' => $balance->id,
+            'reserved_quantity' => '1.000000',
+        ]);
     }
 
 }
