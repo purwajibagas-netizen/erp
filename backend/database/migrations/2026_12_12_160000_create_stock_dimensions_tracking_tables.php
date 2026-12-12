@@ -91,6 +91,13 @@ return new class extends Migration
             $table->dateTime('posted_at')->nullable()->after('transaction_date');
         });
 
+        Schema::table('delivery_order_items', function (Blueprint $table): void {
+            $table->foreignId('stock_reservation_id')->nullable()->after('sales_order_item_id')->constrained('stock_reservations');
+        });
+        Schema::table('stock_transfer_lines', function (Blueprint $table): void {
+            $table->foreignId('batch_id')->nullable()->after('product_id')->constrained('batches');
+        });
+
         Schema::table('goods_receipt_items', function (Blueprint $table): void {
             $table->foreignId('batch_id')->nullable()->after('product_id')->constrained('batches');
             $table->foreignId('stock_dimension_id')->nullable()->after('batch_id')->constrained('stock_dimensions');
@@ -227,6 +234,13 @@ return new class extends Migration
 
     public function down(): void
     {
+        Schema::table('stock_transfer_lines', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('batch_id');
+        });
+        Schema::table('delivery_order_items', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('stock_reservation_id');
+        });
+
         Schema::table('goods_receipt_items', function (Blueprint $table): void {
             $table->dropIndex('goods_receipt_items_stock_dimension_idx');
             $table->dropConstrainedForeignId('stock_dimension_id');
