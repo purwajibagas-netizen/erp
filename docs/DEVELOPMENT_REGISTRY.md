@@ -511,3 +511,15 @@ Every source submodule above must eventually be split into independently traceab
 - Corrected the SalesOrderItem parent relationship formatting.
 - Verification status: no GitHub Actions run was returned for the latest branch HEAD. Automated tests, SQLite migration execution, MariaDB migration execution, and concurrent allocation tests remain unverified.
 - Scope remains service-only: no invoice HTTP endpoint or posting operation is exposed.
+
+
+### CHG-PUR-INV-001 — Purchase Invoice three-way matching service (provisional foundation)
+
+- Added `PurchaseInvoiceMatchingService` to allocate Purchase Invoice item quantities against a Purchase Order item and its related Goods Receipt item.
+- Matching is transactional and locks the invoice line, invoice, PO line, PO header, GR line, and GR header. The PO line lock serializes allocations across multiple Goods Receipt lines for the same PO line.
+- Validates draft invoice state, posted Goods Receipt state, PO/GR item linkage, same branch and supplier, and product/unit consistency.
+- Enforces cumulative quantity caps independently for the invoice line, PO line, and GR line; partial allocations are supported.
+- Added an explicit dispute-opening operation scoped to the owning Purchase Invoice.
+- Added the missing `PurchaseOrderItem::purchaseOrder()` relationship.
+- Tolerance and variance policy remain undecided. Allocations are marked `pending_tolerance_review`; this service does not approve matching, calculate price/tax variances, post invoices, update PO quantity counters, or create accounting entries. The schema's variance numeric defaults are placeholders and must not be interpreted as a completed tolerance result.
+- No HTTP endpoint is exposed in this change. Tests, MariaDB/SQLite execution, and concurrency verification have not yet run; treat this as unverified foundation code.
