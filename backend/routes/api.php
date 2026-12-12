@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\FinanceCashBankController;
+use App\Http\Controllers\Api\V1\ReceiptPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -165,6 +166,15 @@ Route::middleware('auth:sanctum')->prefix('finance')->name('api.finance.')->grou
     Route::get('/bank-reconciliations', [FinanceCashBankController::class, 'reconciliations'])->name('bank-reconciliations.index');
     Route::post('/bank-reconciliations', [FinanceCashBankController::class, 'storeReconciliation'])->middleware('idempotency')->name('bank-reconciliations.store');
     Route::patch('/bank-reconciliation-lines/{line}/match', [FinanceCashBankController::class, 'matchLine'])->whereNumber('line')->name('bank-reconciliation-lines.match');
+});
+
+Route::middleware('auth:sanctum')->prefix('finance')->name('api.finance.')->group(function (): void {
+    Route::get('/payment-methods', [ReceiptPaymentController::class, 'paymentMethods'])->name('payment-methods.index');
+    Route::post('/payment-methods', [ReceiptPaymentController::class, 'storePaymentMethod'])->name('payment-methods.store');
+    Route::get('/customer-receipts', [ReceiptPaymentController::class, 'receipts'])->name('customer-receipts.index');
+    Route::post('/customer-receipts', [ReceiptPaymentController::class, 'storeReceipt'])->middleware('idempotency')->name('customer-receipts.store');
+    Route::get('/supplier-payments', [ReceiptPaymentController::class, 'payments'])->name('supplier-payments.index');
+    Route::post('/supplier-payments', [ReceiptPaymentController::class, 'storePayment'])->middleware('idempotency')->name('supplier-payments.store');
 });
 
 Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->group(function (): void {
