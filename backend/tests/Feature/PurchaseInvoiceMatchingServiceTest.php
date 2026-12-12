@@ -16,6 +16,8 @@ use App\Models\Supplier;
 use App\Models\SupplierGroup;
 use App\Models\ThreeWayMatchAllocation;
 use App\Models\Unit;
+use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Purchasing\PurchaseInvoiceMatchingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +31,8 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
     private function matchingScenario(array $overrides = []): array
     {
         $branch = Branch::query()->create(['code' => 'MATCH', 'name' => 'Matching Branch']);
+        $warehouse = Warehouse::query()->create(['branch_id' => $branch->id, 'code' => 'MATCH-WH', 'name' => 'Matching Warehouse']);
+        $actor = User::query()->create(['name' => 'Matching Actor', 'email' => 'matching-actor@example.test', 'password' => 'StrongPassword!123']);
         $currency = Currency::query()->create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
         $otherCurrency = Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
         $unit = Unit::query()->create(['code' => 'PCS', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0]);
@@ -64,7 +68,7 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             'subtotal' => '100.0000',
             'tax_total' => '0.0000',
             'grand_total' => '100.0000',
-            'created_by' => 1,
+            'created_by' => $actor->id,
         ]);
         $poItem = PurchaseOrderItem::query()->create([
             'purchase_order_id' => $order->id,
@@ -82,7 +86,7 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
             'document_no' => 'GR-MATCH-001',
             'purchase_order_id' => $order->id,
             'branch_id' => $branch->id,
-            'warehouse_id' => 1,
+            'warehouse_id' => $warehouse->id,
             'received_at' => '2026-12-12',
             'status' => $overrides['gr_status'] ?? 'posted',
             'created_by' => 1,
@@ -159,7 +163,8 @@ class PurchaseInvoiceMatchingServiceTest extends TestCase
 
     public function test_matching_rejects_invoice_currency_that_differs_from_purchase_order(): void
     {
-        $scenario = $this->matchingScenario(['invoice_currency_id' => 2]);
+        $scenario = $this->matchingScenario();
+        $scenario['invoice']->update(['currency_id' => $scenario['otherCurrency']->id]);
         $this->expectException(ValidationException::class);
 
         app(PurchaseInvoiceMatchingService::class)->allocate(
