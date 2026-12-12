@@ -3,7 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;\nuse Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CustomerReceipt extends Model
 {
@@ -14,7 +15,9 @@ class CustomerReceipt extends Model
         return ['receipt_date' => 'date', 'exchange_rate' => 'decimal:8', 'amount' => 'decimal:4'];
     }
 
-    public function allocations(): HasMany { return $this->hasMany(CustomerReceiptAllocation::class); }\n\n    public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
+    public function allocations(): HasMany { return $this->hasMany(CustomerReceiptAllocation::class); }
+
+    public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
     public function customer(): BelongsTo { return $this->belongsTo(Customer::class); }
     public function paymentMethod(): BelongsTo { return $this->belongsTo(PaymentMethod::class); }
     public function cashBankAccount(): BelongsTo { return $this->belongsTo(CashBankAccount::class); }
