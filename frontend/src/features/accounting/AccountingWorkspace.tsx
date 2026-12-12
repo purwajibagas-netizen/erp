@@ -30,6 +30,8 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
   const [form, setForm] = useState({ ...emptyForm })
   const [editing, setEditing] = useState<number | null>(null)
   const [page, setPage] = useState(1)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
   const [lastPage, setLastPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -45,7 +47,9 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
     setLoading(true)
     setError('')
     try {
-      const result = await api(`/api/v1/accounting/chart-of-accounts?page=${page}`)
+      const params = new URLSearchParams({ page: String(page), per_page: '25' })
+      if (search) params.set('search', search)
+      const result = await api(`/api/v1/accounting/chart-of-accounts?${params.toString()}`)
       const data = result.data as Account[]
       setRows(Array.isArray(data) ? data : [])
       const pagination = result.meta?.pagination
@@ -56,7 +60,7 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
     } finally {
       setLoading(false)
     }
-  }, [canView, page])
+  }, [canView, page, search])
 
   useEffect(() => { void load() }, [load])
 
@@ -116,6 +120,15 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
     </div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
+    <form className="workspace-toolbar" role="search" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(searchInput.trim()) }}>
+      <label className="search-field">Cari kode atau nama akun
+        <input type="search" value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="Masukkan kode atau nama akun" />
+      </label>
+      <div className="form-actions">
+        <button className="primary-button" type="submit" disabled={loading}>Cari</button>
+        <button className="secondary-button" type="button" disabled={loading} onClick={() => { setSearchInput(''); setSearch(''); setPage(1) }}>Reset</button>
+      </div>
+    </form>
     <div className="data-table-wrap">
       <table className="data-table">
         <thead><tr><th>Kode akun</th><th>Nama akun</th><th>Akun induk</th><th>Jenis akun</th><th>Saldo normal</th><th>Kontrol</th><th>Status</th>{canManage && <th>Aksi</th>}</tr></thead>
@@ -129,7 +142,7 @@ export function AccountingWorkspace({ user }: { user: ApiUser }) {
           </tr>)}
         </tbody>
       </table>
-      {!loading && rows.length === 0 && <p className="empty-table">Belum ada akun. Tambahkan akun pertama melalui formulir.</p>}
+      {!loading && rows.length === 0 && <p className="empty-table">{search ? 'Tidak ada akun yang cocok dengan pencarian.' : 'Belum ada akun. Tambahkan akun pertama melalui formulir.'}</p>}
       {loading && <p className="empty-table" role="status">Memuat bagan akun...</p>}
     </div>
     <div className="pagination">
