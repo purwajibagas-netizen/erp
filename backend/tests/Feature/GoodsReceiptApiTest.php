@@ -192,7 +192,7 @@ class GoodsReceiptApiTest extends TestCase
                 'received_at' => '2026-12-12',
                 'items' => [[
                     'purchase_order_item_id' => $line->id,
-                    'qty_received' => '1.000000',
+                    'qty_received' => '2.000000',
                     'serial_ids' => [$serialOne->id],
                 ]],
             ])->assertUnprocessable()->assertJsonValidationErrors(['items']);
