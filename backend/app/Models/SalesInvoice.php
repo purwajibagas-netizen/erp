@@ -9,6 +9,6 @@ class SalesInvoice extends Model {
  public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
  public function customer(): BelongsTo { return $this->belongsTo(Customer::class); }
  public function currency(): BelongsTo { return $this->belongsTo(Currency::class); }
- public function items(): HasMany { return $this->hasMany(SalesInvoiceItem::class); }
+ public function paymentAllocations(): HasMany { return $this->hasMany(CustomerReceiptAllocation::class); }\n public function items(): HasMany { return $this->hasMany(SalesInvoiceItem::class); }
  public function journalEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class); }
 }
