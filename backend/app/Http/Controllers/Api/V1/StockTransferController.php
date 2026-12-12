@@ -96,7 +96,7 @@ class StockTransferController extends Controller
                 if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
                     throw ValidationException::withMessages(['items' => 'Available stock tidak mencukupi untuk dispatch seluruh transfer.']);
                 }
-                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand >= reserved_quantity + ?', [$line->quantity])->decrement('on_hand', $line->quantity);
+                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand - qty_quarantine - qty_damaged >= reserved_quantity + ?', [$line->quantity])->decrement('on_hand', $line->quantity);
                 if ($updated !== 1) throw ValidationException::withMessages(['items' => 'Saldo berubah; transfer dibatalkan. Muat ulang dan coba kembali.']);
                 $balance->refresh();
                 $balance->increment('qty_in_transit', $line->quantity);
