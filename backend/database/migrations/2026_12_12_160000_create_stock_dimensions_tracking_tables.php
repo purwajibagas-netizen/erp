@@ -191,6 +191,12 @@ return new class extends Migration
             DB::statement('ALTER TABLE stock_reservations MODIFY stock_dimension_id BIGINT UNSIGNED NOT NULL');
         }
 
+        // The old composite unique index is also the supporting InnoDB
+        // index for the warehouse_id foreign key. Add a dedicated leading
+        // warehouse_id index before dropping that composite uniqueness rule.
+        Schema::table('stock_balances', function (Blueprint $table): void {
+            $table->index('warehouse_id', 'stock_balance_warehouse_id_idx');
+        });
         Schema::table('stock_balances', function (Blueprint $table): void {
             $table->dropUnique('stock_balance_dimension_unique');
             $table->unique('stock_dimension_id', 'stock_balances_dimension_unique');
