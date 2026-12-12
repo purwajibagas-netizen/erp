@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\PurchaseInvoiceItem;
+use App\Models\Unit;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Routing\Route;
 use Tests\TestCase;
 
@@ -60,6 +63,16 @@ class PurchaseInvoiceMatchingApiContractTest extends TestCase
         $route = $this->route('api.purchasing.invoices.index');
 
         $this->assertContains('GET', $route->methods());
+    }
+
+
+    public function test_purchase_invoice_item_exposes_its_unit_relationship(): void
+    {
+        $relation = (new PurchaseInvoiceItem())->unit();
+
+        $this->assertInstanceOf(BelongsTo::class, $relation);
+        $this->assertSame('unit_id', $relation->getForeignKeyName());
+        $this->assertInstanceOf(Unit::class, $relation->getRelated());
     }
 
     private function route(string $name): ?Route
