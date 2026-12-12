@@ -126,7 +126,7 @@ export function StockTransferPanel({ user }: { user: { permissions: string[]; is
     <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Dokumen</th><th>Asal</th><th>Tujuan</th><th>Item</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
       {transfers.map(row => {
         const items = rows(row.items)
-        return <tr key={row.id}><td>{label(row.document_no)}</td><td>{label((row.source_warehouse as Row | undefined)?.code)}</td><td>{label((row.destination_warehouse as Row | undefined)?.code)}</td><td>{items.map(item => `${label((item.product as Row | undefined)?.code)}${item.serial ? ' · SN ' + label((item.serial as Row).serial_no) : ''} × ${label(item.quantity)}`).join(', ')}</td><td>{label(row.status)}</td><td className="stock-transfer-actions">
+        return <tr key={row.id}><td>{label(row.document_no)}</td><td>{label((row.source_warehouse as Row | undefined)?.code)}</td><td>{label((row.destination_warehouse as Row | undefined)?.code)}</td><td>{items.map(item => `${label((item.product as Row | undefined)?.code)}${item.serial ? ' · SN ' + label((item.serial as Row).serial_no) : ''}${item.source_location ? ' · ' + label((item.source_location as Row).code) + ' → ' + label((item.destination_location as Row | undefined)?.code) : ''} × ${label(item.quantity)}`).join(', ')}</td><td>{label(row.status)}</td><td className="stock-transfer-actions">
           {canManage && row.status === 'draft' && <button className="secondary-button" disabled={busy} onClick={() => void act(row.id, 'dispatch')}>Dispatch</button>}
           {canManage && row.status === 'in_transit' && <button className="secondary-button" disabled={busy} onClick={() => void act(row.id, 'receive')}>Receipt</button>}
         </td></tr>
