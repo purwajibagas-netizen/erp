@@ -15,7 +15,8 @@ class ChartOfAccountController extends Controller
     {
         Gate::authorize('accounting.coa.view');
 
-        $search = trim((string) request('search', ''));
+        $filters = request()->validate(['search' => ['sometimes', 'string', 'max:100']]);
+        $search = trim((string) ($filters['search'] ?? ''));
 
         $rows = ChartOfAccount::query()
             ->with('parent:id,account_code,account_name')
