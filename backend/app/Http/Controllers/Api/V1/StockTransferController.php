@@ -134,6 +134,10 @@ class StockTransferController extends Controller
                 $balance->refresh();
                 $balance->increment('qty_in_transit', $line->quantity);
                 if ($line->serial_id !== null) {
+                    $serial = DB::table('serial_numbers')->where('id', $line->serial_id)->lockForUpdate()->first();
+                    if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
+                        throw ValidationException::withMessages(['items' => 'Serial number tidak lagi berada pada dimensi gudang asal.']);
+                    }
                     DB::table('serial_numbers')->where('id', $line->serial_id)->update([
                         'current_stock_dimension_id' => null,
                         'updated_by' => $request->user()->id,
