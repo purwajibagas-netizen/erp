@@ -11,6 +11,7 @@ use App\Models\StockLedger;
 use App\Models\StockTransfer;
 use App\Models\StockTransferLine;
 use App\Models\Warehouse;
+use App\Services\Inventory\StockDimensionService;
 use App\Support\DecimalAmount;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -85,7 +86,13 @@ class StockTransferController extends Controller
             if ($transfer->status !== 'draft') throw ValidationException::withMessages(['status' => 'Hanya transfer draft yang dapat dikirim.']);
             $source = Warehouse::query()->lockForUpdate()->findOrFail($transfer->source_warehouse_id);
             foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d', $line->product_id, $line->variant_id ?? 0)) as $line) {
-                $balance = StockBalance::query()->where('warehouse_id', $source->id)->where('product_id', $line->product_id)->where('variant_key', $line->variant_id ?? 0)->lockForUpdate()->first();
+                $dimension = app(StockDimensionService::class)->getOrCreate(
+                    $source,
+                    (int) $line->product_id,
+                    $line->variant_id,
+                    (int) $request->user()->id,
+                );
+                $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                 if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
                     throw ValidationException::withMessages(['items' => 'Available stock tidak mencukupi untuk dispatch seluruh transfer.']);
                 }
@@ -93,12 +100,17 @@ class StockTransferController extends Controller
                 if ($updated !== 1) throw ValidationException::withMessages(['items' => 'Saldo berubah; transfer dibatalkan. Muat ulang dan coba kembali.']);
                 $balance->refresh();
                 $balance->increment('qty_in_transit', $line->quantity);
+                $eventId = (string) Str::uuid();
+                $occurredAt = now();
                 $ledger = StockLedger::query()->create([
-                    'event_id' => (string) Str::uuid(), 'warehouse_id' => $source->id, 'product_id' => $line->product_id,
+                    'event_id' => $eventId, 'transaction_uuid' => $eventId, 'branch_id' => $source->branch_id,
+                    'stock_dimension_id' => $dimension->id, 'warehouse_id' => $source->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->variant_id, 'movement_type' => 'transfer_dispatch', 'quantity_delta' => '-'.$line->quantity,
+                    'qty_in' => '0.000000', 'qty_out' => $line->quantity,
                     'source_type' => 'stock_transfer', 'source_reference' => $transfer->document_no,
                     'reason' => 'Dispatch transfer ke gudang '.$transfer->destination_warehouse_id,
-                    'created_by' => $request->user()->id, 'occurred_at' => now(),
+                    'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
+                    'transaction_date' => $occurredAt, 'posted_at' => $occurredAt,
                 ]);
                 DB::table('stock_transfer_legs')->insert([
                     'stock_transfer_id' => $transfer->id, 'transfer_line_id' => $line->id, 'leg_type' => 'DISPATCH',
@@ -127,23 +139,41 @@ class StockTransferController extends Controller
             $destination = Warehouse::query()->lockForUpdate()->findOrFail($transfer->destination_warehouse_id);
             $source = Warehouse::query()->lockForUpdate()->findOrFail($transfer->source_warehouse_id);
             foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d', $line->product_id, $line->variant_id ?? 0)) as $line) {
-                $transitBalance = StockBalance::query()->where('warehouse_id', $source->id)->where('product_id', $line->product_id)->where('variant_key', $line->variant_id ?? 0)->lockForUpdate()->first();
+                $sourceDimension = app(StockDimensionService::class)->getOrCreate(
+                    $source,
+                    (int) $line->product_id,
+                    $line->variant_id,
+                    (int) $request->user()->id,
+                );
+                $transitBalance = StockBalance::query()->where('stock_dimension_id', $sourceDimension->id)->lockForUpdate()->first();
                 if (!$transitBalance || DecimalAmount::compareQuantities((string) $transitBalance->qty_in_transit, (string) $line->quantity) < 0) {
                     throw ValidationException::withMessages(['items' => 'Saldo in-transit tidak mencukupi; receipt dibatalkan.']);
                 }
                 $transitBalance->decrement('qty_in_transit', $line->quantity);
-                $balance = StockBalance::query()->where('warehouse_id', $destination->id)->where('product_id', $line->product_id)->where('variant_key', $line->variant_id ?? 0)->lockForUpdate()->first();
+                $destinationDimension = app(StockDimensionService::class)->getOrCreate(
+                    $destination,
+                    (int) $line->product_id,
+                    $line->variant_id,
+                    (int) $request->user()->id,
+                );
+                $balance = StockBalance::query()->where('stock_dimension_id', $destinationDimension->id)->lockForUpdate()->first();
                 if (!$balance) $balance = StockBalance::query()->create([
+                    'stock_dimension_id' => $destinationDimension->id,
                     'warehouse_id' => $destination->id, 'product_id' => $line->product_id, 'variant_id' => $line->variant_id,
                     'variant_key' => $line->variant_id ?? 0, 'on_hand' => '0.000000',
                 ]);
                 $balance->increment('on_hand', $line->quantity);
+                $eventId = (string) Str::uuid();
+                $occurredAt = now();
                 $ledger = StockLedger::query()->create([
-                    'event_id' => (string) Str::uuid(), 'warehouse_id' => $destination->id, 'product_id' => $line->product_id,
+                    'event_id' => $eventId, 'transaction_uuid' => $eventId, 'branch_id' => $destination->branch_id,
+                    'stock_dimension_id' => $destinationDimension->id, 'warehouse_id' => $destination->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->variant_id, 'movement_type' => 'transfer_receipt', 'quantity_delta' => $line->quantity,
+                    'qty_in' => $line->quantity, 'qty_out' => '0.000000',
                     'source_type' => 'stock_transfer', 'source_reference' => $transfer->document_no,
                     'reason' => 'Receipt transfer dari gudang '.$transfer->source_warehouse_id,
-                    'created_by' => $request->user()->id, 'occurred_at' => now(),
+                    'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
+                    'transaction_date' => $occurredAt, 'posted_at' => $occurredAt,
                 ]);
                 DB::table('stock_transfer_legs')->insert([
                     'stock_transfer_id' => $transfer->id, 'transfer_line_id' => $line->id, 'leg_type' => 'RECEIPT',
