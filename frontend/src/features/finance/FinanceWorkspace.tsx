@@ -25,6 +25,8 @@ export function FinanceWorkspace({ user }: { user: User }) {
   const [receipts, setReceipts] = useState<Row[]>([])
   const [payments, setPayments] = useState<Row[]>([])
   const [methods, setMethods] = useState<Row[]>([])
+  const [arOutstanding, setArOutstanding] = useState<Row[]>([])
+  const [apOutstanding, setApOutstanding] = useState<Row[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -52,6 +54,8 @@ export function FinanceWorkspace({ user }: { user: User }) {
         requests.push(api('/api/v1/finance/customer-receipts').then(r => setReceipts((r.data as Row[]) ?? [])))
         requests.push(api('/api/v1/finance/supplier-payments').then(r => setPayments((r.data as Row[]) ?? [])))
         requests.push(api('/api/v1/finance/payment-methods').then(r => setMethods((r.data as Row[]) ?? [])))
+        requests.push(api('/api/v1/finance/ar/outstanding').then(r => setArOutstanding((r.data as Row[]) ?? [])))
+        requests.push(api('/api/v1/finance/ap/outstanding').then(r => setApOutstanding((r.data as Row[]) ?? [])))
       }
       await Promise.all(requests)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data keuangan.') }
@@ -75,7 +79,7 @@ export function FinanceWorkspace({ user }: { user: User }) {
   const tabs = [
     ...(canViewCash ? [{ id: 'cash', label: 'Kas & Bank' }, { id: 'transfers', label: 'Transfer Bank' }] : []),
     ...(canViewRecon ? [{ id: 'reconciliation', label: 'Rekonsiliasi' }] : []),
-    ...(canViewReceipts ? [{ id: 'receipts', label: 'Penerimaan & Pembayaran' }] : []),
+    ...(canViewReceipts ? [{ id: 'receipts', label: 'Penerimaan & Pembayaran' }, { id: 'outstanding', label: 'AR / AP Outstanding' }] : []),
   ]
   const field = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, type = 'text', required = true) => <label key={key}>{label}<input type={type} step={type === 'number' ? (key.endsWith('_id') ? '1' : 'any') : undefined} min={type === 'number' && key.endsWith('_id') ? '1' : undefined} required={required} value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })} /></label>
   const selectField = (label: string, key: string, values: FormValues, set: (value: FormValues) => void, options: Row[], optionLabel: (row: Row) => string) => options.length > 0 ? <label key={key}>{label}<select required value={values[key] ?? ''} onChange={event => set({ ...values, [key]: event.target.value })}><option value="">Pilih</option>{options.map(row => <option key={row.id} value={row.id}>{optionLabel(row)}</option>)}</select></label> : field(label+' (ID)', key, values, set, 'number')
@@ -89,6 +93,14 @@ export function FinanceWorkspace({ user }: { user: User }) {
       <div className="workspace-tabs" role="tablist" aria-label="Area Finance">{tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? 'workspace-tab active' : 'workspace-tab'} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
     </section>
 
+    {tab === 'outstanding' && canViewReceipts && <>
+      <section className="workspace-card"><h3>Account Receivable — Outstanding Pelanggan</h3>
+        <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Invoice</th><th>Tanggal</th><th>Jatuh tempo</th><th>Pelanggan</th><th>Cabang</th><th>Mata uang</th><th>Total invoice</th><th>Dialokasikan</th><th>Outstanding</th></tr></thead><tbody>{arOutstanding.map(row=><tr key={row.id}><td>{text(row.document_no)}</td><td>{text(row.invoice_date)}</td><td>{text(row.due_date)}</td><td>{text((row.customer as Row|null)?.name)}</td><td>{text((row.branch as Row|null)?.code)}</td><td>{text((row.currency as Row|null)?.code)}</td><td>{money(row.grand_total)}</td><td>{money(row.allocated_amount)}</td><td><strong>{money(row.outstanding_amount)}</strong></td></tr>)}</tbody></table>{arOutstanding.length===0&&<p className="empty-table">Tidak ada Sales Invoice posted dengan outstanding.</p>}</div>
+      </section>
+      <section className="workspace-card"><h3>Account Payable — Outstanding Supplier</h3>
+        <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Invoice</th><th>Tanggal</th><th>Jatuh tempo</th><th>Supplier</th><th>Cabang</th><th>Mata uang</th><th>Total invoice</th><th>Dialokasikan</th><th>Outstanding</th></tr></thead><tbody>{apOutstanding.map(row=><tr key={row.id}><td>{text(row.document_no)}</td><td>{text(row.invoice_date)}</td><td>{text(row.due_date)}</td><td>{text((row.supplier as Row|null)?.name)}</td><td>{text((row.branch as Row|null)?.code)}</td><td>{text((row.currency as Row|null)?.code)}</td><td>{money(row.grand_total)}</td><td>{money(row.allocated_amount)}</td><td><strong>{money(row.outstanding_amount)}</strong></td></tr>)}</tbody></table>{apOutstanding.length===0&&<p className="empty-table">Tidak ada Purchase Invoice posted dengan outstanding.</p>}</div>
+      </section>
+    </>}
     {tab === 'cash' && canViewCash && <>
       <section className="workspace-card"><h3>Akun Kas & Bank</h3>
         <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Kode</th><th>Nama</th><th>Jenis</th><th>Cabang</th><th>Mata uang</th><th>Akun GL</th><th>Status</th></tr></thead><tbody>{accounts.map(row => <tr key={row.id}><td>{text(row.code)}</td><td>{text(row.name)}</td><td>{text(row.account_type)}</td><td>{text((row.branch as Row | null)?.name)}</td><td>{text((row.currency as Row | null)?.code)}</td><td>{text((row.gl_account as Row | null)?.account_code)}</td><td>{row.is_active ? 'Aktif' : 'Nonaktif'}</td></tr>)}</tbody></table>{accounts.length === 0 && <p className="empty-table">Belum ada akun kas/bank.</p>}</div>
