@@ -26,6 +26,8 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
+  const [reservationLocationId, setReservationLocationId] = useState('')
+  const [reservationLocations, setReservationLocations] = useState<Row[]>([])
   const [deliveryDate, setDeliveryDate] = useState(TODAY)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [serialSelection, setSerialSelection] = useState<Record<string, string>>({})
@@ -69,6 +71,14 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
 
   useEffect(() => { void load() }, [load])
   useEffect(() => { if (selectedOrderId && canViewReservations) void loadReservations(selectedOrderId) }, [loadReservations, selectedOrderId, canViewReservations])
+
+  useEffect(() => {
+    setReservationLocationId('')
+    if (!selectedWarehouseId) { setReservationLocations([]); return }
+    api('/api/v1/inventory/locations?warehouse_id=' + encodeURIComponent(selectedWarehouseId) + '&per_page=100')
+      .then(response => setReservationLocations(asRows(response.data)))
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Gagal memuat lokasi reservasi.'))
+  }, [selectedWarehouseId])
 
   useEffect(() => {
     if (!selectedOrderId || !selectedWarehouseId) { setSerialsByProduct({}); return }
@@ -160,6 +170,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     await runCommand('reserve-' + line.id + (serialId ? '-' + serialId : batchId ? '-batch-' + batchId : ''), '/api/v1/sales/orders/' + selectedOrderId + '/reserve', {
       sales_order_item_id: line.id, warehouse_id: Number(selectedWarehouseId), quantity,
       ...(serialId ? { serial_id: Number(serialId) } : {}),
+      ...(reservationLocationId ? { location_id: Number(reservationLocationId) } : {}),
       ...(batchId ? { batch_id: Number(batchId) } : {}),
     })
   }
@@ -211,6 +222,7 @@ export function SalesFulfillmentWorkspace({ user }: { user: { permissions: strin
     {canViewOrders && <div className="fulfillment-controls">
       <label>Sales Order<select value={selectedOrderId} onChange={event => { setSelectedOrderId(event.target.value); setSelectedWarehouseId(''); setReservations([]); setQuantities({}); setSerialSelection({}); setSerialDoSelection({}); setBatchSelection({}); setBatchDoSelection({}) }}><option value="">Pilih Sales Order</option>{orders.map(order => <option key={order.id} value={order.id}>{String(order.document_no ?? order.id)} — {String((order.customer as Row | undefined)?.name ?? '')}</option>)}</select></label>
       <label>Gudang<select value={selectedWarehouseId} onChange={event => setSelectedWarehouseId(event.target.value)} disabled={!selectedOrderId}><option value="">Pilih gudang</option>{eligibleWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label>
+       <label>Lokasi stok (opsional)<select value={reservationLocationId} onChange={event => setReservationLocationId(event.target.value)}><option value="">Gunakan dimensi lokasi default/serial saat ini</option>{reservationLocations.map(location => <option key={location.id} value={String(location.id)}>{String(location.code)} — {String(location.name)}</option>)}</select></label>
     </div>}
     {selectedOrder && selectedWarehouseId && <div className="fulfillment-section">
       <h3>Item Sales Order · {String(selectedOrder.document_no ?? selectedOrder.id)}</h3>
