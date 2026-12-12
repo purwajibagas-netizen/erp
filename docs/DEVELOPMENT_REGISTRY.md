@@ -440,3 +440,16 @@ Every source submodule above must eventually be split into independently traceab
 - Connected the Keuangan navigation page to the COA workspace. The workspace checks `accounting.coa.view` and `accounting.coa.manage`, loads the paginated API, and supports create/update with parent selection.
 - This does not implement journal entry, posting, accounting mapping, GL, or financial statements.
 - Browser/E2E acceptance and a fresh CI run on the corrected branch head remain pending.
+
+
+### CHG-ACC-002 — Journal Entry lifecycle foundation
+
+- Added journal header, journal lines, source-link, and reversal tables according to the logical/physical dictionary fields for those entities.
+- Added JournalEntry, JournalLine, and JournalReversal models.
+- Added API to list journals, create a draft with lines, post a journal, and reverse a posted journal.
+- Posting checks minimum two lines, exactly balanced positive base debit/credit totals, one-sided positive amounts per line, active accounts, and an open period containing the journal date. Totals are compared using database DECIMAL arithmetic (no floating-point aggregation).
+- Posted journal data is not editable through this API. Reversal creates a separate opposite journal and retains the original posted journal unchanged.
+- Added separate view/manage/post/reverse permissions and feature tests for draft-post-reverse, unbalanced journals, closed periods, and authorization.
+- Branch-level visibility and access checks are applied to branch-specific journals.
+- Scope boundaries: automatic source-document journal generation/idempotency links, approval workflow integration, journal number sequencing, foreign-currency conversion/base-currency policy, ledger/reporting, and UI workspace remain outstanding. Currency and exchange-rate inputs are retained as metadata only; no FX calculation is inferred.
+- Verification status: tests added but not executed in this environment; CI and MariaDB verification pending.
