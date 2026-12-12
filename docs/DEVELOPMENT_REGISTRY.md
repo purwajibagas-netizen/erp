@@ -542,3 +542,12 @@ Every source submodule above must eventually be split into independently traceab
 - The workflow is reported as active. Because no job steps or runner were recorded, the available evidence does not show Composer, PHPUnit, npm, lint, or build execution. This is not an application test failure result.
 - Root cause remains undetermined. Repository Actions settings / runner provisioning or service-side diagnostics are not available through the current inspection. Do not infer a cause or mark CI as passed.
 - The workflow file currently references actions/checkout@v7 and actions/setup-node@v7; this was observed but not established as the cause of the no-runner job records.
+
+### CHG-PUR-INV-002 — Purchase Invoice matching API foundation
+
+- Added authenticated, permission-gated Purchase Invoice list/detail endpoints with branch visibility scoping and server-side pagination/filtering.
+- Exposed three-way match allocation creation through the existing transactional `PurchaseInvoiceMatchingService`; the selected invoice line must belong to the route invoice.
+- Exposed dispute opening through the existing service and scoped it to the route Purchase Invoice.
+- Both write endpoints use the existing idempotency middleware. Matching remains provisional (`pending_tolerance_review`); no tolerance approval, posting, accounting journal, amount cap, or supplier invoice duplicate policy is introduced.
+- Added `PurchaseInvoiceMatchingApiContractTest` for route registration, authentication middleware, and idempotency middleware, alongside the existing service unit/feature test files.
+- Tests are provided but were not executed, as requested. No passing status is claimed. SQLite/MariaDB compatibility, API authorization behavior, and HTTP payload integration remain unverified.
