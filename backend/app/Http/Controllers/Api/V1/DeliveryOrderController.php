@@ -222,8 +222,13 @@ class DeliveryOrderController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                if (DecimalAmount::compareQuantities((string) $balance->on_hand, (string) $item->qty) < 0
-                    || DecimalAmount::compareQuantities((string) $balance->reserved_quantity, (string) $item->qty) < 0) {
+                if (DecimalAmount::compareQuantities(
+                        DecimalAmount::subtractQuantities(
+                            DecimalAmount::subtractQuantities((string) $balance->on_hand, (string) $balance->qty_quarantine),
+                            (string) $balance->qty_damaged,
+                        ),
+                        (string) $item->qty,
+                    ) < 0 || DecimalAmount::compareQuantities((string) $balance->reserved_quantity, (string) $item->qty) < 0) {
                     throw ValidationException::withMessages(['items' => 'Saldo fisik atau reservation tidak mencukupi saat posting DO.']);
                 }
 
