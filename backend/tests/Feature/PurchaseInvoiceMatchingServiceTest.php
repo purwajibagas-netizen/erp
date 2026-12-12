@@ -1,0 +1,201 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\Currency;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\PurchaseInvoice;
+use App\Models\PurchaseInvoiceItem;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\Supplier;
+use App\Models\SupplierGroup;
+use App\Models\ThreeWayMatchAllocation;
+use App\Models\Unit;
+use App\Services\Purchasing\PurchaseInvoiceMatchingService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PurchaseInvoiceMatchingServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function matchingScenario(array $overrides = []): array
+    {
+        $branch = Branch::query()->create(['code' => 'MATCH', 'name' => 'Matching Branch']);
+        $currency = Currency::query()->create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
+        $otherCurrency = Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
+        $unit = Unit::query()->create(['code' => 'PCS', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0]);
+        $category = ProductCategory::query()->create(['code' => 'MATCH-CAT', 'name' => 'Matching Category']);
+        $product = Product::query()->create([
+            'public_id' => (string) Str::uuid(),
+            'code' => 'MATCH-ITEM',
+            'name' => 'Matching Item',
+            'category_id' => $category->id,
+            'product_type' => 'stock',
+            'base_unit_id' => $unit->id,
+            'tracking_type' => 'none',
+            'is_stock_item' => true,
+            'is_purchasable' => true,
+            'is_sellable' => true,
+        ]);
+        $supplierGroup = SupplierGroup::query()->create(['code' => 'MATCH-SUP', 'name' => 'Matching Supplier Group']);
+        $supplier = Supplier::query()->create([
+            'code' => 'MATCH-SUPPLIER',
+            'name' => 'Matching Supplier',
+            'supplier_group_id' => $supplierGroup->id,
+        ]);
+
+        $order = PurchaseOrder::query()->create([
+            'document_no' => 'PO-MATCH-001',
+            'branch_id' => $branch->id,
+            'supplier_id' => $supplier->id,
+            'order_date' => '2026-12-12',
+            'expected_date' => '2026-12-12',
+            'currency_id' => $overrides['po_currency_id'] ?? $currency->id,
+            'exchange_rate' => '1.00000000',
+            'status' => 'approved',
+            'subtotal' => '100.0000',
+            'tax_total' => '0.0000',
+            'grand_total' => '100.0000',
+            'created_by' => 1,
+        ]);
+        $poItem = PurchaseOrderItem::query()->create([
+            'purchase_order_id' => $order->id,
+            'line_no' => 1,
+            'product_id' => $product->id,
+            'qty_ordered' => '1.000000',
+            'qty_received' => '1.000000',
+            'qty_invoiced' => '0.000000',
+            'unit_id' => $unit->id,
+            'unit_price' => '100.0000',
+            'discount_rate' => '0.0000',
+            'line_total' => '100.0000',
+        ]);
+        $receipt = GoodsReceipt::query()->create([
+            'document_no' => 'GR-MATCH-001',
+            'purchase_order_id' => $order->id,
+            'branch_id' => $branch->id,
+            'warehouse_id' => 1,
+            'received_at' => '2026-12-12',
+            'status' => $overrides['gr_status'] ?? 'posted',
+            'created_by' => 1,
+        ]);
+        $grItem = GoodsReceiptItem::query()->create([
+            'goods_receipt_id' => $receipt->id,
+            'purchase_order_item_id' => $poItem->id,
+            'product_id' => $product->id,
+            'unit_id' => $unit->id,
+            'qty_received' => '1.000000',
+        ]);
+        $invoice = PurchaseInvoice::query()->create([
+            'document_no' => 'PI-MATCH-001',
+            'branch_id' => $branch->id,
+            'supplier_id' => $supplier->id,
+            'supplier_invoice_no' => 'SUP-INV-001',
+            'invoice_date' => '2026-12-12',
+            'due_date' => '2027-01-11',
+            'currency_id' => $overrides['invoice_currency_id'] ?? $currency->id,
+            'exchange_rate' => '1.00000000',
+            'status' => $overrides['invoice_status'] ?? 'draft',
+            'subtotal' => '100.0000',
+            'tax_total' => '0.0000',
+            'grand_total' => '100.0000',
+            'matching_status' => 'unmatched',
+        ]);
+        $invoiceItem = PurchaseInvoiceItem::query()->create([
+            'purchase_invoice_id' => $invoice->id,
+            'line_no' => 1,
+            'product_id' => $product->id,
+            'qty' => '1.000000',
+            'unit_id' => $unit->id,
+            'unit_price' => '100.0000',
+            'line_total' => '100.0000',
+        ]);
+
+        return compact('invoice', 'invoiceItem', 'order', 'poItem', 'receipt', 'grItem', 'currency', 'otherCurrency');
+    }
+
+    public function test_matching_allocates_partial_quantity_and_rejects_over_allocation(): void
+    {
+        $scenario = $this->matchingScenario();
+        $service = app(PurchaseInvoiceMatchingService::class);
+
+        $first = $service->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.400000',
+            '40.0000',
+        );
+
+        self::assertSame('0.400000', $first->matched_qty);
+        self::assertSame('pending_tolerance_review', $first->result_status);
+
+        $second = $service->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.600000',
+            '60.0000',
+        );
+        self::assertSame('0.600000', $second->matched_qty);
+
+        $this->expectException(ValidationException::class);
+        $service->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '0.000001',
+            '0.0001',
+        );
+    }
+
+    public function test_matching_rejects_invoice_currency_that_differs_from_purchase_order(): void
+    {
+        $scenario = $this->matchingScenario(['invoice_currency_id' => 2]);
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '1.000000',
+            '100.0000',
+        );
+    }
+
+    public function test_matching_rejects_goods_receipt_that_is_not_posted(): void
+    {
+        $scenario = $this->matchingScenario(['gr_status' => 'draft']);
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '1.000000',
+            '100.0000',
+        );
+    }
+
+    public function test_matching_rejects_non_draft_purchase_invoice(): void
+    {
+        $scenario = $this->matchingScenario(['invoice_status' => 'posted']);
+        $this->expectException(ValidationException::class);
+
+        app(PurchaseInvoiceMatchingService::class)->allocate(
+            $scenario['invoiceItem']->id,
+            $scenario['poItem']->id,
+            $scenario['grItem']->id,
+            '1.000000',
+            '100.0000',
+        );
+    }
+}
