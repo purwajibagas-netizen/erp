@@ -160,29 +160,41 @@ class GoodsReceiptController extends Controller
                 $product = $entry['product'];
                 $line->increment('qty_received', $entry['quantity']);
                 $serialTracked = $product->tracking_type === 'serial';
-                $receiptItem = GoodsReceiptItem::query()->create([
-                    'goods_receipt_id' => $receipt->id,
-                    'purchase_order_item_id' => $line->id,
-                    'product_id' => $product->id,
-                    'unit_id' => $line->unit_id,
-                    'batch_id' => $serialTracked ? null : $entry['units'][0]['batch_id'],
-                    'stock_dimension_id' => $serialTracked ? null : $entry['units'][0]['dimension']->id,
-                    'qty_received' => $entry['quantity'],
-                ]);
+                $receiptUnits = [];
+                if ($serialTracked) {
+                    foreach ($entry['units'] as $unit) {
+                        $receiptItem = GoodsReceiptItem::query()->create([
+                            'goods_receipt_id' => $receipt->id,
+                            'purchase_order_item_id' => $line->id,
+                            'product_id' => $product->id,
+                            'unit_id' => $line->unit_id,
+                            'batch_id' => $unit['dimension']->batch_id,
+                            'serial_id' => $unit['serial_id'],
+                            'stock_dimension_id' => $unit['dimension']->id,
+                            'qty_received' => '1.000000',
+                        ]);
+                        $receiptUnits[] = ['receipt_item' => $receiptItem, 'unit' => $unit];
+                    }
+                } else {
+                    $unit = $entry['units'][0];
+                    $receiptItem = GoodsReceiptItem::query()->create([
+                        'goods_receipt_id' => $receipt->id,
+                        'purchase_order_item_id' => $line->id,
+                        'product_id' => $product->id,
+                        'unit_id' => $line->unit_id,
+                        'batch_id' => $unit['batch_id'],
+                        'stock_dimension_id' => $unit['dimension']->id,
+                        'qty_received' => $entry['quantity'],
+                    ]);
+                    $receiptUnits[] = ['receipt_item' => $receiptItem, 'unit' => $unit];
+                }
 
-                foreach ($entry['units'] as $unit) {
+                foreach ($receiptUnits as $receiptUnit) {
+                    $receiptItem = $receiptUnit['receipt_item'];
+                    $unit = $receiptUnit['unit'];
                     /** @var \\App\\Models\\StockDimension $dimension */
                     $dimension = $unit['dimension'];
                     $quantity = $unit['quantity'];
-                    if ($unit['serial_id'] !== null) {
-                        DB::table('goods_receipt_item_serials')->insert([
-                            'goods_receipt_item_id' => $receiptItem->id,
-                            'serial_id' => $unit['serial_id'],
-                            'stock_dimension_id' => $dimension->id,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                    }
                     $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                     if (!$balance) {
                         $balance = StockBalance::query()->create([
