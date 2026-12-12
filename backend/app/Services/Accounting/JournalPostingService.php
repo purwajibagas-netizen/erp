@@ -36,19 +36,23 @@ class JournalPostingService
                 $lineDebit = (string) $line->base_debit;
                 $lineCredit = (string) $line->base_credit;
                 if (($lineDebit === '0.0000' && $lineCredit === '0.0000')
-                    || (bccomp($lineDebit, '0', 4) < 0)
-                    || (bccomp($lineCredit, '0', 4) < 0)
-                    || (bccomp($lineDebit, '0', 4) > 0 && bccomp($lineCredit, '0', 4) > 0)) {
+                    || ((float) $lineDebit > 0 && (float) $lineCredit > 0)) {
                     throw ValidationException::withMessages(['lines' => ['Setiap baris harus memiliki nilai debit atau kredit positif, tidak keduanya.']]);
                 }
                 if (!$line->account->is_active) {
                     throw ValidationException::withMessages(['lines' => ['Akun nonaktif tidak dapat digunakan untuk posting.']]);
                 }
-                $debit = bcadd($debit, $lineDebit, 4);
-                $credit = bcadd($credit, $lineCredit, 4);
             }
 
-            if (bccomp($debit, $credit, 4) !== 0 || bccomp($debit, '0', 4) <= 0) {
+            $totals = JournalLine::query()->where('journal_entry_id', $entry->id)
+                ->selectRaw('COALESCE(SUM(base_debit), 0) AS total_debit, COALESCE(SUM(base_credit), 0) AS total_credit')
+                ->first();
+            $balance = DB::selectOne(
+                'SELECT CAST(? AS DECIMAL(20,4)) = CAST(? AS DECIMAL(20,4)) AS is_balanced, CAST(? AS DECIMAL(20,4)) > 0 AS has_value',
+                [$totals->total_debit, $totals->total_credit, $totals->total_debit]
+            );
+
+            if (!(bool) $balance->is_balanced || !(bool) $balance->has_value) {
                 throw ValidationException::withMessages(['lines' => ['Total debit dan kredit harus sama dan lebih besar dari nol.']]);
             }
 
@@ -77,7 +81,7 @@ class JournalPostingService
                 'journal_no' => $journalNo,
                 'branch_id' => $original->branch_id,
                 'period_id' => $original->period_id,
-                'journal_date' => now()->toDateString(),
+                'journal_date' => $original->journal_date->toDateString(),
                 'description' => 'Reversal '.$original->journal_no.': '.$reason,
                 'currency_id' => $original->currency_id,
                 'exchange_rate' => $original->exchange_rate,
