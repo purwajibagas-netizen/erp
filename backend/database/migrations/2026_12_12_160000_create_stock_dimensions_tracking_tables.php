@@ -223,12 +223,21 @@ return new class extends Migration
     {
         Schema::table('stock_reservations', function (Blueprint $table): void {
             $table->dropUnique('stock_reservation_source_stock_dimension_unique');
-            // Keep a leading stock_dimension_id index until the FK is removed;
-            // then explicitly remove both indexes before dropping the column.
             $table->index('stock_dimension_id', 'stock_reservations_dimension_id_idx');
-            $table->dropForeign(['stock_dimension_id']);
             $table->dropIndex('stock_reservation_dimension_status_idx');
-            $table->dropIndex('stock_reservations_dimension_id_idx');
+        });
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('stock_reservations', function (Blueprint $table): void {
+                $table->dropIndex('stock_reservations_dimension_id_idx');
+                $table->dropForeign(['stock_dimension_id']);
+            });
+        } else {
+            Schema::table('stock_reservations', function (Blueprint $table): void {
+                $table->dropForeign(['stock_dimension_id']);
+                $table->dropIndex('stock_reservations_dimension_id_idx');
+            });
+        }
+        Schema::table('stock_reservations', function (Blueprint $table): void {
             $table->dropColumn('stock_dimension_id');
             $table->unique(['source_type', 'source_line_id', 'warehouse_id', 'product_id', 'variant_key'], 'stock_reservation_source_dimension_unique');
         });
@@ -236,16 +245,27 @@ return new class extends Migration
         Schema::table('stock_ledger', function (Blueprint $table): void {
             $table->dropUnique('stock_ledger_transaction_uuid_unique');
             $table->dropIndex('stock_ledger_source_document_idx');
-            // Preserve FK-supporting indexes while the composite indexes are
-            // removed, then drop each FK and its temporary index explicitly.
             $table->index('branch_id', 'stock_ledger_branch_id_idx');
             $table->index('stock_dimension_id', 'stock_ledger_dimension_id_idx');
             $table->dropIndex('stock_ledger_branch_date_idx');
             $table->dropIndex('stock_ledger_dimension_date_idx');
-            $table->dropForeign(['stock_dimension_id']);
-            $table->dropForeign(['branch_id']);
-            $table->dropIndex('stock_ledger_dimension_id_idx');
-            $table->dropIndex('stock_ledger_branch_id_idx');
+        });
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('stock_ledger', function (Blueprint $table): void {
+                $table->dropIndex('stock_ledger_branch_id_idx');
+                $table->dropIndex('stock_ledger_dimension_id_idx');
+                $table->dropForeign(['stock_dimension_id']);
+                $table->dropForeign(['branch_id']);
+            });
+        } else {
+            Schema::table('stock_ledger', function (Blueprint $table): void {
+                $table->dropForeign(['stock_dimension_id']);
+                $table->dropForeign(['branch_id']);
+                $table->dropIndex('stock_ledger_branch_id_idx');
+                $table->dropIndex('stock_ledger_dimension_id_idx');
+            });
+        }
+        Schema::table('stock_ledger', function (Blueprint $table): void {
             $table->dropColumn(['stock_dimension_id', 'branch_id']);
             $table->dropColumn(['transaction_uuid', 'qty_in', 'qty_out', 'unit_cost', 'total_cost', 'source_id', 'source_line_id', 'transaction_date', 'posted_at']);
         });
@@ -254,12 +274,21 @@ return new class extends Migration
             $table->dropUnique('stock_balances_dimension_unique');
             $table->index('stock_dimension_id', 'stock_balance_dimension_id_idx');
             $table->dropIndex('stock_balance_dimension_quantity_idx');
-            // Restore the old leading warehouse_id index before removing the
-            // dedicated index that currently supports its foreign key.
             $table->unique(['warehouse_id', 'product_id', 'variant_key'], 'stock_balance_dimension_unique');
             $table->dropIndex('stock_balance_warehouse_id_idx');
-            $table->dropForeign(['stock_dimension_id']);
-            $table->dropIndex('stock_balance_dimension_id_idx');
+        });
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('stock_balances', function (Blueprint $table): void {
+                $table->dropIndex('stock_balance_dimension_id_idx');
+                $table->dropForeign(['stock_dimension_id']);
+            });
+        } else {
+            Schema::table('stock_balances', function (Blueprint $table): void {
+                $table->dropForeign(['stock_dimension_id']);
+                $table->dropIndex('stock_balance_dimension_id_idx');
+            });
+        }
+        Schema::table('stock_balances', function (Blueprint $table): void {
             $table->dropColumn('stock_dimension_id');
             $table->dropColumn(['qty_quarantine', 'qty_damaged']);
         });
