@@ -466,3 +466,12 @@ All material repository changes are recorded here. This log does not replace the
 - Updated inventory test fixtures and added regression coverage for canonical batch/serial dimensions.
 - Corrected dimension migration index naming and rollback ordering, including foreign-key-supporting indexes.
 - Verification: CI run `48905352644` passed all jobs. MariaDB 10.11 suite: 90 tests passed (613 assertions); Laravel 13 and React/TypeScript checks also passed.
+## CHG-INV-010 — Read-only stock ledger reconciliation
+
+- Added `GET /api/v1/inventory/reconciliation`, protected by `inventory.stock.view` and warehouse visibility scope.
+- The endpoint compares `stock_balances.on_hand` with the net ledger movement (`SUM(qty_in - qty_out)`) per canonical `stock_dimension_id`, returns only mismatches, supports warehouse/product filters, and paginates results.
+- Added a reconciliation panel to Inventory Workspace. The report is explicitly read-only; discrepancies must be corrected through auditable adjustment/reversal transactions, never by mutating ledger or balance from the report.
+- Corrected warehouse-location authorization to use `canAccessWarehouse`, allowing a user with direct warehouse access while still enforcing warehouse scope.
+- Regression tests cover balanced and discrepant dimensions, non-mutating behavior, and direct warehouse access.
+- Verification: CI run `48906193017` passed all jobs. Laravel 13: 86 passed / 533 assertions (8 skipped); MariaDB 10.11: 94 passed / 641 assertions; React/TypeScript checks passed.
+- Scope limitation: this first reconciliation report covers on-hand only. In-transit and reservation lifecycle reconciliation, valuation, batch/serial posting workflows and Stock Opname remain separate acceptance work.
