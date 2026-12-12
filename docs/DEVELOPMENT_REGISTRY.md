@@ -692,3 +692,10 @@ Every source submodule above must eventually be split into independently traceab
 - Added a feature regression scenario asserting that a statement line dated outside the reconciliation statement period returns HTTP 422 and that the enclosing reconciliation and line are not persisted.
 - No production behavior or business policy was changed.
 - Test files were prepared but **not executed**. Per instruction, no GitHub Actions workflow was run for this change; runtime/database verification remains pending.
+
+### CHG-ACC-005 — Journal posting/reversal lifecycle regression coverage
+
+- Extended `backend/tests/Feature/JournalEntryApiTest.php` to assert that posting an already-posted journal is rejected with HTTP 422.
+- Extended the same lifecycle scenario to assert that a second reversal for the same original journal is rejected with HTTP 422.
+- These assertions codify the existing `JournalPostingService` state checks and one-reversal constraint; no production behavior or journal policy was changed.
+- Tests were prepared but **not executed**. No GitHub Actions workflow was run; database/runtime verification remains pending.
