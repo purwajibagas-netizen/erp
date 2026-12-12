@@ -118,6 +118,14 @@ class ChartOfAccountApiTest extends TestCase
             ->assertJsonPath('data.0.account_name', 'Trade Payables');
     }
 
+    public function test_chart_of_accounts_search_rejects_input_longer_than_one_hundred_characters(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?search='.str_repeat('a', 101))
+            ->assertUnprocessable();
+    }
+
     public function test_chart_of_accounts_requires_view_and_manage_permissions(): void
     {
         $user = $this->actor([]);
