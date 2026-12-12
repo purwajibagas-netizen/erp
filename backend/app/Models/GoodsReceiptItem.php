@@ -21,7 +21,6 @@ class GoodsReceiptItem extends Model
     public function unit(): BelongsTo { return $this->belongsTo(Unit::class); }
     public function serial(): BelongsTo { return $this->belongsTo(SerialNumber::class, 'serial_id'); }
     public function batch(): BelongsTo { return $this->belongsTo(Batch::class); }
-    public function serial(): BelongsTo { return $this->belongsTo(SerialNumber::class, 'serial_id'); }
     public function stockDimension(): BelongsTo { return $this->belongsTo(StockDimension::class, 'stock_dimension_id'); }
     public function serialLinks(): HasMany { return $this->hasMany(GoodsReceiptItemSerial::class); }
 }
