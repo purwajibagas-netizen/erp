@@ -15,7 +15,7 @@ All material repository changes are recorded here. This log does not replace the
 
 ### CHG-INV-005 — Canonical stock dimensions and ledger reconciliation foundation
 - Added canonical stock_dimensions keyed by branch, warehouse, product, variant, location, batch and serial identifiers; existing stock balances, ledger entries and reservations are backfilled to canonical dimensions.
-- Added warehouse locations, batch and serial-number reference tables/models. StockDimensionService validates product tracking type, product/variant ownership, warehouse-location ownership, batch ownership/status and serial availability before resolving a dimension.
+- Added warehouse locations, batch and serial-number reference tables/models. StockDimensionService validates product tracking type, product/variant ownership, warehouse-location ownership, batch/serial product ownership before resolving a dimension.
 - Linked stock balances, stock reservations and stock ledger rows to stock_dimension_id. Stock balances now use dimension uniqueness and include quarantine/damaged quantities; stock ledger includes branch, unique transaction UUID, qty_in/qty_out, source document/line identifiers, transaction/posted timestamps and nullable cost columns.
 - Updated manual adjustment, reservation, Goods Receipt, Delivery Order and Stock Transfer posting to resolve and persist canonical dimensions. Tracked products remain blocked in posting workflows until batch/serial data is carried end-to-end; the schema foundation alone is not considered operational batch/serial support.
 - Enforced append-only behavior at the StockLedger Eloquent model boundary. Available quantity excludes quarantine, damaged and reserved stock; in-transit remains separate.
