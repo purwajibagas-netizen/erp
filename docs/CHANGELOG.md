@@ -476,3 +476,16 @@ All material repository changes are recorded here. This log does not replace the
 - Regression tests cover balanced and discrepant dimensions, non-mutating behavior, and direct warehouse access.
 - Verification: CI run `48906193017` passed all jobs. Laravel 13: 86 passed / 533 assertions (8 skipped); MariaDB 10.11: 94 passed / 641 assertions; React/TypeScript checks passed.
 - Scope limitation: this first reconciliation report covers on-hand only. In-transit and reservation lifecycle reconciliation, valuation, batch/serial posting workflows and Stock Opname remain separate acceptance work.
+
+
+## CHG-INV-011 — Batch/serial tracking through receipt, reservation, transfer and delivery
+
+- Goods Receipt accepts serial IDs for serial-tracked PO lines, validates quantity-to-serial count, product ownership, current stock assignment and prior outbound/in-transit history; each serial receives its own canonical stock dimension and ledger movement. One goods-receipt detail remains linked to the PO line, with per-serial trace links.
+- Serial reservation is one unit per serial and locks the serial row/dimension; the availability endpoint excludes reserved stock.
+- Stock Transfer draft/dispatch/receipt carries serial IDs. Dispatch clears the current warehouse dimension while the serial is in transit; receipt assigns the destination dimension. In-transit serials are excluded from receipt candidates.
+- Delivery Order requires the explicit serial reservation, posts one unit, and clears the current warehouse dimension after delivery. Delivered serials cannot be re-received through the ordinary Goods Receipt path.
+- Added Goods Receipt serial trace history, Sales Fulfillment serial selection and Stock Transfer serial selection.
+- Batch/serial lifecycle status columns remain nullable; no status enum/transitions were invented because the source specification does not define those values.
+- Hardened MariaDB migration rollback by dropping goods-receipt foreign keys before the composite index they depend on; isolated the receipt serial-link table in a guarded migration.
+- Verification: CI run `48909553742` passed all jobs. Laravel 13: 92 passed / 596 assertions (8 skipped); MariaDB 10.11: 100 passed / 704 assertions; React lint and production build passed.
+- Remaining inventory gates: Stock Opname, full reconciliation of in-transit/reservations, valuation/cost adjustment after DEC-001, warehouse picking/packing/tasks, browser E2E and UAT.
