@@ -7,7 +7,6 @@ use App\Models\BankTransferAccountMapping;
 use App\Models\CashBankAccount;
 use App\Models\ChartOfAccount;
 use App\Models\Currency;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -60,7 +59,7 @@ class BankTransferSchemaTest extends TestCase
         ]));
     }
 
-    public function test_external_bank_reference_is_unique_per_source_account_and_nullable(): void
+    public function test_external_bank_reference_can_repeat_within_a_source_account(): void
     {
         $source = $this->account('BANK-SOURCE');
         $destination = $this->account('BANK-DEST');
@@ -74,21 +73,13 @@ class BankTransferSchemaTest extends TestCase
             'amount' => '100.0000',
             'fee_amount' => '0.0000',
             'status' => 'draft',
+            'external_bank_reference' => 'EXT-REF-REPEATABLE',
         ];
 
         BankTransfer::query()->create($base + ['transfer_no' => 'BT-SCHEMA-001']);
         BankTransfer::query()->create($base + ['transfer_no' => 'BT-SCHEMA-002']);
 
-        BankTransfer::query()->create($base + [
-            'transfer_no' => 'BT-SCHEMA-003',
-            'external_bank_reference' => 'EXT-REF-001',
-        ]);
-
-        $this->expectException(QueryException::class);
-        BankTransfer::query()->create($base + [
-            'transfer_no' => 'BT-SCHEMA-004',
-            'external_bank_reference' => 'EXT-REF-001',
-        ]);
+        $this->assertDatabaseCount('bank_transfers', 2);
     }
 
     public function test_bank_transfer_account_mapping_resolves_chart_of_account(): void
