@@ -780,3 +780,10 @@ Every source submodule above must eventually be split into independently traceab
 - Added a feature regression case asserting that a non-draft reconciliation cannot have its matching line changed.
 - This change does not define allowed `match_status` values, prevent a transaction from being matched across multiple lines/reconciliations, or implement reconciliation finalization. Those business rules remain unresolved and must not be inferred from the current schema.
 - Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-018 — Bank transfer IDR-only draft boundary
+
+- Bank Transfer creation now rejects non-IDR currencies after locking and validating both source and destination accounts. This aligns transfer creation with the already established IDR-only boundary for cash/bank transactions and receipt/payment drafts while FX quote, rate-source, effective-date and rounding policies remain unresolved.
+- Added a feature regression case proving a same-currency EUR transfer is rejected and no transfer header is persisted.
+- Transfer remains draft-only; no cash/bank ledger movement, fee posting, journal generation, or balance mutation is introduced.
+- Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
