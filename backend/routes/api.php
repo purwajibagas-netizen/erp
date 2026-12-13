@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\BranchController;
 use App\Http\Controllers\Api\V1\CurrencyController;
 use App\Http\Controllers\Api\V1\ExchangeRateController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
+use App\Http\Controllers\Api\V1\DocumentSequenceController;
 use App\Http\Controllers\Api\V1\CompanyProfileController;
 use App\Http\Controllers\Api\V1\WarehouseController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -189,4 +190,9 @@ Route::middleware('auth:sanctum')->prefix('organization')->name('api.organizatio
     Route::post('/financial-years', [FinancialYearController::class, 'store'])->name('financial-years.store');
     Route::get('/financial-years/{financialYear}/periods', [FinancialYearController::class, 'periods'])->whereNumber('financialYear')->name('financial-years.periods.index');
     Route::post('/financial-years/{financialYear}/periods', [FinancialYearController::class, 'storePeriod'])->whereNumber('financialYear')->name('financial-years.periods.store');
+
+    Route::get('/document-sequences', [DocumentSequenceController::class, 'index'])->name('document-sequences.index');
+    Route::post('/document-sequences', [DocumentSequenceController::class, 'store'])->name('document-sequences.store');
+    Route::get('/document-sequences/{documentSequence}', [DocumentSequenceController::class, 'show'])->whereNumber('documentSequence')->name('document-sequences.show');
+    Route::patch('/document-sequences/{documentSequence}', [DocumentSequenceController::class, 'update'])->whereNumber('documentSequence')->name('document-sequences.update');
 });

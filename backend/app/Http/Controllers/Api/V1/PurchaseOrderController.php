@@ -7,12 +7,15 @@ use App\Models\Branch;
 use App\Models\Product;
 use App\Models\Unit;
 use App\Models\OutboxMessage;
+use App\Services\DocumentNumberService;
 use App\Support\DecimalAmount;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 use App\Models\PurchaseOrder;
@@ -73,7 +76,7 @@ class PurchaseOrderController extends Controller
                 $subtotal = DecimalAmount::add($subtotal, $line['line_total']);
             }
             $header = PurchaseOrder::query()->create([
-                'document_no' => ($data['document_no'] ?? null) ?: 'PO-DRAFT-'.Str::uuid(),
+                'document_no' => ($data['document_no'] ?? null) ?: $this->allocateDocumentNumber($branch->id, $data['order_date']),
                 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
                 'order_date' => $data['order_date'], 'expected_date' => $data['expected_date'],
                 'currency_id' => $data['currency_id'], 'exchange_rate' => $data['exchange_rate'] ?? 1,
@@ -170,6 +173,27 @@ class PurchaseOrderController extends Controller
         }, 3);
 
         return $this->success(['purchase_order' => $order]);
+    }
+
+    /**
+     * Allocate the final purchase order number inside the caller's
+     * transaction. When no sequence/financial year is configured yet, fall
+     * back to the legacy draft identifier so order creation never fails on
+     * numbering.
+     */
+    private function allocateDocumentNumber(int $branchId, string $orderDate): string
+    {
+        try {
+            return app(DocumentNumberService::class)->next('purchase_order', $branchId, Carbon::parse($orderDate));
+        } catch (\RuntimeException | \InvalidArgumentException $e) {
+            Log::warning('Purchase order document number allocation failed; using draft fallback.', [
+                'branch_id' => $branchId,
+                'order_date' => $orderDate,
+                'reason' => $e->getMessage(),
+            ]);
+
+            return 'PO-DRAFT-'.Str::uuid();
+        }
     }
 
     private function validatedLines(array $items): array

@@ -12,6 +12,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
   const [rows,setRows]=useState<Row[]>([])
   const [branches,setBranches]=useState<Row[]>([])
   const [currencies,setCurrencies]=useState<Row[]>([])
+  const [financialYears,setFinancialYears]=useState<Row[]>([])
   const [selectedYear,setSelectedYear]=useState<number|null>(null)
   const [periods,setPeriods]=useState<Row[]>([])
   const [form,setForm]=useState<Record<string,string>>({})
@@ -26,7 +27,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
   const config=modules[tab]
   const visiblePeriods=tab==='periods'&&selectedYear?periods:[]
   const canManage=config?allowed(config.manage):allowed('organization.profile.manage')
-  const load=useOrganizationLoader({tab,pageNumber,config,setProfile,setRows,setPagination,setLoading,setError,setNotice,setBranches,setCurrencies,selectedYear,setPeriods})
+  const load=useOrganizationLoader({tab,pageNumber,config,setProfile,setRows,setPagination,setLoading,setError,setNotice,setBranches,setCurrencies,financialYears,setFinancialYears,selectedYear,setPeriods})
   function beginEdit(row:Row){
     setEditing(Number(row.id))
     const values:Record<string,string>={}
@@ -46,7 +47,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
         setProfile(organizationProfileFromResponse(result.data))
       }else if(config){
         const payload:Record<string,unknown>={...form}
-        for(const key of ['branch_id','from_currency_id','to_currency_id','decimal_places','is_active'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
+        for(const key of ['branch_id','financial_year_id','from_currency_id','to_currency_id','decimal_places','next_number','padding','is_active'])if(payload[key]!==undefined&&payload[key]!=='')payload[key]=Number(payload[key])
         const method=editing!==null?'PATCH':'POST'
         const endpoint=editing!==null?`${config.endpoint}/${editing}`:config.endpoint
         await saveOrganizationResource(endpoint,method,payload)
@@ -60,22 +61,24 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
     }catch(cause){setError(cause instanceof Error?cause.message:'Gagal menyimpan data.')}
     finally{setBusy(false)}
   }
-  const tabs=[['profile','Profil perusahaan'],['branches','Cabang'],['warehouses','Gudang'],['currencies','Mata uang'],['rates','Kurs'],['years','Tahun buku'],['periods','Periode buku']] as const
+  const tabs=[['profile','Profil perusahaan'],['branches','Cabang'],['warehouses','Gudang'],['currencies','Mata uang'],['rates','Kurs'],['years','Tahun buku'],['periods','Periode buku'],['sequences','Nomor dokumen']] as const
   const visibleTabs=tabs.filter(([key])=>key==='profile'?allowed('organization.profile.view'):key==='periods'||key==='years'?allowed('organization.financial-periods.view'):allowed(modules[key]?.permission??''))
   const profileFields:Field[]=[{key:'legal_name',label:'Nama legal',required:true},{key:'trade_name',label:'Nama dagang'},{key:'tax_number',label:'NPWP'},{key:'address',label:'Alamat'},{key:'phone',label:'Telepon'},{key:'email',label:'Email',type:'email'},{key:'timezone',label:'Zona waktu',required:true},{key:'fiscal_year_start_month',label:'Bulan awal tahun buku',type:'number'}]
   const displayValue=(row:Row,key:string)=>{
     const value=row[key]
     if(key==='is_active')return value===true||value===1?'Aktif':value===false||value===0?'Nonaktif':'—'
+    if(key==='period_format')return value==='year'?'Tahun':value==='month'?'Bulan':value==='none'?'Tanpa periode':'—'
     if(value&&typeof value==='object')return String((value as Row).name??(value as Row).code??'—')
     return value===null||value===undefined||value===''?'—':String(value)
   }
   const renderField=(field:Field)=>{
     const value=form[field.key]??''
-    if(field.type==='branch'||field.type==='currency'){
-      const options=field.type==='branch'?branches:currencies
-      return <select required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}><option value="">Pilih {field.type==='branch'?'cabang':'mata uang'}</option>{options.map(option=><option key={String(option.id)} value={String(option.id)}>{String(option.code)} — {String(option.name)}</option>)}</select>
+    if(field.type==='branch'||field.type==='currency'||field.type==='financial_year'){
+      const options=field.type==='branch'?branches:field.type==='currency'?currencies:financialYears
+      const placeholder=field.type==='branch'?'cabang':field.type==='currency'?'mata uang':'tahun buku'
+      return <select required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}><option value="">Pilih {placeholder}</option>{options.map(option=><option key={String(option.id)} value={String(option.id)}>{field.type==='financial_year'?String(option.name):`${String(option.code)} — ${String(option.name)}`}</option>)}</select>
     }
-    if(field.type==='select')return <select required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}><option value="">Pilih status</option>{field.options?.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>
+    if(field.type==='select')return <select required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}><option value="">Pilih {field.label}</option>{field.options?.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>
     return <input type={field.type??'text'} required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/>
   }
   return <section className="workspace-card">

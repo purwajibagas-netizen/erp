@@ -15,12 +15,14 @@ type LoaderArgs = {
   setNotice: Dispatch<SetStateAction<string>>
   setBranches: Dispatch<SetStateAction<Row[]>>
   setCurrencies: Dispatch<SetStateAction<Row[]>>
+  financialYears: Row[]
+  setFinancialYears: Dispatch<SetStateAction<Row[]>>
   selectedYear: number | null
   setPeriods: Dispatch<SetStateAction<Row[]>>
 }
 
 export function useOrganizationLoader(args: LoaderArgs) {
-  const { tab, pageNumber, config, setProfile, setRows, setPagination, setLoading, setError, setNotice, setBranches, setCurrencies, selectedYear, setPeriods } = args
+  const { tab, pageNumber, config, setProfile, setRows, setPagination, setLoading, setError, setNotice, setBranches, setCurrencies, setFinancialYears, selectedYear, setPeriods } = args
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -51,7 +53,7 @@ export function useOrganizationLoader(args: LoaderArgs) {
   useEffect(() => {
     let active = true
     const tasks: Promise<void>[] = []
-    if (tab === 'warehouses' || tab === 'profile') {
+    if (tab === 'warehouses' || tab === 'profile' || tab === 'sequences') {
       tasks.push(api('/api/v1/organization/branches').then(result => {
         if (active) setBranches(Array.isArray(result.data) ? result.data as Row[] : [])
       }))
@@ -61,11 +63,16 @@ export function useOrganizationLoader(args: LoaderArgs) {
         if (active) setCurrencies(Array.isArray(result.data) ? result.data as Row[] : [])
       }))
     }
+    if (tab === 'sequences') {
+      tasks.push(api('/api/v1/organization/financial-years').then(result => {
+        if (active) setFinancialYears(Array.isArray(result.data) ? result.data as Row[] : [])
+      }))
+    }
     Promise.all(tasks).catch(cause => {
       if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat referensi.')
     })
     return () => { active = false }
-  }, [tab, setBranches, setCurrencies, setError])
+  }, [tab, setBranches, setCurrencies, setFinancialYears, setError])
 
   useEffect(() => {
     if (tab !== 'periods' || !selectedYear) return
