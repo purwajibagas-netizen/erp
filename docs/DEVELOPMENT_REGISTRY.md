@@ -830,3 +830,18 @@ Every source submodule above must eventually be split into independently traceab
 **Status:** documentation and source audit only. No application schema, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
 
 **Next action:** design the additive multi-branch approval scope and Bank Transfer lifecycle schema against MariaDB 10.11, including FK relationships, model/API consumers, and the existing workflow and journal contracts. Do not expose posting until mappings and workflow configuration are valid.
+
+## Latest increment — CHG-FIN-023 Bank Transfer lifecycle schema foundation
+
+| File/component | Change | Boundary |
+|---|---|---|
+| `2026_12_13_090000_extend_bank_transfer_lifecycle.php` | Additive lifecycle columns on `bank_transfers`, multi-branch approval scope table, and configurable Bank Transfer COA mapping table | Does not change existing transfer creation or expose posting |
+| `BankTransfer` model | Added approval, journal, reversal, external-reference and settlement/audit fields and relations | No lifecycle state transitions implemented |
+| `ApprovalRequest` model | Added `branchScopes()` and `scopedBranches()` relations | Existing workflow submission still scopes one branch until a separate backward-compatible workflow increment |
+| `ApprovalRequestBranchScope` | New model for unique approval-request/branch pairs | No rows are populated automatically |
+| `BankTransferAccountMapping` | New model for configurable mapping key to Chart of Accounts | No default COA IDs/codes or mapping rows are assumed |
+| `BankTransferSchemaTest.php` | Added schema-column, nullable/unique external-reference and mapping-relation regression coverage | Tests are prepared but not executed |
+
+**Important:** the unique external-reference index is `(from_account_id, external_bank_reference)`. MariaDB 10.11 is the project target and supports multiple NULL values in a unique index, but no migration or runtime test was executed against MariaDB in this increment. Deployment-engine verification remains pending.
+
+**Status:** additive schema/model foundation committed. Approval resolver integration, permissions, mapping administration, duplicate warnings/overrides, journal creation/posting, settlement, reversal orchestration and frontend remain outstanding. Tests/build/runtime checks and GitHub Actions were not run.
