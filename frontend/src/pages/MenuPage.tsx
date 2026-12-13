@@ -1,10 +1,11 @@
-import type { MenuItem } from './menu'
+import type { ReactNode } from 'react'
+import type { MenuItem } from '../menu/menu'
 
 type Props = {
   item: MenuItem
   parent?: string
   implemented?: boolean
-  children?: React.ReactNode
+  children?: ReactNode
 }
 
 /** One URL-backed page per leaf menu. Feature workspaces can be mounted through children. */
