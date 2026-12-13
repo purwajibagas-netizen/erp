@@ -651,3 +651,14 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## CHG-ERP-002 — Owner-approved integrated delivery sequence revision (2026-12-14)
+
+- Project owner approved revising the execution order: establish Finance & Accounting foundations first, then deliver Purchasing, Receiving/Inventory, Purchase Return, Sales, Customer Receipts/Payment Allocation, Sales Return, Inventory Control/Reconciliation, and Financial Close/Reporting.
+- Accounting is a shared foundation and is integrated incrementally into each operational vertical slice; it is not deferred until all operational modules are complete.
+- The revised sequence supersedes the earlier roadmap recommendation that placed Inventory and Sales/Purchasing acceptance before Finance & Accounting. See docs/MASTER_EXECUTION_PLAN.md Section 12 and docs/changes/CHG-ERP-002-integrated-finance-operations-roadmap.md.
+- Required control boundaries include separate PO/receipt/supplier invoice/payment and SO/delivery/sales invoice/customer receipt events; centralized balanced journal posting; source-document traceability; idempotency; auditable reversal/correction; partial-payment allocation; and reconciliation of AP/AR and inventory to GL.
+- This is a documentation/roadmap change only. No application code, schema, API, permission or transaction behavior changed. No tests, CI, browser UAT or production verification were run.
+- Immediate next action: audit current Finance & Accounting implementation coverage and dependencies before selecting the next implementation slice. Stock Opname implementation remains paused pending its approved business lifecycle and accounting/stock-variance contract.
+- Existing PR #11 (Inventory Reconciliation workspace) and PR #12 (Stock Opname gap analysis) are not merged by this change; their state and acceptance remain independent.

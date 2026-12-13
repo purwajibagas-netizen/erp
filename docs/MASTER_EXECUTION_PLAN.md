@@ -475,3 +475,45 @@ This sequence is a recommendation based on the current registry and dependency p
 - The Master ERP document's 190-table count is inherited scope, not evidence of completed/validated migrations. The document itself says it is not final executable SQL or production-ready.
 - Changelog IDs must be globally unique within the repository change history. See the 2026-12-14 changelog consolidation and `docs/SOURCE_DOCUMENT_REGISTER.md`.
 - Status in this plan is an index only. Current implementation and verification evidence remain in Development Registry and commit/CI records.
+
+
+## 12. Approved execution-sequence revision — 2026-12-14
+
+The project owner approved revising the delivery order so that Finance & Accounting foundations are designed and implemented before dependent Purchasing, Inventory and Sales transaction flows. This section supersedes conflicting sequencing recommendations in Sections 4, 7, 9 and 10 and the earlier feature ordering in Sections 6–9. It does not change the Master ERP business requirements or claim that any capability is already implemented.
+
+### 12.1 Governing integration principle
+
+Accounting & Finance is a shared transaction-control foundation, not a downstream module to be postponed until Purchasing, Inventory and Sales are complete. The foundation must exist first; accounting integration is then delivered incrementally with each operational vertical slice. No operational module may create its own independent journal-posting implementation.
+
+### 12.2 Revised delivery sequence
+
+| Order | Workstream | Required scope / dependency gate |
+|---|---|---|
+| 0 | Existing platform prerequisites | Verify Core & Organization (company, branch, warehouse, currency, fiscal year/period, numbering), Identity/Authorization, Master Data and Shared Services to the level required by the next slice. Existing status remains governed by Development Registry evidence. |
+| 1 | Finance & Accounting foundation | Audit and define Chart of Accounts, account types/control accounts, fiscal-period controls, journal header/lines, balanced posting service, source-document references, posting/reversal controls, audit trail, idempotency, outbox/retry policy, Cash & Bank foundation, AP/AR subledger foundations and reconciliation design. Resolve applicable DEC-002/003 and posting policy before finalizing affected behavior. |
+| 2 | Purchasing | Purchase Request, approval, RFQ/quotation where in scope, Purchase Order, supplier terms, Goods Receipt hand-off, supplier invoice capture/matching, AP recognition, supplier payment and payment allocation. Resolve DEC-004 and relevant DEC-009 approval policy before enforcing tolerances/authority. |
+| 3 | Receiving & Inventory | Goods Receipt validation/posting, stock dimensions, immutable stock ledger, balances/availability, batch/serial/location handling, reservations and warehouse controls. Receipt posting must link to the purchasing source and the approved accounting receipt/accrual treatment. Valuation-dependent behavior remains blocked by DEC-001. |
+| 4 | Purchase Return | Return authorization and source linkage, physical dispatch/receipt evidence as applicable, stock/ledger reversal or return movement, supplier credit/debit note handling, AP adjustment or supplier refund/claim, tax and accounting adjustments. Detailed lifecycle and accounting treatment must be confirmed against the governing business source before implementation. |
+| 5 | Sales | Sales Order, approval/pricing, reservation, picking/packing/delivery, Sales Invoice, AR recognition, revenue/tax posting and cost-of-goods-sold/inventory posting when valuation policy is resolved. Sales may consume only eligible available stock. |
+| 6 | Customer Receipts & Payment Allocation | Cash/bank receipt, partial/full payment, invoice allocation, unapplied/on-account receipt handling if approved, receipt reversal/refund controls, AR reconciliation and bank/cash posting. |
+| 7 | Sales Return | Return authorization linked to original sale/delivery/invoice, returned-item inspection/disposition, eligible restock or quarantine, stock/ledger movement, customer credit note/refund or AR adjustment, revenue/tax/HPP reversal according to approved policy. |
+| 8 | Inventory control and reconciliation | Stock Opname lifecycle, recount/approval, variance posting, stock adjustment, transfer discrepancy handling, ledger-to-balance and inventory-valuation-to-GL reconciliation. Stock Opname remains blocked until its business contract is approved. |
+| 9 | Financial close and reporting | AP/AR aging and reconciliation, bank reconciliation, inventory subledger-to-GL, journal/GL/Trial Balance, profit and loss, balance sheet, cash flow and period close controls. Reports must use reconciled and permission-scoped data. |
+| 10 | Remaining ERP domains and release | Tax, Fixed Assets, Manufacturing, HR/Attendance, Payroll and final cross-module E2E/UAT proceed according to their own dependencies and unresolved decisions. |
+
+### 12.3 Mandatory transaction integration gates
+
+- Separate operational events that can occur at different times: Purchase Order, Goods Receipt, supplier invoice and supplier payment; Sales Order, delivery, Sales Invoice and customer receipt. Do not collapse them into one status or one posting event.
+- Every financial posting must be traceable to its source document and event, company/branch scope and accounting period.
+- Use a centralized posting boundary with balanced debit/credit validation, transactional persistence, idempotency and auditable reversal/correction. Never silently edit a posted journal.
+- AP/AR balances must reconcile to their GL control accounts; inventory valuation must reconcile to the inventory GL account; cash/bank activity must reconcile to receipts, payments and bank statements.
+- Partial payments and payment allocations must be represented explicitly; do not assume every invoice is paid in one transaction.
+- Returns must connect physical inventory disposition and financial settlement. A stock movement alone does not complete a supplier/customer return.
+- Do not invent journal accounts, tax rates, valuation method, tolerance, approval thresholds, return windows or refund rules. Resolve source gaps and applicable DEC items before implementation.
+- All critical posting, stock, payment allocation and document-number operations require transaction/concurrency/idempotency tests and MariaDB verification.
+
+### 12.4 Immediate next action
+
+Perform a Finance & Accounting foundation scope audit against the Master ERP source and current repository: map existing COA/journal/GL/AP/AR/cash-bank schema, APIs, permissions, posting services, tests and route coverage; identify exact gaps and dependencies. Produce the audit before implementing accounting schema or starting a new Inventory feature. Keep Stock Opname implementation paused until the business contract is approved.
+
+This revision is an owner-approved project delivery sequence. Individual accounting policies and unresolved business rules remain unapproved until explicitly decided; this roadmap does not resolve DEC-001 through DEC-010.

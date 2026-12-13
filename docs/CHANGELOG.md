@@ -1,5 +1,16 @@
 # Changelog — ERP Single Company
 
+
+## 2026-12-14
+
+### CHG-ERP-002 — Owner-approved integrated Finance & Operations roadmap
+- Revised the project execution order to establish Finance & Accounting foundations first, then deliver Purchasing, Receiving/Inventory, Purchase Return, Sales, Customer Receipts/Payment Allocation, Sales Return, Inventory Control/Reconciliation, and Financial Close/Reporting.
+- Clarified that centralized accounting foundations are implemented first and connected incrementally to each operational transaction flow; accounting is not deferred until operational modules are complete.
+- Added mandatory boundaries for separate order/receipt/invoice/payment events, source-document traceability, balanced centralized journal posting, idempotency, auditable reversal/correction, partial payment allocation and subledger-to-GL reconciliation.
+- Preserved unresolved policy blockers (including DEC-001 valuation, DEC-002 currency, DEC-003 tax, DEC-004 matching tolerance and DEC-009 approval authority). This roadmap does not invent journal accounts, tax rates, tolerances, return policies or approved lifecycle rules.
+- Added the immediate next action: audit existing Finance & Accounting schema, APIs, permissions, posting services, tests and route coverage before implementation. Stock Opname remains paused pending approved business rules.
+- Documentation-only change; no application code, schema, API, permissions or business transaction behavior changed. No application tests, CI, browser UAT or production verification were run.
+
 ## 2026-12-14
 
 ### CHG-CORE-SEQ-007 — Serialize sequence configuration updates
