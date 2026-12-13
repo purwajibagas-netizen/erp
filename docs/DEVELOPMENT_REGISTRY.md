@@ -737,3 +737,13 @@ Every source submodule above must eventually be split into independently traceab
 - Extended `FinanceCashBankApiTest` with malicious-input regression coverage: requests attempting to create these records as `posted` must persist as `draft`.
 - Scope deliberately excludes cash/bank transaction `base_amount`, `journal_entry_id`, and `status`: their safe replacement depends on the confirmed IDR base currency plus a still-unresolved FX rate direction/policy and transaction posting contract. Those fields remain an open high-priority finding, not considered fixed.
 - Tests prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run.
+
+
+### CHG-FIN-013 — Cash/bank transaction draft boundary and IDR base amount
+
+- Cash/bank transaction creation now prohibits caller-supplied `exchange_rate`, `base_amount`, `status`, and `journal_entry_id`. New records are server-owned `draft` entries without a journal reference.
+- For an IDR account, backend derives `base_amount` directly from the transaction `amount`; no FX conversion or rounding inference is involved.
+- Non-IDR cash/bank transaction creation is explicitly rejected until foreign-currency quote direction, rate source/effective date and rounding policy are approved. Account and transaction currency must still match.
+- Finance UI no longer exposes lifecycle/base amount inputs and explains the IDR-only draft boundary.
+- Added regression tests for server-derived IDR base amount, prohibited caller fields, and non-IDR rejection. Existing matching fixtures now use draft status.
+- Tests are prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run. Posting, journal generation, ledger movement and balance updates remain unimplemented.
