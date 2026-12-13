@@ -52,10 +52,10 @@ export function ApprovalWorkspace({user,initialTab='inbox',showTabs=true}:{user:
  }
  const money=(value:unknown)=>Number(value??0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})
  return <section className="workspace-card">
-  <div className="workspace-tabs" role="tablist">
+  {showTabs&&<div className="workspace-tabs" role="tablist">
    <button type="button" className={tab==='inbox'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('inbox')}>Kotak Approval</button>
    <button type="button" className={tab==='definitions'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('definitions')}>Konfigurasi Workflow</button>
-  </div>
+  </div>}
   <div className="workspace-toolbar"><div><h2>{tab==='inbox'?'Tugas approval saya':'Workflow approval'}</h2><p>{tab==='inbox'?'Dokumen yang menunggu keputusan Anda.':'Definisi dan versi workflow yang berlaku untuk jenis dokumen.'}</p></div><button className="secondary-button" type="button" onClick={()=>void load()} disabled={loading}>Muat ulang</button></div>
   {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   {tab==='inbox'&&(!canInbox?<div className="empty-table">Akun tidak memiliki izin melihat kotak approval.</div>:<div className="approval-task-list">
