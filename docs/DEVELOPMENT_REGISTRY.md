@@ -762,3 +762,12 @@ Every source submodule above must eventually be split into independently traceab
 - Added regression cases for a five-decimal amount, scientific notation and zero amount. Existing IDR-only and server-owned draft behavior is unchanged.
 - This validation does not define currency conversion, journal posting, or account mapping.
 - Tests were prepared but **not executed**. No frontend build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-016 — Bank transfer and reconciliation amount precision boundary
+
+- Bank Transfer amount now requires a positive decimal string with up to 16 integer digits and 4 fractional digits; fee amount accepts a non-negative-format decimal string with the same precision ceiling.
+- Bank reconciliation opening/closing balances and statement line amounts now require signed decimal strings with up to 16 integer digits and 4 fractional digits. Negative balances/statement amounts remain representable.
+- Scientific notation and excess fractional precision are rejected at the request boundary instead of relying on database decimal coercion.
+- Added feature regression cases for excess transfer precision, scientific-notation fee input, and excess statement-line precision.
+- This change does not define fee accounting, transfer posting, reconciliation matching vocabulary, duplicate-match policy, or reconciliation finalization.
+- Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
