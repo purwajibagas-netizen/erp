@@ -674,3 +674,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added `docs/FINANCE_BANK_TRANSFER_POLICY.md` documenting proposed rules for cross-branch transfers, source-account fee expense, configurable approval/SoD, posting/journal/reversal, conditional transfer-in-transit, and duplicate prevention.
 - Clearly separated source requirements from proposed business decisions and listed the owner confirmations required before implementation.
 - Documentation only: no schema, API, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+## [Unreleased] — CHG-FIN-021 Approved Bank Transfer policy baseline
+
+- Recorded owner approval for the six Bank Transfer policy areas, including same-legal-entity cross-branch controls, source-account fee treatment, configurable approval bands, settlement-aware transfer-in-transit, explicit posting/reversal, and layered duplicate prevention.
+- Approval bands are configurable defaults: up to IDR 10m (one Finance Supervisor), above IDR 10m through IDR 100m (one Finance Manager), and above IDR 100m (Finance Manager then Finance Director). Maker self-approval is prohibited.
+- Audited existing workflow, COA, journal, cash/bank and Bank Transfer schema. Documented the required additive multi-branch approval-scope extension and missing Bank Transfer lifecycle fields/integrations before implementation.
+- Documentation/audit only; no schema or application behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
