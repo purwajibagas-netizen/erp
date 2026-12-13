@@ -1,5 +1,16 @@
 # Changelog — ERP Single Company
 
+
+## 2026-12-14
+
+### CHG-ERP-003 — Finance & Accounting foundation gap audit
+- Audited current main repository implementation against the Master ERP source.
+- Confirmed currency, exchange-rate, financial-year and financial-period master capabilities, but no discovered Chart of Accounts, journal/GL, AP/AR, cash/bank ledger, payment/receipt or payment-allocation implementation in the inspected backend inventories.
+- Confirmed Purchase Order and Goods Receipt exist; Goods Receipt updates stock ledger/balance and emits an outbox event but has no accounting journal/AP/valuation posting in the inspected flow.
+- Recorded missing Purchase Invoice/three-way matching, Purchase Return/Supplier Credit Note, supplier-payment workflows and Finance/Accounting active frontend workspaces.
+- Added evidence matrix, dependency risks, recommended implementation slices and acceptance gates in `docs/changes/CHG-ERP-003-finance-accounting-foundation-gap-audit.md`.
+- Documentation-only audit; no application code/schema/API/permission/UI changes and no tests/CI/browser UAT/production checks were run.
+
 ## 2026-12-14
 
 ### CHG-CORE-SEQ-007 — Serialize sequence configuration updates
