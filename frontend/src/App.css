@@ -164,3 +164,14 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .product-page-form>label:has(textarea){grid-column:1/-1}
 .product-page-form .data-form-actions{position:sticky;bottom:-28px;background:#fff;padding:16px 0 4px}
 @media(max-width:760px){.product-page-form{inset:10px;width:auto!important;max-height:calc(100vh - 20px);grid-template-columns:1fr;padding:18px!important;gap:14px}.product-page-form .data-form-heading,.product-page-form .data-form-actions{grid-column:1}}
+
+
+/* Product form sections */
+.product-form-section{grid-column:1/-1;display:flex;flex-direction:column;gap:13px;padding:17px 18px;border:1px solid #e6edf3;border-radius:9px;background:#fbfcfd}
+.product-form-section-heading{display:flex;flex-direction:column;gap:4px;padding-bottom:11px;border-bottom:1px solid #e9eef3}
+.product-form-section-heading h4{margin:0;color:#30465a;font-size:13px;font-weight:700}
+.product-form-section-heading p{margin:0;color:#8492a0;font-size:10px;line-height:1.5}
+.product-form-section-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}
+.product-form-section-fields>label{min-width:0;display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650;color:#34495e}
+.product-page-form .data-form-actions{grid-column:1/-1}
+@media(max-width:760px){.product-form-section{padding:14px}.product-form-section-fields{grid-template-columns:1fr}}
