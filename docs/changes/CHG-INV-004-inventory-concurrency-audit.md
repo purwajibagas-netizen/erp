@@ -110,7 +110,7 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 ### Verification boundary
 - Both test files are committed to `rebuild/erp-end-to-end`.
 - Neither test has yet been executed in this session. MariaDB 10.11 runtime, PHP syntax checks, CI and failure-log review are still required.
-- Multi-transfer/partial-receipt/reversal reconciliation coverage remains an open item. No production code, schema, API contract or inventory business rule was modified.
+- At the time this follow-up was first recorded, multi-transfer reconciliation was still open. The later section in this same record documents the subsequently added multi-transfer test. Partial-receipt and reversal reconciliation remain open because the current API does not support those lifecycles. No production code, schema, API contract or inventory business rule was modified.
 
 
 ### Multi-transfer reconciliation coverage
