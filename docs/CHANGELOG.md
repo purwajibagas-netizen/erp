@@ -510,3 +510,13 @@ All material repository changes are recorded here. This log does not replace the
 - Added feature tests for annual-format rendering, branch override, transaction requirement and missing configuration. Tests are authored but not yet executed; no test or CI success is claimed.
 - Remaining: implement calendar-period keyed counter/reset semantics; verify MariaDB concurrency; add configuration API/UI; integrate consumers only after contract review. Journal/Finance integration is not implemented in this change.
 - The previously referenced `docs/FINANCE_BANK_TRANSFER_POLICY.md` is not present at that repository path on `main`; no bank transfer or journal integration audit is claimed.
+
+
+### CHG-CORE-SEQ-002 — Financial-year scoped document numbering
+- Added an additive migration introducing nullable `document_sequences.financial_year_id` with a restrictive FK to `financial_years` and a fiscal-scope unique index; the original migration was not modified.
+- Added the `DocumentSequence::financialYear()` relationship and fillable/cast support.
+- Updated `DocumentNumberService` to resolve the document date to exactly one financial year, select a sequence within that year, retain branch-specific-over-global precedence, and allocate under the caller's transaction with `lockForUpdate`.
+- `period_format=year` now renders the configured financial-year name. The allocator rejects reset policies other than `year` to prevent calendar-month/never behavior from contradicting the approved fiscal-year reset rule.
+- Expanded feature tests for independent counters across adjacent financial years, backdated document dates, branch override, missing/ambiguous financial-year handling, missing sequence, and transaction requirement. Tests have not yet been executed; no CI or MariaDB result is claimed.
+- Existing sequence rows may have a null `financial_year_id`; they are intentionally not guessed or auto-assigned. Such rows are not eligible for allocation until configured against a financial year.
+- Journal, Sales Order, Purchase Order and other document consumers remain unintegrated. Configuration API/UI and MariaDB concurrency verification remain pending.
