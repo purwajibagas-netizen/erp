@@ -615,3 +615,10 @@ All material repository changes are recorded here. This log does not replace the
 - Bank transfer and bank reconciliation creation now assign draft status on the backend instead of accepting client-selected status values. Finance UI no longer exposes those status inputs.
 - Added regression assertions that caller-supplied `posted` values are ignored for both resources.
 - Cash/bank transaction base amount, journal reference and lifecycle fields remain unresolved pending FX policy and posting contract. Tests/builds were not run; no GitHub Actions workflow was triggered.
+
+
+## [Unreleased] — Company base currency decision
+
+- Recorded business decision DEC-002 as resolved: the company base currency is IDR, confirmed by the process owner on 2026-12-13.
+- This does not define foreign-currency quote direction, rate source/effective-date selection, rounding/precision, or realized/unrealized FX treatment; those remain explicit design dependencies.
+- No company-profile data or currency IDs were changed by this documentation update.
