@@ -311,7 +311,7 @@ All material repository changes are recorded here. This log does not replace the
 - No intended API or business-rule changes. CI run #286 passed: 59 Laravel tests / 322 assertions; frontend lint had 10 warnings and 0 errors; TypeScript and Vite production build passed. Browser E2E and visual regression checks remain outstanding.
 
 
-### CHG-FE-006 — Feature data-loading hooks
+### CHG-FE-011 — Feature data-loading hooks (parallel workspace extraction)
 
 - Added feature-local data-loading hooks for Organization, Sales/Purchasing, and Approval.
 - Kept mutation/form behavior in workspaces and shared HTTP transport in `lib/api/client.ts`.
@@ -394,7 +394,7 @@ All material repository changes are recorded here. This log does not replace the
 - CI verification is pending on the latest branch head. Browser E2E, responsive/accessibility checks and MariaDB concurrency verification remain outstanding.
 
 
-### CHG-INV-004 — MariaDB independent-connection lock verification
+### CHG-INV-015 — MariaDB independent-connection lock verification
 
 - Added a MariaDB-only multi-process integration test using two independent PDO connections. It holds a warehouse row lock in one transaction and verifies a second process remains blocked until the first transaction commits.
 - Enabled PHP `pcntl` in CI to run the concurrency test on MariaDB 10.11. The SQLite suite skips this engine-specific test.
@@ -402,7 +402,7 @@ All material repository changes are recorded here. This log does not replace the
 - Scope limitation: this verifies MariaDB/InnoDB row-lock behavior for the warehouse serialization primitive used by inventory commands. It is not yet an end-to-end concurrent API test for competing reservations, Goods Receipts, or Delivery Order posting.
 
 
-### CHG-INV-005 — Inter-warehouse Stock Transfer
+### CHG-INV-020 — Inter-warehouse Stock Transfer
 
 - Added Stock Transfer documents with draft, in-transit and received states, source/destination warehouse validation, and explicit DISPATCH / RECEIPT transfer legs.
 - Dispatch locks the transfer and source warehouse, rechecks available stock against active reservations, decrements source on-hand, increases source-balance `qty_in_transit`, appends immutable `transfer_dispatch` ledger rows, persists the per-line DISPATCH leg linked to its ledger row, and writes `StockTransferDispatched` to the transactional outbox.
@@ -414,7 +414,7 @@ All material repository changes are recorded here. This log does not replace the
 - Reconciliation boundary: the current repository stock ledger uses signed `quantity_delta`, unlike the source baseline's `qty_in`/`qty_out` and stock-dimension model. Transit balances are updated transactionally and traceable through transfer legs, but direct ledger reconciliation across on-hand and in-transit buckets is not yet complete; this needs a separately designed schema alignment.
 
 
-### CHG-INV-004 — Inventory concurrency and idempotency audit
+### CHG-INV-016 — Inventory concurrency and idempotency audit
 
 - Added a code-path audit for Reservation, Goods Receipt, Delivery Order, and Stock Transfer locking and transaction boundaries.
 - Documented acceptance criteria for independent-process API concurrency tests; these tests have not yet been implemented.
@@ -423,7 +423,7 @@ All material repository changes are recorded here. This log does not replace the
 - Audit/design record only; no production runtime behavior or schema changed.
 
 
-### CHG-INV-004 — Idempotency transaction atomicity
+### CHG-INV-017 — Idempotency transaction atomicity
 
 - Updated `IdempotencyMiddleware` so the idempotency-key claim, downstream controller/database work, and successful response snapshot commit in one outer database transaction.
 - Preserved request-payload hash conflict handling and the 24-hour retention period; retained compatibility recovery for legacy incomplete keys.
@@ -434,13 +434,13 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB worker-termination regression test: SIGKILL before transaction commit must roll back both the idempotency claim and a representative business write. Concurrent HTTP requests through the complete middleware stack remain untested.
 
 
-### CHG-INV-004 — Stock Reservation concurrent-worker regression
+### CHG-INV-018 — Stock Reservation concurrent-worker regression
 - Added a MariaDB integration test that runs two independent Laravel worker processes simultaneously against the same stock balance. Competing reservations request 4 units each from 5 units on hand.
 - The invariant is exactly one successful reservation, one domain rejection, reserved quantity 4, unchanged on-hand 5, one reservation row, and no stock-ledger movement.
 - This is service-level concurrency coverage, not full concurrent HTTP/API middleware coverage. Goods Receipt, Delivery Order, and Stock Transfer concurrency tests remain pending CI and implementation.
 
 
-### CHG-INV-004 — Goods Receipt competing-worker regression
+### CHG-INV-019 — Goods Receipt competing-worker regression
 - Added a MariaDB-only multi-process regression test for two simultaneous Goods Receipt posts against the same 10-unit PO line. Each worker attempts to receive 7 units.
 - The test checks that PO locking prevents over-receipt: one post succeeds, one is rejected, and PO received quantity, PO status, GR header/detail, stock balance, stock ledger, and transactional outbox reflect only the committed 7-unit receipt.
 - Workers boot independent Laravel applications and database connections, and invoke the actual Goods Receipt controller with authenticated actors. HTTP routing and IdempotencyMiddleware concurrency remain separate pending coverage.
@@ -589,7 +589,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added `AdministratorSeederTest` (3 tests): full-access user (super-admin role, password check, permission bypass), idempotent re-runs, and the no-users guarantee for the default seeder.
 - Executed locally 2026-12-14 against XAMPP MariaDB `erp_single`: seeder ran and printed credentials; tests 3/3 passed; Pint passed.
 
-### CHG-CORE-SEQ-003/004/005 verification follow-up — 2026-12-14
+### CHG-CORE-SEQ-008 — Verification follow-up for sequence changes (2026-12-14)
 - The regression coverage introduced by SEQ-003 (duplicate global sequence rejection via virtual normalized scope keys), SEQ-004 (global fallback without a branch sequence; overlapping financial-year ambiguity rejection) and SEQ-005 (exception token correction) now executes locally: `DocumentNumberServiceTest` 10/10 on 2026-12-13, full SQLite suite 102 passed / 8 skipped and MariaDB 10.4 full suite 107 passed / 3 skipped on 2026-12-13, and 118 passed / 8 skipped after the configuration API work on 2026-12-14.
 - These entries were previously recorded as IMPLEMENTED, NOT TESTED because GitHub Actions jobs failed before any step initialized. Local execution on the Laravel 12 / PHP 8.2.15 baseline is now the evidence of record; a GitHub Actions run on Laravel 12 remains outstanding.
 
@@ -600,7 +600,7 @@ All material repository changes are recorded here. This log does not replace the
 - Verification: GitHub Actions for the resulting `main` commit is pending.
 
 
-### CHG-MD-001 — Dedicated product creation page and atomic variant creation
+### CHG-MD-009 — Dedicated product creation page and atomic variant creation
 
 - Removed the dedicated product-create route's dependency on the legacy modal visibility state; the form is now rendered by route mode.
 - Initialized submitted product defaults (`product_type=stock`, `tracking_type=none`) so visible select defaults match the request payload.
@@ -619,7 +619,7 @@ All material repository changes are recorded here. This log does not replace the
 - No runtime, schema, API behavior, or business logic was changed. No production configuration was inferred or altered.
 - Verification: GitHub source inspection only. No backend tests, frontend lint/build, MariaDB execution, browser UAT, or CI run was executed for this documentation-only commit. CI must be run against the resulting commit before treating it as verified by automation.
 
-### CHG-CORE-ORG-001 — Core & Organization static end-to-end audit
+### CHG-CORE-ORG-003 — Core & Organization static end-to-end audit
 
 - Audited organization API routes/controllers, core organization migration and models, OrganizationWorkspace, its API client/loader/module configuration, and the inspected organization feature tests.
 - Recorded verified scope/uniqueness controls for company profile, branches, warehouses, currencies, exchange rates, financial years and periods.
@@ -674,3 +674,15 @@ All material repository changes are recorded here. This log does not replace the
 - The test injects a controlled one-unit in-transit balance difference and asserts the reconciliation API derives the correct four-unit outstanding transit total across both transfer lines, while on-hand and ledger totals agree.
 - Source inspection confirms the current Stock Transfer API supports full receipt only; there is no partial receipt or reversal/cancellation endpoint. Those scenarios remain blocked by missing lifecycle/API support and require explicit business rules before implementation or test expectations can be defined.
 - No application runtime code, schema, API contract or business rule was changed. Test execution remains pending.
+
+
+## Change ID policy and documentation baseline — 2026-12-14
+
+- Change IDs are unique identifiers, not reusable category labels. Each heading in this changelog must identify one change record only.
+- Historical duplicate IDs have been assigned new unique IDs in this changelog; the first occurrence retains its original ID. Where an old ID is cited outside this file, update the reference to the canonical heading ID when the mapping is unambiguous. Do not reuse retired IDs for future changes.
+- Governing source documents as inspected on 2026-12-14:
+  - Master ERP specification: title page states Version 1.0, dated 11 December 2026, status Draft specification for business and technical validation. The received filename contains `v1_2`; filename and internal metadata disagree. Until the owner approves a version correction, cite the internal title-page version (1.0) and record this discrepancy.
+  - Frontend UI/UX Guide: title page states Version 1.0, dated 11 December 2026.
+- The Master ERP specification explicitly states its 190-table count is a prior baseline scope, not evidence that all tables are validated or implemented; it is not final executable SQL or production-ready before migrations and tests pass.
+- The UI/UX Guide explicitly states it is a recommendation baseline, not evidence that frontend implementation or production readiness is complete.
+- No business decision, schema, API contract or production code is changed by this documentation consolidation.
