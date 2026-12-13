@@ -618,3 +618,12 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded evidence-based Foundation findings: API request tracing, the incomplete/undocumented global error envelope, SQLite default test configuration with a separate MariaDB CI job, UTC/en/SQLite framework defaults requiring deployment/business-policy confirmation, and the CI trigger scope for the rebuild branch.
 - No runtime, schema, API behavior, or business logic was changed. No production configuration was inferred or altered.
 - Verification: GitHub source inspection only. No backend tests, frontend lint/build, MariaDB execution, browser UAT, or CI run was executed for this documentation-only commit. CI must be run against the resulting commit before treating it as verified by automation.
+
+### CHG-CORE-ORG-001 — Core & Organization static end-to-end audit
+
+- Audited organization API routes/controllers, core organization migration and models, OrganizationWorkspace, its API client/loader/module configuration, and the inspected organization feature tests.
+- Recorded verified scope/uniqueness controls for company profile, branches, warehouses, currencies, exchange rates, financial years and periods.
+- Recorded incomplete API/UI lifecycle scope: exchange-rate and financial-year update are absent; financial-period close/reopen is absent although lifecycle metadata exists in the schema.
+- Recorded a concurrency risk in financial-year and period overlap checks: query-then-insert validation is not serialized and no database constraint enforces non-overlapping date ranges. No speculative locking or business lifecycle policy was introduced.
+- Updated `docs/DEVELOPMENT_REGISTRY.md` with the audit evidence and acceptance blockers.
+- Verification boundary: GitHub source inspection and documentation update only. No backend tests, migrations, MariaDB runtime checks, frontend lint/build, browser UAT, or CI run were executed for this audit.
