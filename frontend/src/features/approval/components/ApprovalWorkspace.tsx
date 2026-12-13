@@ -52,7 +52,7 @@ export function ApprovalWorkspace({user,initialTab='inbox',showTabs=true}:{user:
  }
  const money=(value:unknown)=>Number(value??0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})
  return <section className="workspace-card">
-  <div className="workspace-tabs" role="tablist">
+  {showTabs&&<div className="workspace-tabs" role="tablist">
    <button type="button" className={tab==='inbox'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('inbox')}>Kotak Approval</button>
    <button type="button" className={tab==='definitions'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('definitions')}>Konfigurasi Workflow</button>
   </div>
