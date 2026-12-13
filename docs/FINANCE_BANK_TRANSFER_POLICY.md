@@ -259,3 +259,27 @@ The approved implementation uses **warning plus authorized override**, not a har
 - Internal transfer number remains unique. External bank reference is not unique and is instead a warning signal.
 
 Regression tests were added for duplicate warning, authorized override/audit, permission denial and repeated external references at schema level. Tests and migrations were not executed; MariaDB 10.11 concurrency and migration behavior remain unverified. No build/runtime checks or GitHub Actions were run.
+
+
+## 13. Posting integration audit — CHG-FIN-026
+
+Source inspection of the current branch confirms the following reusable accounting contracts and remaining gates:
+
+### Reusable accounting behavior
+- `JournalPostingService::post` locks the journal header and lines, requires draft status, checks that the journal date belongs to an open financial period, requires at least two lines, validates active COA accounts, and requires debit/credit totals to balance in base currency before setting the journal to posted.
+- `JournalPostingService::reverse` locks the original posted journal, prevents a second reversal, requires the original period to remain open, creates the reversing journal, posts it through the same service, and records a `journal_reversals` relation.
+- `journal_entries` has a unique `journal_no`, a required period, optional branch/currency, source type/id, and posted timestamp. `journal_lines` stores foreign and base debit/credit amounts. `journal_source_links` has a source-role uniqueness constraint.
+- The existing Bank Transfer schema already has nullable `journal_entry_id` and `reversal_journal_entry_id`; `BankTransferAccountMapping` and `bank_transfer_account_mappings` provide a generic configurable COA mapping table.
+
+### Blocking gaps before enabling a posting command
+- No journal-number generator/sequence contract was found in the inspected code. `SerialNumber` is for product serials, not journal numbering. The journal number format, scope, reset policy and concurrency-safe allocation must not be invented.
+- No Bank Transfer mapping keys or mapping rows are seeded/approved in the inspected implementation. At minimum, fee expense and transfer-in-transit mappings need stable keys and active-account validation. The bank GL accounts themselves come from each `CashBankAccount.gl_account_id`.
+- The approved accounting treatment is conditional: if settlement/receipt is confirmed, direct settlement may debit the destination bank; if not confirmed, posting must use the configured transit account and later clear it on settlement. The current schema has `settlement_confirmed_at/by` but no settlement journal reference, so a separate settlement journal linkage is needed to keep the second accounting event traceable and idempotent.
+- The existing `JournalPostingService` posts journals, but it does not create Bank Transfer journals, source links, cash/bank transactions, or settlement events. The current generic `cash_bank_transactions` table has a journal reference but no Bank Transfer-specific uniqueness/role constraint.
+- The `journal_source_links` table exists, but no corresponding `JournalSourceLink` Eloquent model was found in the repository tree. The integration can use the query builder or introduce the model; it must preserve the table's source-role uniqueness.
+- Existing journal posting permission is `accounting.journals.post`; a Bank Transfer-specific post/settlement permission contract and provisioning are not yet present. Do not silently reuse broad journal permission for a treasury command without an explicit authorization decision.
+
+### CHG-FIN-026 implementation gate
+Do not expose posting or settlement endpoints until the journal numbering policy and the Bank Transfer mapping-key contract are recorded, a settlement journal reference is added additively, and explicit Bank Transfer posting/settlement permissions are defined. Implementation must create the journal, source link, cash/bank ledger records, and Bank Transfer lifecycle update in one transaction, then invoke/reuse `JournalPostingService::post` without trusting client-supplied journal lines or COA IDs. Reversal must remain a separate authorized command and must not imply recovery of funds already moved externally.
+
+This increment is an implementation audit only. No application behavior or schema is changed. No tests, migrations, build/runtime checks or GitHub Actions were run.
