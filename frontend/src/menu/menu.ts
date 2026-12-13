@@ -8,7 +8,7 @@ export type MenuItem = {
 const leaf = (label: string, path: string, description?: string): MenuItem => ({ label, path, description })
 
 export const erpMenu: MenuItem[] = [
-  { label: 'Beranda', path: '/dashboard', children: [
+  { label: 'Beranda', path: '/home', children: [
     leaf('Dashboard', '/dashboard'),
     leaf('Business Overview', '/dashboard/business-overview'),
     leaf('Sales Summary', '/dashboard/sales-summary'),
