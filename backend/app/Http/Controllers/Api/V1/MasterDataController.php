@@ -184,13 +184,28 @@ class MasterDataController extends Controller
             'is_sellable' => ['sometimes', 'boolean'],
             'is_manufactured' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
+            'variants' => ['sometimes', 'array'],
+            'variants.*.sku' => ['required', 'string', 'max:100', 'distinct', 'unique:product_variants,sku'],
+            'variants.*.variant_name' => ['required', 'string', 'max:150'],
+            'variants.*.attributes' => ['nullable', 'array'],
+            'variants.*.is_active' => ['sometimes', 'boolean'],
         ]);
-        $data['public_id'] = (string) Str::uuid();
+        $variants = $data['variants'] ?? [];
+        unset($data['variants']);
         if (($data['product_type'] ?? null) !== 'stock') {
+            abort_if(count($variants) > 0, 422, 'Varian hanya tersedia untuk produk stok.');
             $data['is_stock_item'] = false;
             $data['tracking_type'] = 'none';
         }
-        return $this->success(['product' => Product::query()->create($data)], 201);
+        $data['public_id'] = (string) Str::uuid();
+        $result = DB::transaction(function () use ($data, $variants): array {
+            $product = Product::query()->create($data);
+            foreach ($variants as $variant) {
+                $product->variants()->create($variant);
+            }
+            return ['product' => $product->load('variants')];
+        });
+        return $this->success($result, 201);
     }
 
     public function updateProduct(Request $request, Product $product): JsonResponse
