@@ -201,3 +201,15 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .variant-remove-button{border:1px solid #f0caca;border-radius:6px;background:#fff7f7;color:#b42318;padding:7px 9px;font:600 11px var(--font-sans);cursor:pointer}
 .variant-empty-note{margin:0;color:#718397;font-size:11px;padding:8px 2px}
 @media(max-width:760px){.product-variants-heading{align-items:flex-start;flex-direction:column}.product-variants-heading .primary-button{width:100%}}
+
+
+/* Product creation is a real page, not a modal/viewport overlay. */
+.product-create-page{width:100%;min-width:0;background:transparent}
+.product-create-page .product-page-form{position:static!important;inset:auto!important;z-index:auto!important;transform:none!important;width:100%!important;max-height:none!important;overflow:visible!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:18px 22px;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.product-create-page .product-page-form::before{display:none!important;content:none!important}
+.product-create-page .product-page-form .data-form-heading{position:static;top:auto;background:transparent;padding:0 0 15px}
+.product-create-page .product-page-form .data-form-heading h3{font-size:21px}
+.product-create-page .product-page-form .data-form-actions{position:static;bottom:auto;background:transparent;padding:15px 0 0}
+.product-create-page .product-form-section{background:#fff;border-color:#e3eaf0}
+.product-create-page .product-page-form .modal-close{display:none}
+@media(max-width:760px){.product-create-page .product-page-form{grid-template-columns:1fr;gap:14px}.product-create-page .product-page-form .data-form-heading,.product-create-page .product-page-form .data-form-actions{grid-column:1}}
