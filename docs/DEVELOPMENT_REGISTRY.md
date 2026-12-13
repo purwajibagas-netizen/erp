@@ -877,3 +877,20 @@ Every source submodule above must eventually be split into independently traceab
 **Decision:** external bank reference is a duplicate signal scoped to the source account, not a hard uniqueness constraint. Repeated references are permitted only after warning review and, when duplicates are detected, explicit permission plus a mandatory reason and audit.
 
 **Status:** implementation and regression test authoring committed. Tests, migrations, build/runtime checks and GitHub Actions were not run. MariaDB 10.11 migration and concurrency validation remain pending.
+
+
+## Latest increment — CHG-FIN-026 Bank Transfer journal integration audit
+
+| Area | Verified foundation | Blocking gap |
+|---|---|---|
+| Journal posting | `JournalPostingService::post` locks journal/lines, checks draft state, open period/date, active COA accounts, minimum lines and balanced base debit/credit | Does not generate Bank Transfer journal or cash/bank ledger effects |
+| Journal reversal | `JournalPostingService::reverse` creates and posts a traceable reversing journal, prevents a second reversal and requires original period open | Does not orchestrate recovery/compensating bank movement after external settlement |
+| Source traceability | `journal_source_links` table has a source-role unique constraint; Bank Transfer has journal and reversal journal references | No `JournalSourceLink` model found; Bank Transfer source link creation not implemented |
+| Account mapping | `BankTransferAccountMapping` model/table exists; bank GL accounts are available through `CashBankAccount.gl_account_id` | No approved/seeded mapping keys or rows for fee expense and transfer-in-transit |
+| Settlement | Bank Transfer has `settlement_confirmed_at/by` | No settlement journal reference or settlement-clearing command exists |
+| Journal numbering | `journal_entries.journal_no` is unique | No journal-number sequence/generator contract found; product `SerialNumber` model is unrelated |
+| Authorization | Generic `accounting.journals.post/reverse` permissions exist | Bank Transfer-specific post/settlement authorization contract is not defined/provisioned |
+
+**Decision boundary:** no posting code or schema was activated in CHG-FIN-026 because journal numbering, stable mapping keys, settlement journal linkage and treasury-specific permissions are not established. These are policy/contract gaps, not implementation details to guess. The detailed audit and implementation gate are recorded in `docs/FINANCE_BANK_TRANSFER_POLICY.md` section 13.
+
+**Verification:** repository source inspection only. No tests, migrations, build/runtime checks or GitHub Actions were run. PR remains the existing PR #4; no branch was created and no merge was performed.
