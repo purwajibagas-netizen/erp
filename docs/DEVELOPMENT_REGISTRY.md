@@ -443,3 +443,8 @@ Every source submodule above must eventually be split into independently traceab
 - Added an additive migration using virtual normalized keys `IFNULL(branch_id, 0)` and `IFNULL(financial_year_id, 0)` so the unique index enforces both branch-specific and global scopes despite nullable source columns.
 - Added a feature regression test for duplicate global sequence rejection.
 - This is IMPLEMENTED but not TESTED: SQLite and MariaDB 10.11 execution is pending. The existing GitHub Actions retry still fails before job steps initialize; do not promote status until the migration and test pass in both database targets.
+
+
+### CHG-CORE-SEQ-004 — Regression coverage expansion — 2026-12-13
+- Added tests for global fallback when a branch-specific sequence does not exist and rejection when a document date matches overlapping financial years.
+- Status: IMPLEMENTED, NOT TESTED. CI jobs have no recorded steps/logs; SQLite and MariaDB 10.11 execution remains required.
