@@ -658,3 +658,12 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded remaining concurrency gaps: transfer receipt, reservation release versus fulfillment, and broader reconciliation fixtures for multiple/partial/reversal movements.
 - No application code, schema, API contract, permission or business rule changed.
 - Verification: test source and phpunit.xml inspection only; no tests were executed as part of this documentation update.
+
+
+
+### CHG-INV-005 — Add missing Inventory concurrency regression tests
+- Added a MariaDB independent-worker test for duplicate Stock Transfer receipt. It verifies one successful receipt and one rejected competing receipt, with source in-transit, destination on-hand, ledger, transfer legs and outbox counts checked.
+- Added a MariaDB independent-worker test racing partial reservation release (2 units) against Delivery Order fulfillment (3 units) from the same 5-unit reservation. It verifies the final fulfilled/released split and stock/Sales Order balances.
+- Tests use fresh Laravel application processes and separate database connections, and skip when the configured database is not MySQL/MariaDB or `proc_open` is unavailable.
+- No application code, database schema, API contract or business rule was changed.
+- Verification boundary: test source committed only. PHPUnit syntax/runtime, MariaDB 10.11 execution, CI and reconciliation expansion remain pending.
