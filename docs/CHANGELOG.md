@@ -647,3 +647,11 @@ All material repository changes are recorded here. This log does not replace the
 - Signed values remain valid for reconciliation balances and statement amounts; transfer amount must be positive and fee amount cannot be negative by accepted numeric format.
 - Added regression tests for excess fractional precision and scientific-notation fee input.
 - Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
+
+## [Unreleased] — CHG-FIN-017 Bank reconciliation matching safeguards
+
+- Matching changes now execute under row locks for the reconciliation header, target line and referenced bank transaction.
+- Matching is rejected unless the reconciliation remains in draft; referenced transactions are locked during reconciliation creation checks as well.
+- Added regression coverage for attempts to change a matching line on a non-draft reconciliation.
+- Match-status vocabulary, duplicate-match policy and reconciliation finalization remain unspecified and are not implemented.
+- Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
