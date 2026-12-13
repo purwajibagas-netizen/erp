@@ -114,7 +114,6 @@ class FinanceCashBankController extends Controller
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'fee_amount' => ['sometimes', 'numeric', 'min:0'],
-            'status' => ['required', 'string', 'max:20'],
         ]);
         $transfer = DB::transaction(function () use ($data, $request): BankTransfer {
             $accounts = CashBankAccount::query()->whereIn('id', [$data['from_account_id'], $data['to_account_id']])
@@ -127,6 +126,7 @@ class FinanceCashBankController extends Controller
             foreach ([$from, $to] as $account) {
                 abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
             }
+            $data['status'] = 'draft';
             return BankTransfer::query()->create($data);
         });
         return $this->success($transfer->load(['fromAccount', 'toAccount', 'currency']), status: 201);
@@ -154,7 +154,6 @@ class FinanceCashBankController extends Controller
             'statement_end' => ['required', 'date_format:Y-m-d', 'after_or_equal:statement_start'],
             'opening_balance' => ['required', 'numeric'],
             'closing_balance' => ['required', 'numeric'],
-            'status' => ['required', 'string', 'max:20'],
             'lines' => ['sometimes', 'array'],
             'lines.*.bank_transaction_id' => ['nullable', 'integer', 'exists:cash_bank_transactions,id'],
             'lines.*.statement_date' => ['required', 'date_format:Y-m-d'],
@@ -168,7 +167,7 @@ class FinanceCashBankController extends Controller
             $reconciliation = BankReconciliation::query()->create([
                 'account_id' => $data['account_id'], 'statement_start' => $data['statement_start'],
                 'statement_end' => $data['statement_end'], 'opening_balance' => $data['opening_balance'],
-                'closing_balance' => $data['closing_balance'], 'status' => $data['status'],
+                'closing_balance' => $data['closing_balance'], 'status' => 'draft',
                 'reconciled_by' => $request->user()->id,
             ]);
             foreach ($data['lines'] ?? [] as $line) {
