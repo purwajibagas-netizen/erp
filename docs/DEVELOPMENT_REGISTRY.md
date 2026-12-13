@@ -673,3 +673,16 @@ Reservation creation intentionally remains in Sales Fulfillment because that flo
 | Operational event catalogue | Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return, stock adjustment are candidate events only. | No debit/credit pairs approved. DEC-001/002/003/004/009 remain relevant blockers. |
 
 CHG-ERP-010 is documentation-only. It does not authorize journal or mapping implementation until account taxonomy, monetary policy, event treatment, mapping dimensions/precedence, fallback, period lock and permission decisions are approved.
+
+
+## Finance & Accounting — COA API Slice A (2026-12-14)
+
+| Capability | Change in branch `feature/accounting-coa-api-slice` | Acceptance still pending |
+|---|---|---|
+| COA schema | Company-wide `chart_of_accounts` table; unique account code; nullable self-FK parent; five account classes; normal balance; control and active flags. | MariaDB migration execution and rollback verification. |
+| COA model | Parent/children relationships and leaf-account postability helper. | Journal posting service must call and enforce postability server-side. |
+| COA API | Authenticated list/search/filter/paginate, detail with immediate hierarchy, create and update endpoints. | API feature tests, authorization tests, concurrency duplicate-code test and API contract review. |
+| COA permissions | `accounting.coa.view` and `accounting.coa.manage` seeded through IdentityPermissionSeeder. | Verify permission assignment and Gate behavior in tests. |
+| Hierarchy integrity | Reject self-parent and descendant-parent cycles during update; FK restricts deleting referenced parent. | Concurrent hierarchy updates and parent-child delete policy require tests; no delete endpoint is exposed. |
+
+This is the first application-code slice only. It does not implement journal entries, account mappings, posting, GL, default account seeds or operational integrations. No test/CI result is claimed until run against this branch.
