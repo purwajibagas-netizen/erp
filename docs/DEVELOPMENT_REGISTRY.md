@@ -448,3 +448,8 @@ Every source submodule above must eventually be split into independently traceab
 ### CHG-CORE-SEQ-004 — Regression coverage expansion — 2026-12-13
 - Added tests for global fallback when a branch-specific sequence does not exist and rejection when a document date matches overlapping financial years.
 - Status: IMPLEMENTED, NOT TESTED. CI jobs have no recorded steps/logs; SQLite and MariaDB 10.11 execution remains required.
+
+
+### CHG-CORE-SEQ-005 — Regression test syntax correction — 2026-12-13
+- Corrected the fully qualified exception class token in the overlapping-financial-year test after source inspection found an extra namespace separator in the merged file.
+- Status: IMPLEMENTED, NOT TESTED. This correction does not establish that the feature test suite or migrations pass.
