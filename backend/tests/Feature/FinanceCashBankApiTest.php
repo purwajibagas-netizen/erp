@@ -433,4 +433,36 @@ $this->postJson('/api/v1/finance/bank-transfers', [
         $this->assertDatabaseCount('bank_transfer_duplicate_override_audits', 0);
     }
 
+
+    public function test_exact_transfer_signature_returns_duplicate_warning_without_external_reference(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-DUP-04', 'name' => 'Exact Signature Target', 'account_type' => 'bank',
+            'currency_id' => $account->currency_id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+        BankTransfer::query()->create([
+            'transfer_no' => 'BT-EXACT-EXISTING', 'from_account_id' => $account->id,
+            'to_account_id' => $other->id, 'transfer_date' => '2027-01-13',
+            'currency_id' => $account->currency_id, 'amount' => '45.0000',
+            'fee_amount' => '2.0000', 'status' => 'draft',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'bank-transfer-exact-signature-01')
+            ->postJson('/api/v1/finance/bank-transfers', [
+                'transfer_no' => 'BT-EXACT-NEW', 'from_account_id' => $account->id,
+                'to_account_id' => $other->id, 'transfer_date' => '2027-01-13',
+                'currency_id' => $account->currency_id, 'amount' => '45.0000',
+                'fee_amount' => '2.0000',
+            ])
+            ->assertConflict()
+            ->assertJsonPath('code', 'BANK_TRANSFER_POTENTIAL_DUPLICATE')
+            ->assertJsonPath('duplicates.0.matched_criteria', [
+                'destination_account', 'transfer_date', 'currency', 'principal_amount', 'fee_amount',
+            ]);
+
+        $this->assertDatabaseMissing('bank_transfers', ['transfer_no' => 'BT-EXACT-NEW']);
+    }
+
 }
