@@ -29,6 +29,9 @@
 
 ## Phase and feature registry
 
+| 00 | CHG-ERP-001 — Repository-wide audit baseline | Audit menu/page coverage, frontend route composition, backend/API surface, source/version consistency, acceptance gates and cross-module dependencies; route-to-capability inventory; permission-aware dashboard shortcuts | AUDIT BASELINE RECORDED | No schema change | No business API change | Inventory: 196 menu leaves; route matrix classifies 45 leaves to active/shared workspace dispatch and 151 to generic MenuPage fallback; 195 module page files; sampled placeholder pages confirmed | Audit record `docs/changes/CHG-ERP-001-repository-wide-audit.md`; source/version correction for Laravel 12; CI for dashboard and inventory follow-up pending; browser UAT pending | Execute remediation by dependency waves, not isolated UI features; preserve DEC-001..DEC-010 and module completion evidence |
+
+
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
 | 01 | Foundation — project skeleton | Laravel 12 (PHP ^8.2), React 19 + TypeScript 7 + Vite 8, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions \`48734383070\`; CI \`48734758489\` passed | — |
@@ -628,3 +631,11 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 - Preserved the main-branch CI record for run `49148790245` in the Changelog as historical evidence for commit `d15cb982d5caaeb96f496c0468ca80e016baf121`; it is not evidence for either current branch head.
 - Refreshed the PR #10 divergence snapshot to 56 commits ahead / 26 behind and head `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`.
 - This is a documentation-level reconciliation on the development branch only. It does not merge Git histories, resolve code conflicts, or establish test/CI success. A local Git merge and full verification remain required before PR merge.
+
+
+### Verification follow-up — 2026-12-14
+
+- Main commit: `d15cb982d5caaeb96f496c0468ca80e016baf121` (`docs(master-data): update verification registry`).
+- GitHub Actions run `49148790245` completed successfully on this exact main commit. All three jobs passed: Laravel tests (SQLite), Laravel tests on MariaDB 10.11, and React TypeScript checks (lint + production build).
+- This verifies the repository state at the recorded commit for automated CI. It does not constitute browser UAT, responsive-device acceptance, or production readiness.
+- CHG-MD-001 remains TESTED for automated CI evidence only; browser UAT on desktop/tablet/mobile remains open. Do not mark COMPLETED until that acceptance is recorded.

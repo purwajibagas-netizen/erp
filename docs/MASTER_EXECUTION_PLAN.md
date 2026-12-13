@@ -24,6 +24,8 @@ If these sources conflict, stop the affected implementation, record the exact di
 
 ## 3. Current delivery baseline
 
+Repository-wide audit baseline is recorded in `docs/changes/CHG-ERP-001-repository-wide-audit.md`. The menu catalog contains 196 leaf routes and 195 module page files; route/file presence is not an acceptance signal. The sampled legacy Sales Order and Journal Entry page components are placeholders. The route-to-capability map is recorded in `docs/ERP_ROUTE_CAPABILITY_INVENTORY.md`; 45 menu leaves dispatch to current/shared workspaces and 151 fall through to generic `MenuPage`. Workspace dispatch does not prove all tabs or business processes complete. Cross-module consumer and per-controller authorization audits remain remediation work, not completed evidence.
+
 | Domain / workstream | Registry status | Evidence / interpretation | Next delivery gate |
 |---|---|---|---|
 | Project foundation and API conventions | COMPLETED | Bootstrap and foundation CI runs are recorded in Development Registry. | Reopen only for a demonstrated regression or approved Change ID. |
@@ -146,6 +148,8 @@ Use these statuses consistently:
 | SEQ-001 | Number format when FY name contains separator characters; legacy sequence configuration; closed-FY backdating; nullable unique-scope behavior; MariaDB locking proof | Document numbering | PR #5 has been merged; follow-up verification and policy resolution must be delivered through a new change before configuration/consumer rollout. |
 
 ## 7. Immediate next actions
+
+0. Execute CHG-ERP-001 repository-wide coverage mapping: reconcile every menu leaf to an API, permission, page/workspace, test and registry status; distinguish implemented, partial, blocked and placeholder without inventing missing business rules. Resolve Wave 0 inconsistencies before integrated Wave 1/2 remediation.
 
 1. Verify the merged PR #5 migration and service against actual schema and approved numbering contract; the PR is merged, but merge status is not acceptance evidence.
 2. Add focused regression tests for ambiguous/overlapping financial years, FY label formatting, branch/global uniqueness and closed-period policy once the policy is confirmed.
