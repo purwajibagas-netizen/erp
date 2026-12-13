@@ -754,3 +754,11 @@ Every source submodule above must eventually be split into independently traceab
 - Both records remain server-owned drafts; this change does not implement posting, cash/bank ledger movements, journal generation or allocation state transitions.
 - Finance UI no longer exposes exchange-rate inputs for receipt/payment draft creation and labels the supported currency scope.
 - Added regression coverage for prohibited client exchange rates and non-IDR receipt/payment creation. Tests are prepared but **not executed**; no build, browser test, runtime check or GitHub Actions workflow was run.
+
+
+### CHG-FIN-015 — Receipt/payment amount precision boundary
+
+- Customer Receipt and Supplier Payment create APIs now accept amounts as decimal strings with at most 16 integer digits and 4 fractional digits. Scientific notation, excess fractional precision and zero values are rejected before persistence.
+- Added regression cases for a five-decimal amount, scientific notation and zero amount. Existing IDR-only and server-owned draft behavior is unchanged.
+- This validation does not define currency conversion, journal posting, or account mapping.
+- Tests were prepared but **not executed**. No frontend build, runtime check or GitHub Actions workflow was run.
