@@ -146,4 +146,30 @@ class DocumentNumberServiceTest extends TestCase
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
         );
     }
+
+    public function test_global_sequence_is_used_when_branch_specific_sequence_is_missing(): void
+    {
+        $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
+        $branch = Branch::query()->create(['code' => 'SBY', 'name' => 'Surabaya']);
+        $this->createSequence('journal', $financialYear->id, nextNumber: 7, prefix: 'JRN');
+
+        $number = DB::transaction(
+            fn () => app(DocumentNumberService::class)->next('journal', $branch->id, Carbon::parse('2026-12-13'))
+        );
+
+        $this->assertSame('JRN/FY2026/000007', $number);
+    }
+
+    public function test_document_date_in_overlapping_financial_years_is_rejected(): void
+    {
+        $this->createFinancialYear('FY2026-A', '2026-01-01', '2026-12-31');
+        $this->createFinancialYear('FY2026-B', '2026-07-01', '2027-06-30');
+
+        $this->expectException(\\RuntimeException::class);
+
+        DB::transaction(
+            fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
+        );
+    }
+
 }
