@@ -143,3 +143,85 @@ For every substantial work session, report:
 ## 12. Non-negotiable principle
 
 **Complete, consistent, evidence-backed ERP behavior takes priority over speed, superficial UI completion, or the number of commits.** If information is missing, say so. If a design or implementation is wrong, correct it and explain the evidence. Never fabricate progress or completion.
+
+
+## 13. Mandatory roadmap execution policy
+
+The canonical module order and feature-level delivery sequence are maintained in `docs/MASTER_EXECUTION_PLAN.md`. Every contributor and AI agent MUST follow that plan unless an approved dependency/impact analysis documents why a different order is safe. The roadmap is mandatory work sequencing, not permission to invent requirements or business policy.
+
+### 13.1 Module order
+
+Execute in this dependency order:
+1. Foundation and release controls.
+2. Core & Organization.
+3. Identity & Authorization.
+4. Master Data (catalog, then commercial master data).
+5. Shared Services / Workflow.
+6. Inventory & Warehouse Foundation.
+7. Purchasing.
+8. Sales.
+9. Finance & Accounting.
+10. Tax.
+11. Manufacturing.
+12. HR & Attendance.
+13. Payroll.
+14. Fixed Assets.
+15. Reports & Dashboard.
+16. System Validation & Go-live.
+
+Do not interpret this as a requirement to rebuild existing modules. First audit current code, schema, API, UI, tests and CI. Preserve verified implementation and work only on evidenced gaps, regressions, or approved changes. Existing menu items, routes, screens or historical CI runs do not prove feature completion.
+
+### 13.2 Feature-level sequencing
+
+Within each module, follow the ordered feature list and dependency notes in `docs/MASTER_EXECUTION_PLAN.md`. At minimum, preserve these dependency chains:
+- Core: company -> branch/warehouse -> currency/exchange rates -> financial year/period -> period controls -> document numbering and consumers.
+- Identity: users -> roles/permissions -> assignments -> branch/warehouse scopes -> session/security audit.
+- Master Data: categories/brands/UOM/conversions -> product -> variants/barcodes/product UOM -> tracking/batch rules -> customers/suppliers/groups -> supplier-product -> price lists.
+- Shared Services: workflow definition/version -> routing/request/actions -> delegation/escalation -> notifications/attachments -> outbox/retry/operations.
+- Inventory: dimensions/ledger/balance -> availability/reservation -> receipts/deliveries/transfers/adjustments -> stock opname -> warehouse locations/tasks -> valuation/reconciliation (valuation-dependent work waits for DEC-001).
+- Purchasing: request -> RFQ/quotation/comparison -> PO/approval -> receipt -> invoice/matching -> return/credit -> payment/allocation -> AP reconciliation.
+- Sales: quotation -> SO/approval -> availability/reservation -> delivery -> invoice -> return/credit -> receipt/allocation -> commission -> AR reconciliation.
+- Finance: COA/periods/configuration -> cash/bank -> journal/approval/posting/reversal -> GL -> AR/AP/allocation -> reconciliation/closing/statements.
+- Tax: profiles/types/codes/rates/effective rules -> tax determination -> transaction calculation -> adjustments/periods/reports/reconciliation.
+- Manufacturing: BOM/version -> work centers/routing -> planning/order -> material issue/WIP -> production receipt/scrap -> actual costing/variance/reconciliation.
+- HR: organization/employee/contract/assignment -> shifts/schedules -> attendance source/raw logs/processing/correction -> leave/overtime/reporting.
+- Payroll: components/structures/periods -> calculation -> statutory tax/BPJS rules -> payroll run/adjustment/approval -> payslip/payment -> journal/reconciliation.
+- Fixed Assets: categories/register -> acquisition/capitalization -> depreciation policy/run/posting -> transfer/disposal -> gain/loss and reconciliation.
+- Reporting: define KPI/source/filters/permissions/freshness -> operational and domain reports -> exports/snapshots -> reconciliation.
+- Go-live: regression/integration/E2E -> security/concurrency/performance -> migration upgrade -> backup/restore/monitoring/deployment -> UAT/cutover -> explicit release approval.
+
+The detailed feature inventory is a planning breakdown. The Master ERP source, approved module contracts and decision register remain authoritative for exact fields, statuses, calculations and scope.
+
+### 13.3 Mandatory work method for every feature
+
+For each feature, complete one vertical slice in this order:
+1. Trace source requirement, actor, lifecycle and acceptance criteria.
+2. Map upstream/downstream dependencies and existing consumers.
+3. Review schema, FK, indexes, uniqueness, data scope and migration upgrade path.
+4. Implement backend domain/model/service, transaction and concurrency controls.
+5. Implement API validation, authorization, response/error contract and audit.
+6. Add backend tests before treating the API as ready for UI integration.
+7. Implement frontend API/types/state and the correct list/detail/form/page pattern.
+8. Cover loading, empty, no-result, validation, server/network error, permission-denied, read-only, success and submit-in-progress states as applicable.
+9. Integrate affected modules and test reconciliation/source-document traceability.
+10. Run unit, feature/API, integration, regression, security and E2E checks as applicable; verify MariaDB for DB-sensitive behavior.
+11. Update Development Registry, Changelog, decision/change records and acceptance evidence.
+
+Do not start dependent feature implementation while a blocking decision or prerequisite is unresolved. Non-dependent work may continue only when isolation from the blocker is demonstrated and documented.
+
+### 13.4 Production-readiness gate
+
+No module or ERP release may be called production-ready based only on code presence, menu coverage, successful frontend build, SQLite tests or historical CI. Require applicable evidence for:
+- requirements and business UAT sign-off;
+- fresh-install and supported upgrade migrations on target MariaDB;
+- authentication, least privilege, IDOR and branch/warehouse isolation;
+- transaction integrity, concurrency and idempotency for critical writes;
+- stock ledger/balance/valuation reconciliation;
+- AR/AP subledger to GL, journal balance and Trial Balance reconciliation;
+- tax, payroll and fixed-asset calculations/postings under approved current policy;
+- cross-module browser E2E and regression;
+- security, performance, monitoring and operational alerting;
+- tested backup/restore, deployment, rollback and cutover runbooks;
+- explicit production release approval.
+
+Record each gate as PASSED, FAILED, PENDING, BLOCKED, SKIPPED or NOT RUN with commit-specific evidence. Never promote a status without evidence.
