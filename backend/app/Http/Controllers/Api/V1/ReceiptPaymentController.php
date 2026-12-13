@@ -57,7 +57,7 @@ class ReceiptPaymentController extends Controller
             'cash_bank_account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
             'exchange_rate' => ['prohibited'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'string', 'regex:/^\\d{1,16}(?:\\.\\d{1,4})?$/', 'not_regex:/^0+(?:\\.0{1,4})?$/'],
             'reference_no' => ['nullable', 'string', 'max:120'],
         ]);
         $receipt = DB::transaction(function () use ($data, $request): CustomerReceipt {
@@ -97,7 +97,7 @@ class ReceiptPaymentController extends Controller
             'cash_bank_account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
             'exchange_rate' => ['prohibited'],
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'string', 'regex:/^\\d{1,16}(?:\\.\\d{1,4})?$/', 'not_regex:/^0+(?:\\.0{1,4})?$/'],
             'reference_no' => ['nullable', 'string', 'max:120'],
         ]);
         $payment = DB::transaction(function () use ($data, $request): SupplierPayment {
