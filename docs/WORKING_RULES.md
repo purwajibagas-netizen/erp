@@ -19,14 +19,21 @@ Do not infer implementation from menu presence, route presence, filenames, place
 
 ## 2. Source-of-truth and decision discipline
 
-- Master ERP v1.2 governs business processes, scope, fields, data relationships, statuses, permissions, API contracts, workflows, integrations, acceptance criteria, and implementation dependencies.
-- UI/UX guide v1.0 governs interaction patterns, layout, responsive behavior, accessibility, and frontend acceptance.
+- The Master ERP specification governs business processes, scope, fields, data relationships, statuses, permissions, API contracts, workflows, integrations, acceptance criteria, and implementation dependencies. Its received filename includes v1_2 but its title page states Version 1.0 (11 December 2026) and Draft status; see `docs/SOURCE_DOCUMENT_REGISTER.md` and do not silently treat v1.2 as approved.
+- The UI/UX Guide title page states Version 1.0 (11 December 2026) and governs interaction patterns, layout, responsive behavior, accessibility, and frontend acceptance. It does not override Master ERP business rules.
 - Current repository code, schema, automated tests, and CI are evidence of what exists; they do not override business requirements.
 - Preserve source terminology and approved business rules.
 - When sources conflict or are incomplete, record the exact conflict and evidence. Ask for a decision only where it blocks a safe implementation. Do not silently reconcile or invent a rule.
 - Keep all unresolved business decisions visible in the decision register. Do not convert assumptions into defaults or production behavior without approval.
 
-## 3. End-to-end implementation is mandatory
+## 3. Source document and change control
+
+- Keep `docs/SOURCE_DOCUMENT_REGISTER.md` current when governing source files, versions, approval status or repository availability change.
+- Do not assume conversation-uploaded Word files are present in a fresh repository checkout. Record source-file availability explicitly.
+- Every new change must have a unique Change ID. Never reuse an existing ID for a different change record; check `docs/CHANGELOG.md` before allocating one.
+- Distinguish source code written, tests authored, tests executed, tests passed, CI passed on a specific commit, and business acceptance. These are separate evidence states.
+
+## 4. End-to-end implementation is mandatory
 
 Implement each capability as a complete vertical slice across all applicable layers:
 
@@ -41,7 +48,7 @@ Implement each capability as a complete vertical slice across all applicable lay
 
 A feature is not complete if any required layer is missing. Do not replace real backend behavior with mock data or frontend-only calculations. Do not expose a menu item as implemented when it leads to a placeholder or unrelated combined page. If a capability is not yet implemented, label it honestly as unavailable or blocked.
 
-## 4. Preserve architecture and data integrity
+## 5. Preserve architecture and data integrity
 
 - Follow the approved modular-monolith architecture and existing repository conventions.
 - Keep backend as the authority for business rules, workflow, permissions, and branch/warehouse data scope.
@@ -54,7 +61,7 @@ A feature is not complete if any required layer is missing. Do not replace real 
 - Use MariaDB-compatible schema and verify behavior against MariaDB. SQLite-only success is insufficient for MariaDB-specific behavior.
 - Protect transaction integrity, idempotency, numbering, stock quantities, financial postings, and audit history.
 
-## 5. Backend security and business correctness
+## 6. Backend security and business correctness
 
 For every API operation, verify:
 - Authentication and least-privilege authorization.
@@ -66,7 +73,7 @@ For every API operation, verify:
 - Consistent error/status/response contracts.
 - No sensitive data leakage or trust in client-supplied permission, price, cost, stock, tax, approval, or ownership values.
 
-## 6. Frontend quality requirements
+## 7. Frontend quality requirements
 
 Every applicable page must implement:
 - Correct route-specific content and navigation; no modal in place of a required dedicated page.
@@ -79,7 +86,7 @@ Every applicable page must implement:
 
 Use the UI/UX guide's patterns. Simple master forms may use a modal/drawer; complex or multi-section forms and transaction workflows use dedicated pages where the guide and process require them. A product with multiple variants must follow the approved product/variant model and save flow; do not collapse variants into unrelated product records or fabricate fields.
 
-## 7. Whole-system impact review
+## 8. Whole-system impact review
 
 Do not work only on the visible feature in isolation. For every change:
 1. Search for all references, callers, routes, permission checks, API consumers, and dependent modules.
