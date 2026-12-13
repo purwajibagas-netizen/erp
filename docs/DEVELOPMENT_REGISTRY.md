@@ -659,3 +659,17 @@ Reservation creation intentionally remains in Sales Fulfillment because that flo
 - CHG-ERP-009 defines five account classes (ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE), explicit DEBIT/CREDIT normal balance (contra accounts permitted), company-wide unique string account codes, acyclic parent hierarchy, no hard deletion, and company-wide COA scope.
 - This is a conventional ERP baseline aligned with accrual accounting and SAK/PSAK presentation concepts; accounting standards do not prescribe one universal account-code catalogue. Detailed starter accounts are not seeded without approval.
 - Slice A is COA master only. Journals, posting, GL, mappings and downstream operational integration remain excluded. DEC-002 remains open for monetary journals.
+
+
+## Accounting mapping contract — CHG-ERP-010 (2026-12-14)
+
+| Area | Contract decision | Status / gate |
+|---|---|---|
+| General Journal to COA | Every journal line references a COA account ID; backend validates active/postable leaf account on save and posting; grouping accounts cannot receive postings. | Proposed contract only; journal schema/API/UI not implemented. |
+| Automated source mapping | Dedicated configurable, effective-dated, versioned source-event/effect mapping resolves debit/credit legs to COA accounts. | Proposed contract only; no mapping tables/resolver/API/UI implemented. |
+| Resolution behavior | Deterministic specificity; ambiguous or missing required mapping fails closed; no implicit suspense/default account. | Mapping dimensions, precedence, fallback and overlap policy require approval. |
+| Provenance/idempotency | Preserve source event/effect and mapping version; database uniqueness prevents duplicate accounting effects beyond HTTP idempotency TTL. | Exact event identity and physical unique key require schema design. |
+| Posting | Manual and generated journals share one centralized posting service, period guard, audit and outbox transaction contract. | Depends on CHG-ERP-004/007 and MariaDB concurrency verification. |
+| Operational event catalogue | Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return, stock adjustment are candidate events only. | No debit/credit pairs approved. DEC-001/002/003/004/009 remain relevant blockers. |
+
+CHG-ERP-010 is documentation-only. It does not authorize journal or mapping implementation until account taxonomy, monetary policy, event treatment, mapping dimensions/precedence, fallback, period lock and permission decisions are approved.
