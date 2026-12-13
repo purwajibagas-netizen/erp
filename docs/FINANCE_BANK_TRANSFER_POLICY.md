@@ -212,3 +212,17 @@ Source inspection of the current branch confirms the following implementation co
 6. Add frontend actions only after backend contracts and permissions are established.
 
 No application schema or runtime behavior was changed by this audit. Tests, builds, runtime checks and GitHub Actions were not executed.
+
+## 10. Additive lifecycle schema foundation — CHG-FIN-023
+
+The following additive schema foundation has been added; it does not activate a Bank Transfer lifecycle or posting endpoint:
+
+- `approval_request_branch_scopes` stores multiple branch scopes for one approval request while preserving the existing required `approval_requests.branch_id` field as the primary branch context.
+- `bank_transfers` now has nullable references to its approval request, posting journal and reversal journal; an optional external bank reference; and posting, settlement-confirmation and reversal audit fields.
+- `bank_transfer_external_reference_unique` scopes a non-null external bank reference to its source cash/bank account. MariaDB permits multiple NULL values in a unique index; runtime behavior still requires validation against the deployed MariaDB 10.11 environment.
+- `bank_transfer_account_mappings` stores configurable Chart of Accounts references by mapping key. No account code or mapping row is seeded or assumed. The implementation must configure and validate the fee expense and transfer-in-transit mappings before posting can be enabled.
+- Eloquent models expose the new lifecycle and branch-scope relationships.
+
+**Not implemented in this increment:** workflow submission/decision integration for two branch scopes; permission provisioning; duplicate warning/override behavior; mapping administration API; journal generation; cash/bank ledger movement; settlement/transit clearing; posting/reversal commands; frontend controls.
+
+The schema test file was added but not executed. No migration was run against SQLite or MariaDB. Compatibility with the deployment engine and actual foreign-key/index behavior remains unverified.
