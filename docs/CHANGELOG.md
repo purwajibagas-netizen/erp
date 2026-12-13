@@ -502,3 +502,11 @@ All material repository changes are recorded here. This log does not replace the
 - Regression coverage creates independent discrepancies in all three buckets and confirms the report remains read-only and warehouse-scoped.
 - Verification: CI run 48910141034 passed all jobs. Laravel 13: 92 passed / 602 assertions (8 skipped); MariaDB 10.11: 100 passed / 710 assertions; React lint and production build passed.
 - Remaining inventory gates: Stock Opname, valuation/cost adjustment after DEC-001, warehouse picking/packing/tasks, browser E2E and UAT.
+
+
+### CHG-CORE-SEQ-001 — Configurable document numbering foundation
+- Added additive `document_sequences` migration and `DocumentSequence` model for centralized per-document numbering configuration, including optional branch scope, prefix, period format, reset policy, counter and padding.
+- Added `DocumentNumberService` for caller-transaction-scoped allocation, row locking, branch-specific sequence precedence, and fail-closed behavior when no active sequence exists.
+- Added feature tests for annual-format rendering, branch override, transaction requirement and missing configuration. Tests are authored but not yet executed; no test or CI success is claimed.
+- Remaining: implement calendar-period keyed counter/reset semantics; verify MariaDB concurrency; add configuration API/UI; integrate consumers only after contract review. Journal/Finance integration is not implemented in this change.
+- The previously referenced `docs/FINANCE_BANK_TRANSFER_POLICY.md` is not present at that repository path on `main`; no bank transfer or journal integration audit is claimed.
