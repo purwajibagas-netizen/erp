@@ -68,8 +68,9 @@ class MasterDataApiTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('data.product.code', 'TSHIRT-01')
             ->assertJsonCount(3, 'data.product.variants')
-            ->assertJsonPath('data.product.variants.0.sku', 'TSHIRT-01-BLK-S')
-            ->assertJsonPath('data.product.variants.2.is_active', false);
+            ->assertJsonFragment(['sku' => 'TSHIRT-01-BLK-S', 'variant_name' => 'Hitam - S'])
+            ->assertJsonFragment(['sku' => 'TSHIRT-01-BLK-M', 'variant_name' => 'Hitam - M'])
+            ->assertJsonFragment(['sku' => 'TSHIRT-01-WHT-S', 'variant_name' => 'Putih - S', 'is_active' => false]);
 
         $productId = $response->json('data.product.id');
         $this->assertDatabaseCount('product_variants', 3);
