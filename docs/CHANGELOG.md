@@ -627,3 +627,12 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded a concurrency risk in financial-year and period overlap checks: query-then-insert validation is not serialized and no database constraint enforces non-overlapping date ranges. No speculative locking or business lifecycle policy was introduced.
 - Updated `docs/DEVELOPMENT_REGISTRY.md` with the audit evidence and acceptance blockers.
 - Verification boundary: GitHub source inspection and documentation update only. No backend tests, migrations, MariaDB runtime checks, frontend lint/build, browser UAT, or CI run were executed for this audit.
+
+### CHG-CORE-ORG-002 — Serialize financial-year and period range creation
+
+- Added `organization_date_range_locks` with a persistent `financial_years` mutex row so concurrent financial-year creations serialize even when no year rows exist yet.
+- Wrapped financial-year overlap check + insert in one transaction and locked the mutex row with `lockForUpdate`.
+- Wrapped period duplicate-code/overlap check + insert in one transaction and locked the parent financial-year row, serializing period creation within that year.
+- Added feature regression coverage for overlapping financial-year and period date ranges.
+- No close/reopen lifecycle or historical update API was added; those still require approved business/audit rules.
+- Verification: source changes committed only. Migration execution, PHPUnit, MariaDB 10.11 concurrency behavior, frontend checks, browser UAT and CI have not yet been run on this commit.
