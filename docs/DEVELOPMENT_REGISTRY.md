@@ -602,3 +602,12 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 - **Do not merge or reset blindly.** Preserve main's newer frontend and workflow work, as well as this branch's backend and test work. Reconcile the three shared docs by retaining both independently authored entries and checking unique Change IDs.
 - This session has no connected local development device or safe Git rebase/merge/conflict-resolution action. Branch synchronization and execution are therefore pending; PR #10 remains open. No claim of mergeability or test success is made.
 - Next required execution: fetch latest `main`, merge/rebase into the work branch in a local Git checkout, resolve conflicts, run PHP syntax checks, Laravel SQLite tests, MariaDB 10.11 tests, frontend lint/build, and inspect CI results for the resulting exact HEAD.
+
+
+## PR #10 review and CI refresh — 2026-12-14
+
+- PR #10 is open, unmerged, and GitHub reports `mergeable=false`. No submitted reviews or inline review threads were returned by the review endpoints.
+- Current PR head `620326f80339f075cc76f2aff35bb170f710cfed0b6ffd11344d29f42c3d9c59`: workflow runs = 0 returned; combined status entries = 0 returned.
+- Current main head `5bfe6980ca0176ce7f44b532e28f69e66ec893edb118318c74192b84eea08bdc`: workflow runs = 0 returned; combined status entries = 0 returned. Historical CI runs on older SHAs are not current-head evidence.
+- Financial-year controller source review confirms intended serialization points: seeded mutex row for year-range inserts and parent-row lock for period inserts. Still require MariaDB 10.11 concurrency tests, including verification that the lock row exists after fresh install/upgrade and that overlapping concurrent requests cannot both commit.
+- No branch sync/rebase, local runtime test, CI pass, review approval or merge has occurred.
