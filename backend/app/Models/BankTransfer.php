@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BankTransfer extends Model
 {
     protected $fillable = [
         'transfer_no', 'from_account_id', 'to_account_id', 'transfer_date', 'currency_id',
         'amount', 'fee_amount', 'status', 'external_bank_reference', 'approval_request_id', 'journal_entry_id',
-        'reversal_journal_entry_id', 'external_bank_reference', 'posted_at',
+        'reversal_journal_entry_id', 'posted_at',
         'settlement_confirmed_at', 'settlement_confirmed_by', 'reversed_at',
         'reversed_by', 'reversal_reason',
     ];
@@ -35,4 +36,5 @@ class BankTransfer extends Model
     public function reversalJournalEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class, 'reversal_journal_entry_id'); }
     public function settlementConfirmedBy(): BelongsTo { return $this->belongsTo(User::class, 'settlement_confirmed_by'); }
     public function reversedBy(): BelongsTo { return $this->belongsTo(User::class, 'reversed_by'); }
+    public function duplicateOverrideAudits(): HasMany { return $this->hasMany(BankTransferDuplicateOverrideAudit::class); }
 }
