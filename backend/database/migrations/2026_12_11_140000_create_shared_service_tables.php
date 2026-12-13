@@ -18,7 +18,7 @@ return new class extends Migration
             $table->json('response_headers')->nullable();
             $table->timestamp('processing_started_at')->nullable();
             $table->timestamp('completed_at')->nullable();
-            $table->timestamp('expires_at');
+            $table->dateTime('expires_at');
             $table->timestamps();
             $table->unique(['scope_key', 'idempotency_key'], 'idempotency_scope_key_unique');
             $table->index('expires_at');
@@ -31,8 +31,8 @@ return new class extends Migration
             $table->string('aggregate_type', 100);
             $table->string('aggregate_id', 100);
             $table->json('payload');
-            $table->timestamp('occurred_at');
-            $table->timestamp('available_at');
+            $table->dateTime('occurred_at');
+            $table->dateTime('available_at');
             $table->unsignedInteger('attempts')->default(0);
             $table->timestamp('published_at')->nullable();
             $table->text('last_error')->nullable();
