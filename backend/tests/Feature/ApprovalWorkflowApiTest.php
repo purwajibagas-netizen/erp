@@ -429,4 +429,43 @@ class ApprovalWorkflowApiTest extends TestCase
         $this->assertDatabaseHas('bank_transfers', ['id' => $transfer->id, 'status' => 'draft']);
     }
 
+
+    public function test_bank_transfer_approval_does_not_resolve_approver_without_access_to_both_branches(): void
+    {
+        $sourceBranch = Branch::create(['code' => 'BTS3', 'name' => 'Transfer Source 3']);
+        $destinationBranch = Branch::create(['code' => 'BTD3', 'name' => 'Transfer Destination 3']);
+        $currency = Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
+        $submitter = $this->actor('bank-transfer-submitter3@example.test', ['workflow.requests.submit']);
+        $approverRole = Role::create(['code' => 'BT_APPROVER3', 'name' => 'Bank Transfer Approver 3']);
+        $approver = User::create(['name' => 'Branch Limited Approver', 'email' => 'bank-transfer-limited-approver@example.test', 'password' => 'StrongPassword!123']);
+        $approver->roles()->attach($approverRole, ['assigned_at' => now()]);
+        $submitter->branchAccess()->attach([$sourceBranch->id, $destinationBranch->id]);
+        $approver->branchAccess()->attach($sourceBranch);
+        $this->bankTransferWorkflow($sourceBranch, $approverRole, $currency);
+        [$sourceAccount, $destinationAccount] = $this->createBankTransferAccounts($sourceBranch, $destinationBranch, $currency);
+        $transfer = \App\Models\BankTransfer::create([
+            'transfer_no' => 'BT-APPROVAL-003',
+            'from_account_id' => $sourceAccount->id,
+            'to_account_id' => $destinationAccount->id,
+            'transfer_date' => '2026-12-13',
+            'currency_id' => $currency->id,
+            'amount' => '7500000.0000',
+            'fee_amount' => '0.0000',
+            'status' => 'draft',
+        ]);
+
+        $this->actingAs($submitter, 'web')
+            ->withHeader('Idempotency-Key', 'bank-transfer-approval-003')
+            ->postJson('/api/v1/workflow/approval-requests', [
+                'document_type' => 'bank_transfer',
+                'document_id' => (string) $transfer->id,
+                'branch_id' => $sourceBranch->id,
+                'amount' => '7500000.0000',
+                'currency_id' => $currency->id,
+            ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('approval_requests', 0);
+        $this->assertDatabaseHas('bank_transfers', ['id' => $transfer->id, 'status' => 'draft']);
+    }
+
 }
