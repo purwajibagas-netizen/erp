@@ -1,5 +1,8 @@
 # ERP End-to-End Rebuild Baseline
 
+> **Mandatory project rules:** All work must follow [`docs/WORKING_RULES.md`](./WORKING_RULES.md). These rules apply to every contributor and every task in this repository.
+
+
 Status: ACTIVE — baseline and delivery controls  
 Branch: `rebuild/erp-end-to-end`  
 Baseline branch: `main` at `d15cb982d5caaeb96f496c0468ca80e016baf12149ad22e95a6a69cd1948663f`
