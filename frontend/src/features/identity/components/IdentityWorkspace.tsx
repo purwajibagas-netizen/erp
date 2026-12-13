@@ -7,8 +7,8 @@ import '../styles/identity.css'
 import { endpoints } from '../api/identityEndpoints'
 
 
-export function IdentityWorkspace({user}:{user:ApiUser}){
-  const [tab,setTab]=useState<'users'|'roles'>('users')
+export function IdentityWorkspace({user,initialTab='users',showTabs=true}:{user:ApiUser;initialTab?:'users'|'roles';showTabs?:boolean}){
+  const [tab,setTab]=useState<'users'|'roles'>(initialTab)
   const [users,setUsers]=useState<IdentityUser[]>([])
   const [roles,setRoles]=useState<IdentityRole[]>([])
   const [permissions,setPermissions]=useState<IdentityPermission[]>([])
@@ -34,7 +34,7 @@ export function IdentityWorkspace({user}:{user:ApiUser}){
   const delegableRoles=roles.filter(role=>user.is_super_admin||( !role.is_super_admin && role.permissions.every(permission=>user.permissions.includes(permission.code))))
   const delegablePermissions=permissions.filter(permission=>user.is_super_admin||user.permissions.includes(permission.code))
   return <section className="workspace-card">
-    <div className="workspace-tabs"><button type="button" className={tab==='users'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('users')} disabled={!canViewUsers}>Pengguna</button><button type="button" className={tab==='roles'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('roles')} disabled={!canViewRoles}>Role & Permission</button></div>
+    {showTabs&&<div className="workspace-tabs"><button type="button" className={tab==='users'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('users')} disabled={!canViewUsers}>Pengguna</button><button type="button" className={tab==='roles'?'workspace-tab selected':'workspace-tab'} onClick={()=>setTab('roles')} disabled={!canViewRoles}>Role & Permission</button></div>}
     <div className="workspace-toolbar"><div><h2>{tab==='users'?'Administrasi pengguna':'Role & permission'}</h2><p>Pengelolaan identitas, hak akses, cabang, dan gudang.</p></div><button className="secondary-button" type="button" onClick={()=>void load()}>Muat ulang</button></div>
     {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
     {tab==='users'&&<>

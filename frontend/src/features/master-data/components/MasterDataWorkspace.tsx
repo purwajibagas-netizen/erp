@@ -6,8 +6,8 @@ import { endpoints } from '../api/masterDataEndpoints'
 import { useMasterDataLoader } from '../hooks/useMasterDataLoader'
 
 
-export function MasterDataWorkspace({user}:{user:ApiUser}){
- const [tab,setTab]=useState<'products'|'categories'|'brands'|'units'|'conversions'|'variants'|'barcodes'|'batch'>('products')
+export function MasterDataWorkspace({user,initialTab='products',showTabs=true}:{user:ApiUser;initialTab?:'products'|'categories'|'brands'|'units'|'conversions'|'variants'|'barcodes'|'batch';showTabs?:boolean}){
+ const [tab,setTab]=useState<'products'|'categories'|'brands'|'units'|'conversions'|'variants'|'barcodes'|'batch'>(initialTab)
  const [rows,setRows]=useState<Row[]>([]);const [productOptions,setProductOptions]=useState<Row[]>([]);const [categories,setCategories]=useState<Row[]>([]);const [brands,setBrands]=useState<Row[]>([]);const [units,setUnits]=useState<Row[]>([])
  const [form,setForm]=useState<Record<string,string>>({});const [pageNumber,setPageNumber]=useState(1);const [pagination,setPagination]=useState({current_page:1,last_page:1,total:0})
  const [loading,setLoading]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('')
@@ -25,7 +25,7 @@ export function MasterDataWorkspace({user}:{user:ApiUser}){
  const labels:Record<string,string>={product:'Produk',sku:'SKU',variant_name:'Nama varian',barcode:'Barcode',unit:'Satuan',is_primary:'Barcode utama',require_batch:'Wajib batch',expiry_required:'Wajib kedaluwarsa',batch_policy:'Kebijakan batch',code:'Kode',name:'Nama',category:'Kategori',brand:'Merek',product_type:'Jenis',base_unit:'Satuan dasar',tracking_type:'Pelacakan',is_active:'Status',parent:'Induk',unit_type:'Jenis satuan',decimal_places:'Desimal',from_unit:'Dari',to_unit:'Ke',factor:'Faktor',effective_from:'Berlaku mulai',effective_until:'Berlaku sampai'}
  const value=(row:Row,key:string)=>{const v=row[key];if(['is_active','is_primary','require_batch','expiry_required'].includes(key))return v?'Ya':'Tidak';if(v&&typeof v==='object')return String((v as Row).name??(v as Row).code??'—');return v===null||v===undefined?'—':String(v)}
  return <section className="workspace-card">
-  <div className="workspace-tabs">{(['products','categories','brands','units','conversions','variants','barcodes','batch'] as const).map(k=><button key={k} type="button" className={tab===k?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(k);setPageNumber(1);setForm({});setError('')}}>{({products:'Produk',categories:'Kategori',brands:'Merek',units:'Satuan',conversions:'Konversi satuan',variants:'Varian',barcodes:'Barcode',batch:'Kebijakan batch'} as const)[k]}</button>)}</div>
+  {showTabs&&<div className="workspace-tabs">{(['products','categories','brands','units','conversions','variants','barcodes','batch'] as const).map(k=><button key={k} type="button" className={tab===k?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(k);setPageNumber(1);setForm({});setError('')}}>{({products:'Produk',categories:'Kategori',brands:'Merek',units:'Satuan',conversions:'Konversi satuan',variants:'Varian',barcodes:'Barcode',batch:'Kebijakan batch'} as const)[k]}</button>)}</div>}
   <div className="workspace-toolbar"><div><h2>{({products:'Katalog produk',categories:'Kategori produk',brands:'Merek',units:'Satuan ukur',conversions:'Konversi satuan',variants:'Varian produk',barcodes:'Barcode produk',batch:'Konfigurasi batch'} as const)[tab]}</h2><p>Master data terpusat untuk transaksi lintas cabang dan gudang.</p></div><button className="secondary-button" type="button" onClick={()=>void load()}>Muat ulang</button></div>
   {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   {!canView?<div className="empty-table">Akun tidak memiliki izin melihat data ini.</div>:<>
