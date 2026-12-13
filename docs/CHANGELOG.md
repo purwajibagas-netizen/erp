@@ -781,3 +781,11 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded candidate event families for Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return and stock adjustment without prescribing account pairs or authorizing automatic posting.
 - Preserved DEC-001/002/003/004/009 and required approval of mapping dimensions, precedence, fallback, effective-date overlap, monetary policy and period-close concurrency before implementation.
 - Verification: documentation-only. No application code, schema, API, permissions, frontend, tests or CI changes.
+
+
+### CHG-ERP-011 — Chart of Accounts master API Slice A
+- Added company-wide `chart_of_accounts` migration with unique account code, self-referencing parent, five controlled account classes, normal balance, control-account flag and active flag.
+- Added Eloquent model with parent/children relationships and a leaf-account postability helper.
+- Added authenticated API v1 list/search/filter/pagination, detail, create and update endpoints; authorization uses `accounting.coa.view` and `accounting.coa.manage`.
+- Added self-parent and descendant-cycle checks for hierarchy updates. No delete endpoint or default COA seed was added.
+- Verification: source changes committed to the feature branch. Automated tests, MariaDB migration, concurrency tests, CI and browser UAT have not yet been run.
