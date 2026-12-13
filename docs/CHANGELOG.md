@@ -681,3 +681,13 @@ All material repository changes are recorded here. This log does not replace the
 - Approval bands are configurable defaults: up to IDR 10m (one Finance Supervisor), above IDR 10m through IDR 100m (one Finance Manager), and above IDR 100m (Finance Manager then Finance Director). Maker self-approval is prohibited.
 - Audited existing workflow, COA, journal, cash/bank and Bank Transfer schema. Documented the required additive multi-branch approval-scope extension and missing Bank Transfer lifecycle fields/integrations before implementation.
 - Documentation/audit only; no schema or application behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+## [Unreleased] — CHG-FIN-022 Bank Transfer integration audit
+
+- Inspected the existing workflow submission/resolution contract, branch-access helpers, journal posting/reversal service, cash/bank account mappings, and Finance/workflow permission seeder.
+- Confirmed the workflow submission API currently scopes each approval request and approver resolution to one required branch. Bank Transfer must preserve both source and destination branch authorization without changing existing Sales/Purchase Order workflow behavior.
+- Confirmed `JournalPostingService` already owns draft journal posting validation, open-period/date checks, balanced base-currency validation, active-account checks and traceable reversal journal creation. Bank Transfer integration must reuse this service and add the missing transfer/journal/cash-bank/settlement orchestration atomically.
+- Confirmed generic Finance and workflow permissions exist, but no Bank Transfer-specific lifecycle permissions or verified provisioning of Finance Supervisor/Manager/Director approver roles was found in the inspected seeder.
+- Recorded the MariaDB 10.11 target versus SQLite example default and the need to validate nullable external-reference uniqueness against the deployment database engine.
+- Updated `docs/FINANCE_BANK_TRANSFER_POLICY.md` and `docs/DEVELOPMENT_REGISTRY.md` with the audit findings and implementation sequence.
+- Documentation/source audit only: no application schema, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
