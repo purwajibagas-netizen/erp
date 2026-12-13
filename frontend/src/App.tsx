@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import './App.css'
 import { api, API_BASE_URL } from './lib/api/client'
 import { NotificationCenter } from './features/notifications'
@@ -11,6 +11,8 @@ import { IdentityWorkspace } from './features/identity'
 import { SalesWorkspace } from './features/sales'
 import { PurchasingWorkspace } from './features/purchasing'
 import { InventoryWorkspace } from './features/inventory/InventoryWorkspace'
+import { erpMenu, type MenuItem } from './menu/menu'
+import { MenuPage } from './pages/MenuPage'
 
 type ApiUser = {
   id: number; name: string; email: string; roles: string[]; permissions: string[]
@@ -18,21 +20,30 @@ type ApiUser = {
 }
 const CURRENT_YEAR = new Date().getFullYear()
 
-const nav = [
-  { label: 'Ringkasan', icon: '▦', section: 'Umum' },
-  { label: 'Organisasi', icon: '⌂', section: 'Pengaturan' },
-  { label: 'Pengguna & Akses', icon: '♙', section: 'Pengaturan' },
-  { label: 'Master Data', icon: '▤', section: 'Data' },
-  { label: 'Persediaan', icon: '▥', section: 'Operasional' },
-  { label: 'Pembelian', icon: '⇩', section: 'Operasional' },
-  { label: 'Penjualan', icon: '⇧', section: 'Operasional' },
-  { label: 'Approval', icon: '✓', section: 'Operasional' },
-  { label: 'Keuangan', icon: '◎', section: 'Operasional' },
-]
 async function currentUser(): Promise<ApiUser | null> {
   try { const result = await api('/api/v1/auth/me'); return (result.data as { user: ApiUser }).user }
   catch (error) { if (error instanceof Error && error.message.includes('HTTP 401')) return null; throw error }
 }
+
+function findMenu(path: string, items: MenuItem[], parents: string[] = []): { item: MenuItem; parents: string[] } | null {
+  for (const item of items) {
+    if (item.path === path) return { item, parents }
+    if (item.children) {
+      const found = findMenu(path, item.children, [...parents, item.label])
+      if (found) return found
+    }
+  }
+  return null
+}
+
+function containsPath(item: MenuItem, path: string): boolean {
+  return item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))
+}
+
+function flattenLeaves(items: MenuItem[]): MenuItem[] {
+  return items.flatMap(item => item.children ? flattenLeaves(item.children) : [item])
+}
+
 function Login({ onLogin }: { onLogin: (user: ApiUser) => void }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
@@ -51,19 +62,69 @@ function Login({ onLogin }: { onLogin: (user: ApiUser) => void }) {
 function Brand() { return <a className="brand" href="/" aria-label="ERP Single Company"><span className="brand-mark">E</span><span className="brand-copy"><strong>ERP Single</strong><small>COMPANY PLATFORM</small></span></a> }
 
 function App() {
-  const [page,setPage]=useState('Ringkasan');const [user,setUser]=useState<ApiUser|null>(null)
+  const [path, setPath] = useState(() => window.location.pathname === '/' ? '/dashboard' : window.location.pathname)
+  const [expanded, setExpanded] = useState<string[]>([])
+  const [user,setUser]=useState<ApiUser|null>(null)
   const [checking,setChecking]=useState(true);const [sessionError,setSessionError]=useState('')
   const [loggingOut,setLoggingOut]=useState(false)
+
   useEffect(()=>{let active=true;currentUser().then(value=>{if(active)setUser(value)}).catch(e=>{if(active)setSessionError(e instanceof Error?e.message:'API tidak tersedia')}).finally(()=>{if(active)setChecking(false)});return()=>{active=false}},[])
-  async function logout(){setLoggingOut(true);try{await api('/api/v1/auth/logout',{method:'POST'})}finally{setUser(null);setPage('Ringkasan');setLoggingOut(false)}}
-  const sections=useMemo(()=>[...new Set(nav.map(item=>item.section))],[])
+  useEffect(() => {
+    const onPopState = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  const current = useMemo(() => findMenu(path, erpMenu), [path])
+  const activeItem = current?.item ?? { label: 'Dashboard', path: '/dashboard' }
+  const parentLabel = current?.parents.at(-1) ?? 'Beranda'
+  const allLeaves = useMemo(() => flattenLeaves(erpMenu), [])
+
+  function navigate(nextPath: string) {
+    if (window.location.pathname !== nextPath) window.history.pushState({}, '', nextPath)
+    setPath(nextPath)
+    const match = findMenu(nextPath, erpMenu)
+    if (match) setExpanded(previous => [...new Set([...previous, ...match.parents])])
+  }
+  function toggleGroup(label: string) {
+    setExpanded(previous => previous.includes(label) ? previous.filter(value => value !== label) : [...previous, label])
+  }
+  async function logout(){setLoggingOut(true);try{await api('/api/v1/auth/logout',{method:'POST'})}finally{setUser(null);navigate('/dashboard');setLoggingOut(false)}}
+
   if(checking)return <main className="auth-loading"><span className="loading-mark">E</span><p>Memeriksa sesi ERP...</p></main>
   if(!user)return sessionError?<main className="auth-loading"><h1>Koneksi API belum tersedia</h1><p>{sessionError}</p><button className="back-button" onClick={()=>location.reload()}>Coba lagi</button></main>:<Login onLogin={setUser}/>
-  const isOrg=page==='Organisasi'||page==='Master Data'||page==='Keuangan'
-  return <div className="app-shell"><aside className="sidebar"><Brand/><div className="workspace-label">WORKSPACE</div><nav aria-label="Navigasi utama">{sections.map(section=><div className="nav-section" key={section}><div className="nav-heading">{section}</div>{nav.filter(item=>item.section===section).map(item=><button className={page===item.label?'nav-item active':'nav-item'} key={item.label} onClick={()=>setPage(item.label)} type="button"><span className="nav-icon">{item.icon}</span>{item.label}</button>)}</div>)}</nav><div className="sidebar-footer"><span className="status-dot"/>Sesi terautentikasi<span className="version">v1</span></div></aside>
-    <main className="main-panel"><header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-separator">/</span><strong>{page}</strong></div><div className="user-context"><NotificationCenter canView={user.is_super_admin||user.permissions.includes('notifications.view')}/><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
-    <div className="page-content"><div className="page-heading"><div><div className="eyebrow">ERP SINGLE COMPANY</div><h1>{page}</h1><p>{page==='Ringkasan'?'Pusat kendali operasional perusahaan.':'Konfigurasi organisasi dan master data perusahaan.'}</p></div><span className="environment-badge">Lingkungan pengembangan</span></div>
-      {page==='Master Data'?<><MasterDataWorkspace user={user}/><CommercialMasterDataWorkspace user={user}/></>:page==='Penjualan'?<SalesWorkspace user={user}/>:page==='Persediaan'?<InventoryWorkspace user={user}/>:page==='Pembelian'?<PurchasingWorkspace user={user}/>:page==='Approval'?<ApprovalWorkspace user={user}/>:isOrg?<OrganizationWorkspace key={page} page={page} user={user}/>:page==='Pengguna & Akses'?<IdentityWorkspace user={user}/>:page==='Ringkasan'?<><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Fondasi ERP sedang disiapkan.</h2><p>Konfigurasi organisasi dan master data kini dapat dikelola melalui menu terkait. Modul transaksi akan diaktifkan mengikuti dependensi bisnis.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Area kerja</h2><p>Pilih modul untuk melanjutkan konfigurasi.</p></div></div><section className="module-grid">{nav.slice(1).map(item=><button className="module-card" key={item.label} onClick={()=>setPage(item.label)}><span className="module-icon">{item.icon}</span><span className="module-name">{item.label}</span><span className="module-status">{['Organisasi','Master Data','Keuangan'].includes(item.label)?'Konfigurasi tersedia':'Belum diimplementasikan'}</span><span className="module-arrow">↗</span></button>)}</section></>:<section className="empty-module"><span className="empty-icon">◫</span><h2>{page} belum tersedia</h2><p>Modul ini belum memiliki proses bisnis atau data produksi. Implementasi mengikuti urutan dependensi pada Development Registry.</p><button className="back-button" onClick={()=>setPage('Ringkasan')}>Kembali ke ringkasan</button></section>}
+
+  const renderMenu = (items: MenuItem[], depth = 0): ReactNode => items.map(item => {
+    const hasChildren = Boolean(item.children?.length)
+    const open = expanded.includes(item.label) || Boolean(item.children?.some(child => child.path === path))
+    const active = item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))
+    return <div className={`menu-node depth-${depth}`} key={item.path}>
+      <button type="button" className={`nav-item ${active ? 'active' : ''} ${hasChildren ? 'nav-parent' : ''}`} aria-expanded={hasChildren ? open : undefined}
+        onClick={() => hasChildren ? toggleGroup(item.label) : navigate(item.path)}>
+        <span className="nav-icon">{hasChildren ? (open ? '▾' : '▸') : '•'}</span><span className="nav-label">{item.label}</span>
+        {hasChildren && <span className="nav-chevron">{open ? '−' : '+'}</span>}
+      </button>
+      {hasChildren && open && <div className="nav-children">{renderMenu(item.children!, depth + 1)}</div>}
+    </div>
+  })
+
+  const renderPage = (): ReactNode => {
+    if (path === '/dashboard' || path === '/') return <><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Workspace ERP Single Company</h2><p>Pilih modul dan halaman dari navigasi untuk menjalankan pekerjaan operasional perusahaan.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Halaman yang tersedia</h2><p>Akses cepat ke halaman pada struktur menu ERP.</p></div></div><section className="module-grid">{allLeaves.slice(0, 9).map(item=><button className="module-card" key={item.path} onClick={()=>navigate(item.path)}><span className="module-icon">▤</span><span className="module-name">{item.label}</span><span className="module-status">Buka halaman</span><span className="module-arrow">↗</span></button>)}</section></>
+    if (path === '/master-data/categories' || path === '/master-data/brands' || path === '/master-data/measurement-units' || path === '/master-data/products/list' || path === '/master-data/products/create' || path === '/master-data/products/categories' || path === '/master-data/products/brands' || path === '/master-data/products/variants' || path === '/master-data/products/units' || path === '/master-data/products/unit-conversions' || path === '/master-data/products/batch-configuration') return <MenuPage item={activeItem} parent={parentLabel} implemented><MasterDataWorkspace key={path} user={user} showTabs={false} initialTab={({'/master-data/products/list':'products','/master-data/products/create':'products','/master-data/products/categories':'categories','/master-data/products/brands':'brands','/master-data/products/variants':'variants','/master-data/products/units':'units','/master-data/products/unit-conversions':'conversions','/master-data/products/batch-configuration':'batch','/master-data/categories':'categories','/master-data/brands':'brands','/master-data/measurement-units':'units'} as Record<string,'products'|'categories'|'brands'|'units'|'conversions'|'variants'|'barcodes'|'batch'>)[path] ?? 'products'}/></MenuPage>
+    if (path === '/sales/price-lists' || path === '/master-data/customers/list' || path === '/master-data/customers/groups' || path === '/master-data/customers/price-lists' || path === '/master-data/suppliers/list' || path === '/master-data/suppliers/groups' || path === '/master-data/suppliers/products') return <MenuPage item={activeItem} parent={parentLabel} implemented><CommercialMasterDataWorkspace key={path} user={user} showTabs={false} initialTab={({'/master-data/customers/list':'customers','/master-data/customers/groups':'customerGroups','/master-data/customers/price-lists':'priceLists','/master-data/suppliers/list':'suppliers','/master-data/suppliers/groups':'supplierGroups','/master-data/suppliers/products':'supplierProducts','/sales/price-lists':'priceLists'} as Record<string,'customerGroups'|'customers'|'supplierGroups'|'suppliers'|'supplierProducts'|'priceLists'>)[path] ?? 'customers'}/></MenuPage>
+    if (path === '/sales/orders' || path === '/sales/delivery-orders') return <MenuPage item={activeItem} parent={parentLabel} implemented><SalesWorkspace user={user}/></MenuPage>
+    if (path === '/purchasing/orders' || path === '/purchasing/goods-receipts') return <MenuPage item={activeItem} parent={parentLabel} implemented><PurchasingWorkspace user={user}/></MenuPage>
+    if (path.startsWith('/inventory/') || path === '/warehouse/locations') return <MenuPage item={activeItem} parent={parentLabel} implemented><InventoryWorkspace user={user}/></MenuPage>
+    if (path === '/settings/company-profile' || path === '/settings/branches' || path === '/settings/currencies' || path === '/warehouse/list') return <MenuPage item={activeItem} parent={parentLabel} implemented><OrganizationWorkspace key={path} page={path === '/settings/company-profile' ? 'Organisasi' : 'Pengaturan'} initialTab={({'/settings/company-profile':'profile','/settings/branches':'branches','/settings/currencies':'currencies','/warehouse/list':'warehouses'} as Record<string,string>)[path] ?? 'branches'} showTabs={false} user={user}/></MenuPage>
+    if (path === '/settings/users' || path === '/settings/roles' || path === '/settings/permissions') return <MenuPage item={activeItem} parent={parentLabel} implemented><IdentityWorkspace key={path} user={user} showTabs={false} initialTab={path === '/settings/roles' || path === '/settings/permissions' ? 'roles' : 'users'}/></MenuPage>
+    if (path === '/settings/approval-workflow') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApprovalWorkspace user={user} initialTab='definitions' showTabs={false}/></MenuPage>
+    return <MenuPage item={activeItem} parent={parentLabel}/>
+  }
+
+  return <div className="app-shell"><aside className="sidebar"><Brand/><div className="workspace-label">WORKSPACE</div><nav className="erp-navigation" aria-label="Navigasi utama">{renderMenu(erpMenu)}</nav><div className="sidebar-footer"><span className="status-dot"/>Sesi terautentikasi<span className="version">v1</span></div></aside>
+    <main className="main-panel"><header className="topbar"><div className="breadcrumb"><button type="button" className="breadcrumb-home" onClick={()=>navigate('/dashboard')}>Workspace</button><span className="crumb-separator">/</span><span>{parentLabel}</span><span className="crumb-separator">/</span><strong>{activeItem.label}</strong></div><div className="user-context"><NotificationCenter canView={user.is_super_admin||user.permissions.includes('notifications.view')}/><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
+    <div className="page-content"><div className="page-heading"><div><div className="eyebrow">{parentLabel.toUpperCase()}</div><h1>{activeItem.label}</h1><p>Halaman modul ERP Single Company.</p></div><span className="environment-badge">Lingkungan pengembangan</span></div>
+      {renderPage()}
       <footer className="page-footer"><span>ERP Single Company</span><span>Platform internal · {CURRENT_YEAR}</span></footer>
     </div></main></div>
 }

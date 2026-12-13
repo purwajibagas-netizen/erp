@@ -6,8 +6,8 @@ import { modules } from '../config/organizationModules'
 import { updateOrganizationProfile, saveOrganizationResource, createFinancialPeriod, organizationProfileFromResponse } from '../api/organizationApi'
 
 
-export function OrganizationWorkspace({ page, user }: { page: string; user: ApiUser }) {
-  const [tab,setTab]=useState(page==='Organisasi'?'profile':'branches')
+export function OrganizationWorkspace({ page, user, initialTab, showTabs=true }: { page: string; user: ApiUser; initialTab?: string; showTabs?: boolean }) {
+  const [tab,setTab]=useState(initialTab ?? (page==='Organisasi'?'profile':'branches'))
   const [profile,setProfile]=useState<Profile>({})
   const [rows,setRows]=useState<Row[]>([])
   const [branches,setBranches]=useState<Row[]>([])
@@ -82,7 +82,7 @@ export function OrganizationWorkspace({ page, user }: { page: string; user: ApiU
     return <input type={field.type??'text'} required={field.required} value={value} onChange={e=>setForm(v=>({...v,[field.key]:e.target.value}))}/>
   }
   return <section className="workspace-card">
-    <div className="workspace-tabs" role="tablist">{visibleTabs.map(([key,label])=><button key={key} className={tab===key?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(key);setPageNumber(1);cancelEdit();setError('')}} type="button">{label}</button>)}</div>
+    {showTabs&&<div className="workspace-tabs" role="tablist">{visibleTabs.map(([key,label])=><button key={key} className={tab===key?'workspace-tab selected':'workspace-tab'} onClick={()=>{setTab(key);setPageNumber(1);cancelEdit();setError('')}} type="button">{label}</button>)}</div>}
     <div className="workspace-toolbar"><div><h2>{tab==='profile'?'Profil perusahaan':config?.title??'Periode buku'}</h2><p>Data ditampilkan dari API sesuai hak akses akun.</p></div><button className="secondary-button" onClick={()=>void load()} type="button">Muat ulang</button></div>
     {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
     {tab==='profile'&&<form className="data-form" onSubmit={save}>{profileFields.map(field=><label key={field.key}>{field.label}<input type={field.type??'text'} required={field.required} value={String(profile[field.key]??'')} onChange={e=>setProfile(v=>({...v,[field.key]:e.target.value}))} disabled={!canManage}/></label>)}<label>Mata uang dasar<select value={String(profile.base_currency_id??'')} onChange={e=>setProfile(v=>({...v,base_currency_id:e.target.value?Number(e.target.value):null}))} disabled={!canManage}><option value="">Belum ditentukan</option>{currencies.map(currency=><option key={String(currency.id)} value={String(currency.id)}>{String(currency.code)} — {String(currency.name)}</option>)}</select></label>{canManage&&<button className="primary-button" disabled={busy}>{busy?'Menyimpan...':'Simpan profil'}</button>}<p className="field-hint">Mata uang dasar tetap opsional sampai DEC-002 diputuskan.</p></form>}
