@@ -704,3 +704,12 @@ All material repository changes are recorded here. This log does not replace the
 - No branch synchronization, rebase, merge or PR merge was performed. This connector session has no safe branch-merge/rebase operation and no local working tree to resolve conflicts or run tests.
 - Required next gate: synchronize from current `main` in a local Git working tree, resolve the three shared documentation files while preserving both sides' entries, review frontend/bootstrap changes against branch backend work, then run the complete CI matrix on the resulting HEAD.
 - No production code, schema, API contract or business rule was changed by this audit.
+
+
+### CHG-ERP-003 — PR review and current CI evidence refresh
+
+- Rechecked PR #10 metadata, changed-file list, review submissions and inline review threads. PR remains open, unmerged and reported non-mergeable; no review submissions or inline threads were returned.
+- Rechecked GitHub Actions workflow runs and combined commit status for the current PR head `620326f80339f075cc76f2aff35bb170f710cfed0b6ffd11344d29f42c3d9c59`: no workflow runs and no status entries were returned.
+- Also checked current `main` head `5bfe6980ca0176ce7f44b532e28f69e66ec893edb118318c74192b84eea08bdc`: no workflow runs and no status entries were returned. Previously recorded successful runs on older commits do not verify either current head.
+- Reviewed the FinancialYearController patch: financial-year overlap checks are serialized through the seeded `organization_date_range_locks.financial_years` row; period-code and period-overlap checks serialize on the parent financial-year row. Runtime lock behavior and migration correctness remain unverified until MariaDB tests execute.
+- No review feedback, CI success, runtime verification, branch synchronization or merge is claimed. No production behavior or business policy changed in this audit.
