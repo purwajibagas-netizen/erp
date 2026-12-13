@@ -661,3 +661,10 @@ All material repository changes are recorded here. This log does not replace the
 - Rejected non-IDR Bank Transfer draft creation while FX policy remains unresolved, consistent with the existing IDR-only cash/bank transaction and receipt/payment draft boundaries.
 - Added regression coverage asserting a non-IDR transfer is not persisted.
 - Transfer posting, fee accounting, journal generation and balance movement remain out of scope. Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
+
+## [Unreleased] — CHG-FIN-019 Bank Transfer audit and fee visibility
+
+- Completed a source audit of Bank Transfer creation, account locking, branch authorization, IDR draft boundary, unique transfer number and existing request idempotency.
+- Finance workspace now shows the persisted transfer fee and clarifies that fee accounting, posting, journal generation and balance movement are not implemented.
+- Cross-branch policy, fee expense mapping, posting/reversal semantics and business-level duplicate detection remain unresolved; no assumptions were added.
+- Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
