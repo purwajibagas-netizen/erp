@@ -127,6 +127,7 @@ class FinanceCashBankController extends Controller
             $to = $accounts[$data['to_account_id']];
             abort_unless($from->is_active && $to->is_active, 422, 'Kedua akun harus aktif.');
             abort_unless((int) $from->currency_id === (int) $to->currency_id && (int) $from->currency_id === (int) $data['currency_id'], 422, 'Transfer harus menggunakan mata uang yang sama pada kedua akun.');
+            abort_unless(\\App\\Models\\Currency::query()->whereKey($data['currency_id'])->value('code') === 'IDR', 422, 'Transfer mata uang non-IDR ditahan sampai kebijakan kurs disahkan.');
             foreach ([$from, $to] as $account) {
                 abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
             }
