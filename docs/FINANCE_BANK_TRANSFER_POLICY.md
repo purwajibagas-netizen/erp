@@ -116,7 +116,7 @@ The following items block final implementation:
 3. Approve the amount thresholds, approver roles, serial/parallel routing, and self-approval rule.
 4. Confirm when the transfer is considered posted/settled and whether Bank Transfer in Transit is required for all transfers, only interbank transfers, or selected cases.
 5. Approve the journal mapping, posting period behavior, reversal authority and correction process after external funds movement.
-6. Approve external bank-reference uniqueness scope and duplicate-warning matching window/override authority.
+6. Approve duplicate-warning matching criteria and override authority; the implementation decision in CHG-FIN-025 uses an audited override rather than a hard unique external-reference constraint.
 
 ## 5. Implementation gates
 
@@ -152,7 +152,7 @@ Bank Transfer submission/approval is implemented through the existing workflow e
   - Maker self-approval is prohibited for Bank Transfer.
 - Bank Transfer in Transit: required for transfers whose settlement/receipt is not yet confirmed; direct settlement may be used only where the operating process confirms an immediate internal book transfer. Transit account must be a configured COA mapping.
 - Posting and reversal: explicit, idempotent posting; open-period validation; balanced journal; immutable posted source; reversal via a traceable reversing journal. Reversal after actual bank movement must also account for the real-world recovery/compensating movement.
-- Duplicate controls: retain request idempotency and unique internal transfer number; optional external bank reference is unique within the source bank account scope; likely duplicates are warnings based on source/destination account, transfer date, currency, principal amount, fee and external reference where present. Similarity is not an unconditional unique constraint; overrides are audited.
+- Duplicate controls (later implementation decision CHG-FIN-025): retain request idempotency and unique internal transfer number; external bank reference is a source-account-scoped warning signal and may repeat only through the explicit authorized override path with reason and audit. Similarity is not an unconditional unique constraint.
 - FX remains excluded: IDR-only remains in force until the separate FX policy is approved.
 
 ## 8. Technical implementation constraints discovered during schema audit
@@ -183,7 +183,7 @@ Source inspection of the current branch confirms the following implementation co
 ### 9.1 Database and migration compatibility
 - The master architecture and Development Registry identify MariaDB 10.11 as the target database; the backend example environment defaults to SQLite for local development.
 - Laravel database configuration also defines MySQL, MariaDB, PostgreSQL and SQL Server connections. Their presence in configuration is not evidence that the Bank Transfer migrations have been validated on all four engines.
-- Any nullable external-reference uniqueness rule must be implemented and verified against the actual supported deployment engine. Do not claim cross-engine compatibility from the configuration file alone.
+- CHG-FIN-025 removes the external-reference unique index through an additive migration. The migration still requires execution/verification against the MariaDB 10.11 target; do not infer compatibility from configuration alone.
 
 ### 9.2 Existing workflow contract
 - `WorkflowController::submit` currently accepts one required `branch_id`, validates access to that branch, filters workflow steps against that single branch, and resolves role approvers within that branch context.
