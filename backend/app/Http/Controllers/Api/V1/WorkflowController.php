@@ -208,7 +208,7 @@ class WorkflowController extends Controller
 
             $resolved = [];
             foreach ($configuredSteps as $step) {
-                $users = $this->resolveApprovers($step, $branchIds);
+                $users = $this->resolveApprovers($step, (int) $data['branch_id']);
                 if ($users->isEmpty()) {
                     if ($step->is_required) {
                         throw ValidationException::withMessages(['workflow' => "Approver untuk step {$step->step_no} tidak ditemukan dalam scope cabang."]);
@@ -514,7 +514,7 @@ class WorkflowController extends Controller
         return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
-    private function bankTransferHash(BankTransfer $transfer): string\n    {\n        return hash('sha256', json_encode([\n            'document_type' => 'bank_transfer',\n            'id' => (int) $transfer->id,\n            'transfer_no' => $transfer->transfer_no,\n            'from_account_id' => (int) $transfer->from_account_id,\n            'to_account_id' => (int) $transfer->to_account_id,\n            'from_branch_id' => (int) $transfer->fromAccount->branch_id,\n            'to_branch_id' => (int) $transfer->toAccount->branch_id,\n            'transfer_date' => $transfer->transfer_date?->format('Y-m-d'),\n            'currency_id' => (int) $transfer->currency_id,\n            'amount' => (string) $transfer->getRawOriginal('amount'),\n            'fee_amount' => (string) $transfer->getRawOriginal('fee_amount'),\n            'external_bank_reference' => $transfer->external_bank_reference,\n        ], JSON_THROW_ON_ERROR));\n    }\n\n    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|BankTransfer|null $source, string $status): void
+    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|null $source, string $status): void
     {
         if (! $source) {
             return;
