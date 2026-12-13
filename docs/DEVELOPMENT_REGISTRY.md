@@ -715,3 +715,16 @@ Every source submodule above must eventually be split into independently traceab
 - Added feature tests covering search by account name and account code, plus rejection of search input longer than 100 characters.
 - No schema, account classification vocabulary, journal behavior, or accounting policy was changed.
 - Test prepared but **not executed**. Frontend lint/build and browser/API integration were not run; no GitHub Actions workflow was triggered.
+
+
+## CHG-FIN-AUDIT-001 — Finance lifecycle input trust boundary
+
+- Initial change-impact audit of `FinanceCashBankController` identified that create endpoints currently accept caller-supplied lifecycle/accounting fields:
+  - Cash/bank transaction: `status`, `base_amount`, and `journal_entry_id`.
+  - Bank transfer: `status`.
+  - Bank reconciliation: `status`.
+- The current API persists these fields from the validated request. This means the caller can request lifecycle values and supply base-currency amounts or journal references without a backend posting command proving those values.
+- This is a security and accounting-integrity finding, not a claim that a specific posted status is currently accepted by a database constraint; allowed status values and schema constraints still require a full migration/model/UI audit.
+- Do not patch by guessing a status enum or setting a default base amount. DEC-002 (company base currency), FX policy, posting lifecycle and automatic account mapping must be resolved/design-confirmed before implementing financial posting.
+- Required follow-up: inspect Finance UI payloads, receipt/payment models and migrations; define draft-only create contracts; implement authorized posting commands with transaction locks, journal generation, ledger movement, outbox and idempotency; add regression tests for prohibited caller-controlled fields and lifecycle transitions.
+- Verification: source-code inspection only. No tests, builds, GitHub Actions or runtime checks were run.
