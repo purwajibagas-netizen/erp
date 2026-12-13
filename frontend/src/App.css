@@ -175,3 +175,9 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .product-form-section-fields>label{min-width:0;display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650;color:#34495e}
 .product-page-form .data-form-actions{grid-column:1/-1}
 @media(max-width:760px){.product-form-section{padding:14px}.product-form-section-fields{grid-template-columns:1fr}}
+
+/* Master-data loading feedback */
+.loading-note{display:flex;align-items:center;gap:9px;color:#60758a;padding:13px 2px}
+.loading-spinner{width:13px;height:13px;border:2px solid #dce7ef;border-top-color:#245b83;border-radius:50%;display:inline-block;animation:master-data-spin .7s linear infinite}
+@keyframes master-data-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.loading-spinner{animation:none}}
