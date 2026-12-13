@@ -78,6 +78,17 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // Strict mode tanpa NO_ZERO_DATE/NO_ZERO_IN_DATE: MariaDB 10.4 (XAMPP lokal)
+            // memberi default implisit zero-date pada kolom TIMESTAMP NOT NULL non-pertama
+            // sehingga migrasi idempotency_keys gagal (error 1067) dengan mode bawaan.
+            // Baseline CI MariaDB 10.11 tidak menghasilkan zero-date implisit; mode ini
+            // tetap menjaga STRICT_TRANS_TABLES + ONLY_FULL_GROUP_BY.
+            'modes' => [
+                'ONLY_FULL_GROUP_BY',
+                'STRICT_TRANS_TABLES',
+                'ERROR_FOR_DIVISION_BY_ZERO',
+                'NO_ENGINE_SUBSTITUTION',
+            ],
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),

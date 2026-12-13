@@ -6,7 +6,9 @@
 
         <title>{{ config('app.name', 'Laravel') }}</title>
 
-        @fonts
+        @if (method_exists(app('Illuminate\Foundation\Vite'), 'fonts'))
+            {!! app('Illuminate\Foundation\Vite')->fonts() !!}
+        @endif
 
         <!-- Styles / Scripts -->
         @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))

@@ -133,6 +133,12 @@ class DocumentNumberServiceTest extends TestCase
         $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
         $this->createSequence('journal', $financialYear->id);
 
+        // RefreshDatabase wraps every test in an open transaction, so the
+        // no-transaction context cannot be reached naturally in this suite.
+        // Simulate the connection transaction level instead of opening a real
+        // non-transactional connection against the shared test database.
+        DB::shouldReceive('transactionLevel')->once()->andReturn(0);
+
         $this->expectException(\RuntimeException::class);
         app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'));
     }
@@ -171,5 +177,4 @@ class DocumentNumberServiceTest extends TestCase
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
         );
     }
-
 }
