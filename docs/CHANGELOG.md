@@ -534,3 +534,8 @@ All material repository changes are recorded here. This log does not replace the
 - This closes the database uniqueness gap for global (NULL branch) sequences and prevents duplicate null-FY legacy scopes; it does not assign legacy rows to a financial year.
 - Added a feature test asserting that the database rejects a duplicate global sequence within the same financial year.
 - Cross-database execution on SQLite and MariaDB 10.11 is still pending because the current GitHub Actions jobs are failing before any steps start. No test pass is claimed.
+
+
+### CHG-CORE-SEQ-004 — Expand numbering fallback and ambiguity regression coverage
+- Added feature tests confirming that a global sequence is selected when a branch-specific sequence is absent, and that overlapping financial-year date ranges are rejected as ambiguous.
+- Tests are authored only; execution remains blocked by GitHub Actions jobs failing before steps initialize. No test pass is claimed.
