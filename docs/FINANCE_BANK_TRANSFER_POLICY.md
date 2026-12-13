@@ -136,3 +136,42 @@ After approval, implement in controlled increments:
 The current implementation creates an IDR-only Bank Transfer draft, locks and validates both accounts, checks branch access, enforces unique internal transfer number, and uses the existing idempotency middleware. The Finance UI displays the stored fee.
 
 It does not yet implement Bank Transfer submission/approval, posting, journal generation, balance movement, transfer-in-transit accounting, reversal, external bank reference, or business duplicate detection. Do not infer these capabilities from the draft header.
+
+## 7. Approval record — business owner confirmation
+
+- Decision status: **APPROVED BY USER / PROJECT OWNER**.
+- Confirmation recorded: 2026-12-13 (conversation approval).
+- Approved policy baseline: all six decisions in sections 2.1–2.5 and the six decision areas in section 4 are accepted as the design baseline, subject to the configurable and conditional rules below.
+- Cross-branch transfers: allowed only within the same company/legal entity, subject to access to both branches.
+- Transfer fee: borne by source account and posted separately to configurable bank-administration expense mapping.
+- Approval thresholds: initial configurable bands are:
+  - Up to and including IDR 10,000,000: one authorized Finance Supervisor approver.
+  - Above IDR 10,000,000 through IDR 100,000,000: one authorized Finance Manager approver.
+  - Above IDR 100,000,000: two distinct approvals, Finance Manager followed by Finance Director.
+  - Workflow configuration may impose stricter routing for configured risk conditions. The monetary bands and role assignments are defaults in the approved design, not hardcoded application constants.
+  - Maker self-approval is prohibited for Bank Transfer.
+- Bank Transfer in Transit: required for transfers whose settlement/receipt is not yet confirmed; direct settlement may be used only where the operating process confirms an immediate internal book transfer. Transit account must be a configured COA mapping.
+- Posting and reversal: explicit, idempotent posting; open-period validation; balanced journal; immutable posted source; reversal via a traceable reversing journal. Reversal after actual bank movement must also account for the real-world recovery/compensating movement.
+- Duplicate controls: retain request idempotency and unique internal transfer number; optional external bank reference is unique within the source bank account scope; likely duplicates are warnings based on source/destination account, transfer date, currency, principal amount, fee and external reference where present. Similarity is not an unconditional unique constraint; overrides are audited.
+- FX remains excluded: IDR-only remains in force until the separate FX policy is approved.
+
+## 8. Technical implementation constraints discovered during schema audit
+
+Existing foundations:
+- `workflow_definitions`, `workflow_versions`, `workflow_steps`, `approval_requests`, `approval_request_steps`, and append-only `approval_actions` already exist. Approval requests retain workflow version and document hash; request steps retain resolved approver assignments.
+- `chart_of_accounts`, `journal_entries`, `journal_lines`, `journal_source_links`, and `journal_reversals` already exist. Journal source links have a uniqueness constraint; original journal reversal is unique.
+- `cash_bank_accounts` already links each account to a branch (nullable) and a GL account.
+- `bank_transfers` currently contains transfer number, source/destination account, date, currency, amount, fee, status and timestamps. It does not yet contain external bank reference, approval linkage, settlement timestamps/status, posting journal reference, reversal reference, or configured fee/transit mapping.
+
+Important integration gap:
+- `approval_requests.branch_id` is currently required and singular. Approved cross-branch Bank Transfer needs authorization and approval scope to include both source and destination branches. Do not silently treat source branch as the only scope. Design an additive scope extension or an explicit multi-branch approval context before connecting Bank Transfer to the existing approval engine.
+- Workflow steps support amount bands, role/user approvers, branch and currency filters. The approved monetary bands can therefore be configuration, but exact branch matching semantics for two-branch transfers must be designed and tested.
+- Existing cash/bank account `gl_account_id` provides the bank GL mapping. No approved fee-expense or transfer-in-transit mapping is established by the inspected schema; these must be configured and validated before posting is enabled.
+- Journal tables support source traceability and reversal linkage, but the Bank Transfer-to-journal command, bank ledger effects, settlement state transitions, and reversal orchestration do not yet exist.
+- The current Bank Transfer schema has no external bank reference. Its uniqueness scope is approved as source-account scoped; implementation must add a nullable reference and an appropriate scoped unique constraint only after confirming database handling of nullable unique values for the project's supported database engines.
+- Duplicate warning logic is not a hard unique constraint over date/amount/account combinations. It must run under a defined query scope and require an audited override.
+
+Implementation gate:
+- First implement additive schema and approval-scope integration, plus configurable account mappings and explicit lifecycle contract.
+- Then implement submission/approval, posting/settlement, reversal, and duplicate warning in separate reviewable increments.
+- Do not expose posting until all required COA mappings and workflow configuration are present and valid.
