@@ -464,7 +464,7 @@ Start with verification, not a broad rewrite:
 This sequence is a recommendation based on the current registry and dependency plan, not a claim that these work items have been completed. Update status only from current evidence.
 
 
-## 5. Documentation baseline controls — 2026-12-14
+## 11. Documentation baseline controls — 2026-12-14
 
 - The received Master ERP filename includes `v1_2`, but its title page states Version 1.0 and Draft status. Until owner approval, record its internal version as 1.0 and keep the filename discrepancy open.
 - The UI/UX Guide title page states Version 1.0 and explicitly describes a recommendation baseline, not implementation acceptance.
