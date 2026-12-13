@@ -36,7 +36,11 @@ function findMenu(path: string, items: MenuItem[], parents: string[] = []): { it
   return null
 }
 
-function containsPath(item: MenuItem, path: string): boolean {\n  return item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))\n}\n\nfunction flattenLeaves(items: MenuItem[]): MenuItem[] {
+function containsPath(item: MenuItem, path: string): boolean {
+  return item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))
+}
+
+function flattenLeaves(items: MenuItem[]): MenuItem[] {
   return items.flatMap(item => item.children ? flattenLeaves(item.children) : [item])
 }
 
