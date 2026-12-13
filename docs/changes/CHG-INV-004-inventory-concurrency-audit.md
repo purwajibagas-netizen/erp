@@ -90,3 +90,24 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 - Acceptance: exactly one worker posts and one receives a domain validation rejection; PO line received quantity is 7, PO status is `partially_received`, and exactly one Goods Receipt, Goods Receipt item, stock ledger row, outbox event, and stock balance effect are committed.
 - The controller is invoked directly inside independent Laravel processes with an authenticated actor. This exercises controller authorization and transaction/locking logic, but bypasses HTTP routing, middleware stack, and IdempotencyMiddleware. The independent concurrent HTTP/middleware test remains outstanding.
 - SQLite skips this MariaDB-specific process test; MariaDB 10.11 CI is the authoritative execution environment.
+
+
+
+## Follow-up — additional Inventory concurrency regression tests (2026-12-14)
+
+### Stock Transfer receipt
+- Added `MariaDbStockTransferReceiptConcurrencyTest` on branch `rebuild/erp-end-to-end`.
+- The fixture creates and dispatches a transfer, then starts two independent Laravel workers invoking the actual `StockTransferController::receive` concurrently.
+- Acceptance assertions: exactly one worker receives successfully; the competing worker is rejected; transfer status is `received`; source in-transit is zero; destination on-hand reflects one receipt; dispatch + receipt produce exactly two ledger rows, two transfer legs and two outbox messages.
+- This is controller-level concurrency in independent application processes. It does not exercise HTTP routing or IdempotencyMiddleware.
+
+### Reservation release versus fulfillment
+- Added `MariaDbStockReservationReleaseFulfillmentConcurrencyTest`.
+- The fixture creates a 5-unit reservation and a draft Delivery Order allocating 3 units. Two independent Laravel workers race a 2-unit reservation release against posting the 3-unit Delivery Order.
+- Both operations are expected to commit because the quantities are disjoint and the release leaves exactly the draft allocation available. Final assertions require 3 fulfilled + 2 released, zero reserved balance, on-hand 2, Sales Order delivered 3/reserved 0, one ledger movement and two outbox events (Sales Order creation + Delivery Order posting).
+- The final reservation status follows the existing service/controller rule and is `released` when all units are settled and any units were released.
+
+### Verification boundary
+- Both test files are committed to `rebuild/erp-end-to-end`.
+- Neither test has yet been executed in this session. MariaDB 10.11 runtime, PHP syntax checks, CI and failure-log review are still required.
+- Multi-transfer/partial-receipt/reversal reconciliation coverage remains an open item. No production code, schema, API contract or inventory business rule was modified.
