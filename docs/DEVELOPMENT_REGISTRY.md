@@ -459,3 +459,11 @@ Every source submodule above must eventually be split into independently traceab
 - Updated the global frontend content header so it is rendered only on the Dashboard route. Feature/menu pages continue to use the page header provided by `MenuPage`, avoiding two competing titles and duplicate descriptions on the same screen.
 - Scope is presentation-only: no route, API contract, permission, field, or business workflow changed.
 - Status: IMPLEMENTED; CI verification for this commit is pending.
+
+
+### CHG-UI-002 — Form pattern and SweetAlert2 pilot
+- Added SweetAlert2 as a frontend dependency and a shared alert utility for success, error, confirmation, and toast feedback.
+- Applied the first interaction pilot to Product > Brand: the two-field create form is opened from an explicit action in a compact modal; save success and failure are surfaced through SweetAlert2. The list/table remains on the page.
+- Existing endpoint, payload fields, permission checks, and backend validation path are unchanged.
+- Scope is intentionally limited to Brand. Other simple forms and complex multi-section forms are not yet migrated; classify and migrate them incrementally after this pilot is reviewed.
+- Verification: implementation committed to main; build/CI result must be checked before marking tested.
