@@ -254,6 +254,16 @@ class WorkflowController extends Controller
             if ($resolved === []) {
                 throw ValidationException::withMessages(['workflow' => 'Tidak ada approval step yang cocok dengan cabang, nominal, dan mata uang dokumen.']);
             }
+            if ($source instanceof BankTransfer) {
+                $assigneeKeys = array_map(
+                    fn (array $row): string => $row['step_no'].':'.$row['approver_user_id'],
+                    $resolved
+                );
+                $assigneeUsers = array_column($resolved, 'approver_user_id');
+                if (count($assigneeUsers) !== count(array_unique($assigneeUsers))) {
+                    throw ValidationException::withMessages(['workflow' => 'Bank Transfer memerlukan approver berbeda untuk setiap step approval.']);
+                }
+            }
 
             $approval = ApprovalRequest::query()->create([
                 'document_type' => $data['document_type'],
@@ -581,6 +591,10 @@ class WorkflowController extends Controller
             'to_account_id' => (int) $transfer->to_account_id,
             'from_branch_id' => (int) $transfer->fromAccount->branch_id,
             'to_branch_id' => (int) $transfer->toAccount->branch_id,
+            'from_account_currency_id' => (int) $transfer->fromAccount->currency_id,
+            'to_account_currency_id' => (int) $transfer->toAccount->currency_id,
+            'from_account_active' => (bool) $transfer->fromAccount->is_active,
+            'to_account_active' => (bool) $transfer->toAccount->is_active,
             'transfer_date' => $transfer->transfer_date?->format('Y-m-d'),
             'currency_id' => (int) $transfer->currency_id,
             'amount' => (string) $transfer->getRawOriginal('amount'),
