@@ -4,6 +4,8 @@
 - References: Dokumen Induk ERP Single Company v1.2, section 8.3 Master Data and product/product_variants/product_barcodes schema; Pedoman Design UI/UX Frontend ERP Single Company v1.0, sections 3, 8–10, 13–15.
 - Scope: correct the Product > Tambah Produk route so it renders a dedicated page, and make product + multiple stock variants a single atomic API operation.
 - No product fields, table definitions, or permission codes are intentionally changed by this change.
+- Source/schema discrepancy retained for a separate approved change: the Master ERP Document's detailed `product_variants.variant_name` column says VARCHAR(190), while the current migration uses VARCHAR(150). The current UI/API stay within the existing migration limit; no schema alteration is made here.
+- The source also lists a nullable barcode on the variant definition and a separate `product_barcodes` entity. The current implementation keeps barcode persistence in `product_barcodes`; it does not duplicate barcode data into `product_variants`.
 
 ## Findings addressed
 - The dedicated page previously depended on the legacy product-form visibility state used by the modal/overlay. The page now renders its form from the route mode, independent of modal state.
@@ -23,5 +25,7 @@
 ## Verification plan and status
 - Added backend feature coverage for one product with multiple variants in a single request.
 - Added backend regression coverage proving duplicate variant SKUs reject the request before a product or partial variants are created.
-- Pending: execute targeted Laravel tests, complete frontend lint and TypeScript/Vite production build, inspect GitHub Actions, and perform browser UAT on desktop/tablet/mobile.
+- GitHub Actions run `49148550504` passed all three jobs after correcting the test to avoid assuming database relation order: Laravel tests (SQLite), Laravel tests (MariaDB 10.11), and React TypeScript checks (lint + production build).
+- Later route-shell and loading/retry refinements are on newer commits; their latest CI run remains pending.
+- Browser UAT on desktop/tablet/mobile remains pending.
 - Do not mark this change COMPLETED until those checks have evidence. Browser rendering cannot be verified through repository source inspection alone.
