@@ -668,3 +668,9 @@ All material repository changes are recorded here. This log does not replace the
 - Finance workspace now shows the persisted transfer fee and clarifies that fee accounting, posting, journal generation and balance movement are not implemented.
 - Cross-branch policy, fee expense mapping, posting/reversal semantics and business-level duplicate detection remain unresolved; no assumptions were added.
 - Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
+
+## [Unreleased] — CHG-FIN-020 Proposed Bank Transfer policy
+
+- Added `docs/FINANCE_BANK_TRANSFER_POLICY.md` documenting proposed rules for cross-branch transfers, source-account fee expense, configurable approval/SoD, posting/journal/reversal, conditional transfer-in-transit, and duplicate prevention.
+- Clearly separated source requirements from proposed business decisions and listed the owner confirmations required before implementation.
+- Documentation only: no schema, API, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
