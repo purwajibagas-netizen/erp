@@ -18,32 +18,43 @@ class ChartOfAccountController extends Controller
     {
         Gate::authorize('accounting.coa.view');
 
+        $filters = $request->validate([
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'account_type' => ['sometimes', 'nullable', Rule::in(self::ACCOUNT_TYPES)],
+            'is_active' => ['sometimes', 'boolean'],
+            'parent_id' => ['sometimes', 'nullable', 'integer', 'exists:chart_of_accounts,id'],
+            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
         $query = ChartOfAccount::query()
             ->with(['parent:id,account_code,account_name'])
             ->withCount('children')
             ->orderBy('account_code');
 
-        if ($request->filled('search')) {
-            $search = trim((string) $request->query('search'));
+        if (! empty($filters['search'])) {
+            $search = trim($filters['search']);
             $query->where(function ($builder) use ($search): void {
                 $builder->where('account_code', 'like', "%{$search}%")
                     ->orWhere('account_name', 'like', "%{$search}%");
             });
         }
 
-        if ($request->filled('account_type')) {
-            $query->where('account_type', $request->query('account_type'));
+        if (! empty($filters['account_type'])) {
+            $query->where('account_type', $filters['account_type']);
         }
 
-        if ($request->has('is_active')) {
-            $query->where('is_active', filter_var($request->query('is_active'), FILTER_VALIDATE_BOOLEAN));
+        if (array_key_exists('is_active', $filters)) {
+            $query->where('is_active', $filters['is_active']);
         }
 
-        if ($request->has('parent_id')) {
-            $query->where('parent_id', $request->query('parent_id'));
+        if (array_key_exists('parent_id', $filters)) {
+            $filters['parent_id'] === null
+                ? $query->whereNull('parent_id')
+                : $query->where('parent_id', $filters['parent_id']);
         }
 
-        $accounts = $query->paginate(min(max((int) $request->query('per_page', 50), 1), 100));
+        $accounts = $query->paginate($filters['per_page'] ?? 50);
 
         return $this->success($accounts->items(), [
             'current_page' => $accounts->currentPage(),
