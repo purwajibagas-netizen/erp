@@ -173,7 +173,7 @@ class OrganizationApiTest extends TestCase
             'end_date' => '2028-05-31',
         ])->assertUnprocessable()->assertJsonValidationErrors('start_date');
 
-        $yearId = \\App\\Models\\FinancialYear::query()->where('name', 'FY 2027')->value('id');
+        $yearId = \App\Models\FinancialYear::query()->where('name', 'FY 2027')->value('id');
 
         $this->postJson("/api/v1/organization/financial-years/{$yearId}/periods", [
             'period_code' => '2027-01',
