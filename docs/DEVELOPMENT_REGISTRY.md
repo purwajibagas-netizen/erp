@@ -867,8 +867,8 @@ Every source submodule above must eventually be split into independently traceab
 |---|---|---|
 | `2026_12_13_110000_allow_audited_bank_transfer_external_reference_duplicates.php` | Additive migration removes the external-reference unique index; rollback recreates it | Original CHG-FIN-023 migration remains unchanged; rollback can fail if repeated references have been stored |
 | `FinanceCashBankController::storeTransfer` | Searches same-source candidates by exact transfer signature OR matching external reference; returns HTTP 409 warning unless override is requested | Transfer remains draft; no posting/settlement semantics added |
-| `BankTransferDuplicateOverrideAudit` and migration | Stores actor, candidate IDs, matched criteria, reason and timestamp; Eloquent update/delete operations are rejected | Append-only enforced at application model layer, not against privileged direct SQL |
-| Permission seeder | Adds `finance.bank-transfers.duplicate.override` | No Finance role assignment or user provisioning is assumed |
+| `BankTransferDuplicateOverrideAudit` and migration | Corrected namespace declarations and wired actor, candidate IDs, matched criteria, reason and timestamp into the transactional create flow | Eloquent update/delete operations are rejected; privileged direct SQL remains outside the application immutability boundary |
+| Permission seeder | Confirms the dedicated `finance.bank-transfers.duplicate.override` permission is present and used by the controller | No Finance role assignment or user provisioning is assumed |
 | `BankTransfer` model | Exposes duplicate override audit relation and removes duplicate fillable declaration | No lifecycle behavior added |
 | Feature/schema tests | Covers warning, authorized override/audit, permission denial and repeatable external reference | Tests are authored but not executed |
 
