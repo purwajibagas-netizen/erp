@@ -111,3 +111,13 @@ The current middleware also responds with HTTP 409 while an identical key is sti
 - Both test files are committed to `rebuild/erp-end-to-end`.
 - Neither test has yet been executed in this session. MariaDB 10.11 runtime, PHP syntax checks, CI and failure-log review are still required.
 - Multi-transfer/partial-receipt/reversal reconciliation coverage remains an open item. No production code, schema, API contract or inventory business rule was modified.
+
+
+### Multi-transfer reconciliation coverage
+- Added `InventoryReconciliationMultipleTransfersTest`: two separate transfers share a source stock dimension; both dispatch, one is fully received and one remains in transit. The test introduces a controlled one-unit discrepancy in the source in-transit balance and verifies the reconciliation query derives four units in transit from the transfer ledger rows.
+- The fixture also asserts source on-hand and ledger quantities remain aligned, isolating the intended in-transit discrepancy.
+
+### Partial receipt and reversal scope boundary
+- Current route/controller inspection found only transfer draft creation, dispatch and full receipt. The receive endpoint has no per-line quantity input and there is no transfer reversal/cancellation endpoint.
+- Therefore partial-receipt and reversal reconciliation tests cannot yet represent supported application flows. Do not fabricate lifecycle behavior in tests. Define and approve the partial receipt/reversal state model and API contract before adding these scenarios.
+- No application runtime code or schema changed in this follow-up.
