@@ -165,7 +165,7 @@ class DocumentNumberServiceTest extends TestCase
         $this->createFinancialYear('FY2026-A', '2026-01-01', '2026-12-31');
         $this->createFinancialYear('FY2026-B', '2026-07-01', '2027-06-30');
 
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
 
         DB::transaction(
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
