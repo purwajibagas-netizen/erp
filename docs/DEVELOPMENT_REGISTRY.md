@@ -550,3 +550,12 @@ A follow-up repository inspection found existing feature and MariaDB concurrency
 - No independent-worker test found for competing Goods Receipt requests using distinct idempotency keys beyond the existing PO quantity contention scenario.
 - Reconciliation functional coverage exists, but its current fixture is a single stock dimension with one transfer dispatch and synthetic reservation/ledger rows; it does not establish multi-transfer/partial-receipt/reversal correctness.
 - No test execution result is inferred from file presence. Current-branch PHPUnit, MariaDB job, lint/build, CI and browser UAT evidence must be checked separately before promoting status.
+
+
+
+## Inventory concurrency follow-up — 2026-12-14
+
+- Added `MariaDbStockTransferReceiptConcurrencyTest`: two independent Laravel worker processes attempt to receive the same in-transit transfer. Assertions cover one accepted receipt, one rejected duplicate, source in-transit returning to zero, destination on-hand increasing once, and exactly two ledger rows, transfer legs and outbox messages across dispatch + receipt.
+- Added `MariaDbStockReservationReleaseFulfillmentConcurrencyTest`: an independent worker releases 2 units while another posts a draft Delivery Order for the other 3 units from a 5-unit reservation. Assertions cover final reservation totals (3 fulfilled + 2 released), zero remaining reserved balance, correct on-hand and Sales Order fulfillment.
+- Both tests require MySQL/MariaDB plus `proc_open`; SQLite execution is expected to skip them. These are committed test sources, not yet runtime-verified.
+- Reconciliation expansion for multiple transfers, partial receipt and reversal remains outstanding. No application runtime code or schema was changed.
