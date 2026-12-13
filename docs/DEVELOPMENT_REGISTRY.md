@@ -746,3 +746,11 @@ Every source submodule above must eventually be split into independently traceab
 - Finance UI no longer exposes lifecycle/base amount inputs and explains the IDR-only draft boundary.
 - Added regression tests for server-derived IDR base amount, prohibited caller fields, and non-IDR rejection. Existing matching fixtures now use draft status.
 - Tests are prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run. Posting, journal generation, ledger movement and balance updates remain unimplemented.
+
+
+### CHG-FIN-014 — Receipt/payment IDR draft boundary
+
+- Customer Receipt and Supplier Payment creation now reject caller-supplied exchange rates and accept only IDR cash/bank accounts until the FX policy is approved.
+- Both records remain server-owned drafts; this change does not implement posting, cash/bank ledger movements, journal generation or allocation state transitions.
+- Finance UI no longer exposes exchange-rate inputs for receipt/payment draft creation and labels the supported currency scope.
+- Added regression coverage for prohibited client exchange rates and non-IDR receipt/payment creation. Tests are prepared but **not executed**; no build, browser test, runtime check or GitHub Actions workflow was run.
