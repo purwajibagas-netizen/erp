@@ -655,3 +655,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added regression coverage for attempts to change a matching line on a non-draft reconciliation.
 - Match-status vocabulary, duplicate-match policy and reconciliation finalization remain unspecified and are not implemented.
 - Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
+
+## [Unreleased] — CHG-FIN-018 Bank Transfer IDR-only boundary
+
+- Rejected non-IDR Bank Transfer draft creation while FX policy remains unresolved, consistent with the existing IDR-only cash/bank transaction and receipt/payment draft boundaries.
+- Added regression coverage asserting a non-IDR transfer is not persisted.
+- Transfer posting, fee accounting, journal generation and balance movement remain out of scope. Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
