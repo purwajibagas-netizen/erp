@@ -153,6 +153,14 @@ class StockTransferApiTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
         $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'DISPATCH', 'warehouse_id' => $refs['source']->id, 'transfer_line_id' => $lineId, 'quantity' => '5.000000']);
 
+        // A new idempotency key must not allow the same transfer to be dispatched twice.
+        $this->withHeader('Idempotency-Key', 'transfer-dispatch-duplicate-0001')
+            ->postJson("/api/v1/inventory/transfers/{$transferId}/dispatch")
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('stock_ledger', 1);
+        $this->assertDatabaseCount('stock_transfer_legs', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+
         $this->withHeader('Idempotency-Key', 'transfer-receive-0001')
             ->postJson("/api/v1/inventory/transfers/{$transferId}/receive")
             ->assertOk()->assertJsonPath('data.stock_transfer.status', 'received');
@@ -164,6 +172,14 @@ class StockTransferApiTest extends TestCase
         $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'RECEIPT', 'warehouse_id' => $refs['destination']->id, 'transfer_line_id' => $lineId, 'quantity' => '5.000000']);
         $this->assertDatabaseHas('stock_transfer_legs', ['stock_transfer_id' => $transferId, 'leg_type' => 'RECEIPT', 'stock_ledger_id' => \App\Models\StockLedger::query()->where('movement_type', 'transfer_receipt')->value('id')]);
         $this->assertDatabaseCount('stock_transfer_legs', 2);
+
+        // A received transfer cannot be received again under a different request key.
+        $this->withHeader('Idempotency-Key', 'transfer-receive-duplicate-0001')
+            ->postJson("/api/v1/inventory/transfers/{$transferId}/receive")
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('stock_ledger', 2);
+        $this->assertDatabaseCount('stock_transfer_legs', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
     }
 
     public function test_dispatch_rejects_quantity_that_would_consume_reserved_stock(): void

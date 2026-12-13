@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 use App\Models\Role;
 use App\Models\SalesOrder;
 use App\Models\PurchaseOrder;
+use App\Models\BankTransfer;
+use App\Models\CashBankAccount;
 use App\Models\User;
 use App\Models\WorkflowDefinition;
 use App\Models\WorkflowStep;
@@ -160,15 +162,31 @@ class WorkflowController extends Controller
             'document_hash' => ['sometimes', 'string', 'size:64', 'regex:/^[a-f0-9]{64}$/i'],
         ]);
 
-        abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
-        if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true) && empty($data['document_hash'])) {
+        if ($data['document_type'] !== 'bank_transfer') {
+            abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
+        }
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'bank_transfer'], true) && empty($data['document_hash'])) {
             throw ValidationException::withMessages(['document_hash' => 'document_hash wajib untuk dokumen yang belum memiliki source adapter.']);
         }
 
         $approval = DB::transaction(function () use ($request, $data): ApprovalRequest {
             $source = $this->lockAndValidateOrderSource($data);
-            $documentHash = $source ? $this->orderSourceHash($source) : strtolower($data['document_hash']);
-            if ($source) {
+            $branchIds = [(int) $data['branch_id']];
+            $documentHash = $source instanceof BankTransfer
+                ? $this->bankTransferHash($source)
+                : ($source ? $this->orderSourceHash($source) : strtolower($data['document_hash']));
+            if ($source instanceof BankTransfer) {
+                $fromBranchId = (int) $source->fromAccount->branch_id;
+                $toBranchId = (int) $source->toAccount->branch_id;
+                abort_unless($fromBranchId > 0 && $toBranchId > 0, 422, 'Kedua rekening transfer harus terhubung ke cabang.');
+                abort_unless((int) $data['branch_id'] === $fromBranchId, 422, 'Branch utama approval harus berasal dari rekening sumber.');
+                $branchIds = array_values(array_unique([$fromBranchId, $toBranchId]));
+                foreach ($branchIds as $branchId) {
+                    abort_unless($request->user()->canAccessBranch($branchId), 403, 'Pengguna harus memiliki akses ke kedua cabang transfer.');
+                }
+                abort_unless((int) $source->currency_id === (int) $data['currency_id'], 422, 'Mata uang transfer tidak cocok dengan permintaan approval.');
+                abort_unless(DecimalAmount::compareAmounts($source->amount, $data['amount']) === 0, 422, 'Nominal transfer tidak cocok dengan permintaan approval.');
+            } elseif ($source) {
                 abort_unless((int) $source->branch_id === (int) $data['branch_id'], 422, 'Branch dokumen tidak cocok dengan permintaan approval.');
                 abort_unless((int) $source->currency_id === (int) $data['currency_id'], 422, 'Mata uang dokumen tidak cocok dengan permintaan approval.');
                 abort_unless(DecimalAmount::compareAmounts($source->grand_total, $data['amount']) === 0, 422, 'Nominal dokumen tidak cocok dengan permintaan approval.');
@@ -199,8 +217,8 @@ class WorkflowController extends Controller
                 throw ValidationException::withMessages(['workflow' => 'Belum ada workflow version yang dipublikasikan.']);
             }
 
-            $configuredSteps = $version->steps->filter(function (WorkflowStep $step) use ($data): bool {
-                return ($step->branch_id === null || (int) $step->branch_id === (int) $data['branch_id'])
+            $configuredSteps = $version->steps->filter(function (WorkflowStep $step) use ($data, $branchIds): bool {
+                return ($step->branch_id === null || in_array((int) $step->branch_id, $branchIds, true))
                     && ($step->currency_id === null || (int) $step->currency_id === (int) $data['currency_id'])
                     && ($step->min_amount === null || DecimalAmount::compareAmounts($data['amount'], $step->min_amount) >= 0)
                     && ($step->max_amount === null || DecimalAmount::compareAmounts($data['amount'], $step->max_amount) <= 0);
@@ -208,7 +226,7 @@ class WorkflowController extends Controller
 
             $resolved = [];
             foreach ($configuredSteps as $step) {
-                $users = $this->resolveApprovers($step, (int) $data['branch_id']);
+                $users = $this->resolveApprovers($step, $branchIds);
                 if ($users->isEmpty()) {
                     if ($step->is_required) {
                         throw ValidationException::withMessages(['workflow' => "Approver untuk step {$step->step_no} tidak ditemukan dalam scope cabang."]);
@@ -236,6 +254,12 @@ class WorkflowController extends Controller
             if ($resolved === []) {
                 throw ValidationException::withMessages(['workflow' => 'Tidak ada approval step yang cocok dengan cabang, nominal, dan mata uang dokumen.']);
             }
+            if ($source instanceof BankTransfer) {
+                $assigneeUsers = array_column($resolved, 'approver_user_id');
+                if (count($assigneeUsers) !== count(array_unique($assigneeUsers))) {
+                    throw ValidationException::withMessages(['workflow' => 'Bank Transfer memerlukan approver berbeda untuk setiap step approval.']);
+                }
+            }
 
             $approval = ApprovalRequest::query()->create([
                 'document_type' => $data['document_type'],
@@ -249,6 +273,12 @@ class WorkflowController extends Controller
                 'status' => 'pending_approval',
                 'submitted_at' => now(),
             ]);
+            foreach ($branchIds as $branchId) {
+                $approval->branchScopes()->create(['branch_id' => $branchId]);
+            }
+            if ($source instanceof BankTransfer) {
+                $source->update(['approval_request_id' => $approval->id, 'status' => 'pending_approval']);
+            }
 
             $firstStep = collect($resolved)->min('step_no');
             $firstSequence = collect($resolved)->where('step_no', $firstStep)->min('sequence');
@@ -279,6 +309,7 @@ class WorkflowController extends Controller
                     'document_type' => $approval->document_type,
                     'document_id' => $approval->document_id,
                     'branch_id' => $approval->branch_id,
+                    'branch_ids' => $branchIds,
                     'submitted_by' => $approval->submitted_by,
                 ],
                 'occurred_at' => now(),
@@ -348,7 +379,10 @@ class WorkflowController extends Controller
             $source = $this->lockOrderSourceForApproval($approvalReference);
             $approval = ApprovalRequest::query()->lockForUpdate()->findOrFail($approvalRequest->id);
             abort_unless($approval->status === 'pending_approval', 409, 'Approval request tidak lagi menunggu keputusan.');
-            if ($source && ! hash_equals($approval->document_hash, $this->orderSourceHash($source))) {
+            $currentHash = $source instanceof BankTransfer
+                ? $this->bankTransferHash($source)
+                : ($source ? $this->orderSourceHash($source) : null);
+            if ($source && ! hash_equals($approval->document_hash, $currentHash)) {
                 $approval->update(['status' => 'invalidated', 'completed_at' => now()]);
                 $source->status = 'approval_invalidated';
                 $source->save();
@@ -363,6 +397,13 @@ class WorkflowController extends Controller
                 ]);
                 return null;
             }
+
+            $scopedBranchIds = $approval->branchScopes()->pluck('branch_id')->map(fn ($id): int => (int) $id)->all();
+            foreach ($scopedBranchIds as $branchId) {
+                abort_unless($request->user()->canAccessBranch($branchId), 403, 'Approver harus memiliki akses ke seluruh cabang dalam scope approval.');
+            }
+            $workflowVersion = WorkflowVersion::query()->findOrFail($approval->workflow_version_id);
+            abort_unless(! $workflowVersion->prevent_self_approval || (int) $approval->submitted_by !== (int) $request->user()->id, 403, 'Maker tidak dapat menyetujui dokumennya sendiri.');
 
             $step = ApprovalRequestStep::query()
                 ->where('approval_request_id', $approval->id)
@@ -452,8 +493,22 @@ class WorkflowController extends Controller
         }
     }
 
-    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|null
+    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|BankTransfer|null
     {
+        if ($data['document_type'] === 'bank_transfer') {
+            abort_unless(ctype_digit((string) $data['document_id']), 404, 'Transfer bank tidak ditemukan.');
+            $transfer = BankTransfer::query()->lockForUpdate()->findOrFail((int) $data['document_id']);
+            abort_unless(in_array($transfer->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Status Bank Transfer tidak mengizinkan pengajuan approval.');
+            $accounts = CashBankAccount::query()->whereIn('id', [$transfer->from_account_id, $transfer->to_account_id])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            abort_unless($accounts->count() === 2, 422, 'Rekening sumber atau tujuan tidak ditemukan.');
+            $transfer->setRelation('fromAccount', $accounts[$transfer->from_account_id]);
+            $transfer->setRelation('toAccount', $accounts[$transfer->to_account_id]);
+            abort_unless($transfer->fromAccount->is_active && $transfer->toAccount->is_active, 422, 'Kedua rekening harus aktif.');
+            abort_unless((int) $transfer->fromAccount->currency_id === (int) $transfer->toAccount->currency_id, 422, 'Mata uang rekening sumber dan tujuan harus sama.');
+            abort_unless((int) $transfer->currency_id === (int) $transfer->fromAccount->currency_id, 422, 'Mata uang transfer harus sama dengan mata uang kedua rekening.');
+            return $transfer;
+        }
         if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true)) {
             return null;
         }
@@ -468,8 +523,17 @@ class WorkflowController extends Controller
         return $source;
     }
 
-    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|null
+    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|BankTransfer|null
     {
+        if ($approval->document_type === 'bank_transfer') {
+            $transfer = BankTransfer::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
+            $accounts = CashBankAccount::query()->whereIn('id', [$transfer->from_account_id, $transfer->to_account_id])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            abort_unless($accounts->count() === 2, 422, 'Rekening sumber atau tujuan tidak ditemukan.');
+            $transfer->setRelation('fromAccount', $accounts[$transfer->from_account_id]);
+            $transfer->setRelation('toAccount', $accounts[$transfer->to_account_id]);
+            return $transfer;
+        }
         if ($approval->document_type === 'sales_order') {
             $source = SalesOrder::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
             $source->setRelation('items', $source->items()->lockForUpdate()->get());
@@ -514,14 +578,36 @@ class WorkflowController extends Controller
         return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
-    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|null $source, string $status): void
+    private function bankTransferHash(BankTransfer $transfer): string
+    {
+        return hash('sha256', json_encode([
+            'document_type' => 'bank_transfer',
+            'id' => (int) $transfer->id,
+            'transfer_no' => $transfer->transfer_no,
+            'from_account_id' => (int) $transfer->from_account_id,
+            'to_account_id' => (int) $transfer->to_account_id,
+            'from_branch_id' => (int) $transfer->fromAccount->branch_id,
+            'to_branch_id' => (int) $transfer->toAccount->branch_id,
+            'from_account_currency_id' => (int) $transfer->fromAccount->currency_id,
+            'to_account_currency_id' => (int) $transfer->toAccount->currency_id,
+            'from_account_active' => (bool) $transfer->fromAccount->is_active,
+            'to_account_active' => (bool) $transfer->toAccount->is_active,
+            'transfer_date' => $transfer->transfer_date?->format('Y-m-d'),
+            'currency_id' => (int) $transfer->currency_id,
+            'amount' => (string) $transfer->getRawOriginal('amount'),
+            'fee_amount' => (string) $transfer->getRawOriginal('fee_amount'),
+            'external_bank_reference' => $transfer->external_bank_reference,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|BankTransfer|null $source, string $status): void
     {
         if (! $source) {
             return;
         }
 
         $source->status = $status;
-        if ($status === 'approved') {
+        if ($status === 'approved' && ! ($source instanceof BankTransfer)) {
             $source->approved_at = now();
         }
         $source->save();
@@ -552,7 +638,7 @@ class WorkflowController extends Controller
         }
     }
 
-    private function resolveApprovers(WorkflowStep $step, int $branchId)
+    private function resolveApprovers(WorkflowStep $step, array $branchIds)
     {
         $query = User::query()->where('is_active', true);
         if ($step->approver_type === 'role') {
@@ -561,10 +647,14 @@ class WorkflowController extends Controller
             $query->whereKey($step->approver_user_id);
         }
 
-        return $query->where(function ($users) use ($branchId): void {
-            $users->whereHas('branchAccess', fn ($branches) => $branches->where('branches.id', $branchId))
-                ->orWhereHas('roles', fn ($roles) => $roles->where('is_super_admin', true));
-        })->orderBy('id')->get();
+        foreach ($branchIds as $branchId) {
+            $query->where(function ($users) use ($branchId): void {
+                $users->whereHas('branchAccess', fn ($branches) => $branches->where('branches.id', $branchId))
+                    ->orWhereHas('roles', fn ($roles) => $roles->where('is_super_admin', true));
+            });
+        }
+
+        return $query->orderBy('id')->get();
     }
 
     private function success(mixed $data, int $status = 200): JsonResponse

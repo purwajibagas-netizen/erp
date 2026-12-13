@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ApprovalRequest extends Model
 {
@@ -22,5 +23,16 @@ class ApprovalRequest extends Model
     public function actions(): HasMany
     {
         return $this->hasMany(ApprovalAction::class)->orderBy('acted_at')->orderBy('id');
+    }
+
+    public function branchScopes(): HasMany
+    {
+        return $this->hasMany(ApprovalRequestBranchScope::class);
+    }
+
+    public function scopedBranches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class, 'approval_request_branch_scopes')
+            ->withTimestamps();
     }
 }

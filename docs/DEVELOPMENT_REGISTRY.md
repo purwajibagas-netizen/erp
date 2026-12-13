@@ -61,7 +61,7 @@
 ## Core & Organization design notes
 
 - Single-company design: no generic \`company_id\` or \`tenant_id\` columns are introduced.
-- \`company_profile\` uses a unique singleton key. \`base_currency_id\` is nullable while DEC-002 remains unresolved.
+- \`company_profile\` uses a unique singleton key. \`base_currency_id\` is nullable in the current schema. DEC-002 is resolved: company base currency is IDR. Company setup must select the Currency record with code \`IDR\`; no database ID is hardcoded. Existing company-profile configuration and deployment data still require verification. Foreign-currency rate direction, source, effective-date selection, precision/rounding and revaluation policy remain open.
 - Currency values use ISO-like three-character codes, decimal precision metadata, and DECIMAL exchange rates.
 - Branch code is unique company-wide; warehouse code is unique within its branch.
 - Warehouse ownership is enforced by a non-null branch foreign key with restricted deletion.
@@ -81,7 +81,7 @@
 - `stock_ledger` carries branch/dimension IDs, unique transaction UUID, qty_in/qty_out, source document/line IDs, transaction/posted timestamps and nullable cost columns. Posted ledger rows reject Eloquent update/delete; corrections must be new movements.
 - Available quantity is on-hand minus quarantine, damaged and reserved quantities. In-transit remains separate from on-hand.
 - DEC-001: default product valuation method (FIFO or Moving Weighted Average). Product costing configuration is deliberately not exposed until Finance + Inventory approve the method and effective-dated change policy.
-- DEC-002: company base currency.
+- DEC-002: **RESOLVED — IDR (Indonesian Rupiah)** as company base currency, confirmed by the process owner on 2026-12-13. Remaining FX design is tracked separately: quote direction (base per foreign unit), rate source, effective-date selection, precision/rounding, and realized/unrealized FX treatment.
 - DEC-003: tax policy and reporting period.
 - DEC-004: three-way matching tolerance.
 - DEC-005: fixed-asset depreciation method.
@@ -139,7 +139,7 @@
 - Workflow submission and decision events are persisted to the transactional outbox. Event names: `ApprovalRequestSubmitted`, `ApprovalDecisionRecorded`.
 - Approval requests reference source records through document_type/document_id without a polymorphic FK. `sales_order` and `purchase_order` now have source adapters: they lock and validate source existence, branch, currency, amount and state; compute a server-side hash over header/detail; synchronize source status through approval decisions; and invalidate a pending request if the source hash changes before a decision. Other document types still require their own source adapters.
 - Approval-to-posting integration is not complete: approved SO/PO records remain approved, not posted, reserved, delivered or received. Department routing is not implemented because the current identity schema has no department model. SLA, escalation, delegation/substitution and hybrid policy remain process-owner decisions.
-- Amount thresholds compare transaction currency amounts; base-currency conversion remains blocked by DEC-002.
+- Amount thresholds currently compare transaction-currency amounts. Base currency is now IDR, but threshold conversion for non-IDR documents remains blocked until FX quote direction/source/effective-date and rounding rules are specified.
 - Rejected requests are terminal; only revision_required requests can be resubmitted as a new request. Notification listeners remain outstanding.
 
 ### CHG-SS-002 — Approval notification inbox and outbox consumer
@@ -345,7 +345,7 @@
 | Sales | Quotation, SO, reservation, DO, Sales Invoice, invoice source allocation, Sales Return, Credit Note, Customer Receipt, Payment Allocation, Sales Commission/Rules | PARTIAL | SO, reservation, DO draft/post tersedia dalam scope terbatas. Quotation, invoice, returns/credit, receipt/allocation, commission belum terbukti tersedia. Direct DO policy belum diputuskan; DO saat ini SO-linked. |
 | Purchasing | Purchase Request, RFQ, supplier invitation/quotation, quotation comparison, PO, GR, Purchase Invoice, three-way match/dispute, Purchase Return, Supplier Credit Note, Supplier Payment/Allocation | PARTIAL | PO dan GR awal tersedia. PR/RFQ/quotation comparison, invoice/matching/dispute, return/credit note, supplier payment/allocation belum terbukti tersedia. |
 | Inventory & Warehouse | Stock ledger/balance/dimensions, reservation, adjustment, opname, batch/serial, valuation/cost adjustment, transfer, warehouse tasks, pick/pack | PARTIAL | Ledger, balance, adjustment, reservation, transfer dispatch/receive tersedia dalam batasan saat ini. Schema dan canonical resolver stock dimension sudah tersedia; posting Goods Receipt/DO/Stock Transfer/manual adjustment masih membatasi tracking_type=none. Batch/serial posting integration, valuation, cost adjustment, Stock Opname lifecycle, warehouse tasks, picking dan packing belum lengkap. Transfer mendukung tracking_type=none dan full receipt; partial/discrepancy belum didefinisikan. |
-| Finance & Accounting | Cash/bank accounts & transactions, bank transfer/reconciliation, COA, journal/lines/source links/reversal, accounting mappings, period closing, AR/AP open items | NOT STARTED / DECISIONS PENDING | Belum ada milestone implementasi domain yang terverifikasi pada registry. Base currency DEC-002 dan accounting/valuation dependencies harus diselesaikan sebelum posting finansial. |
+| Finance & Accounting | Cash/bank accounts & transactions, bank transfer/reconciliation, COA, journal/lines/source links/reversal, accounting mappings, period closing, AR/AP open items | FOUNDATION / PARTIAL | COA, journal lifecycle, GL, Trial Balance, cash/bank header, reconciliation matching, receipt/payment draft, allocation dan AR/AP outstanding telah memiliki implementasi. Posting receipt/payment, transfer ledger movement, reconciliation finalization, automatic journal mapping/posting, period close dan FX remain incomplete. Base currency IDR resolved; FX and valuation dependencies remain open. |
 | Tax | Tax profiles, tax types/codes/rates/rules, tax transactions, tax periods/reports | NOT STARTED / DEC-003 | Kebijakan pajak dan periode pelaporan belum disetujui. |
 | Manufacturing | BOM/version, work centers, routing/operations, production orders, material requirements/issues, WIP, production receipts, production cost/variance, scrap | NOT STARTED | Belum ada milestone implementasi yang terverifikasi. Bergantung pada Inventory, costing, dan Accounting. |
 | HR, Attendance & Payroll | Departments, positions, employees/documents/contracts/assignments, salary components, schedules/shifts, devices/raw logs/attendance/corrections, leave/overtime/holidays/locations, payroll periods/runs/items/approvals/payslips, PPh 21/BPJS | NOT STARTED / DECISIONS PENDING | Belum ada milestone implementasi yang terverifikasi. Attendance source DEC-007 dan payroll/tax/BPJS DEC-006 masih terbuka. Data HR/payroll memerlukan akses dan confidentiality controls. |
@@ -369,7 +369,7 @@ Pedoman UI/UX mengatur tampilan untuk Dashboard, Master Data, Sales, Purchasing,
 ### Open decisions mapped to affected domains
 
 - DEC-001 valuation method: Master Data costing configuration, Inventory valuation, Manufacturing costing, Accounting mapping.
-- DEC-002 base currency: Core & Organization, Finance, Accounting, AR/AP, reporting.
+- DEC-002 base currency: **RESOLVED — IDR**. Company Profile must reference the `IDR` currency record. FX policy remains a separate open dependency for non-IDR transactions across Finance, Accounting, AR/AP and reporting.
 - DEC-003 tax policy/period: Sales, Purchasing, Tax, invoice and journal posting.
 - DEC-004 three-way match tolerance: Purchasing invoice matching and dispute workflow.
 - DEC-005 depreciation method: Fixed Assets and Accounting.
@@ -415,3 +415,482 @@ Every source submodule above must eventually be split into independently traceab
 - Updated Inventory feature fixtures to create balances through the canonical dimension service and added batch/serial dimension regression coverage.
 - Migration rollback now removes foreign keys and dependent indexes in a deliberate order so SQLite and MariaDB can reverse the schema safely.
 - Verification: CI run `48905352644` passed all jobs. MariaDB 10.11 suite: 90 tests passed (613 assertions), including the Inventory and concurrency regressions; Laravel 13 and React/TypeScript checks also passed.
+
+
+### CHG-ACC-001 — Finance & Accounting: Chart of Accounts foundation
+
+- Added additive `chart_of_accounts` schema with unique account code, parent hierarchy FK, account name/type/normal balance, control-account and active flags, timestamps, and indexes.
+- Added `ChartOfAccount` model and protected list/create/update API at `/api/v1/accounting/chart-of-accounts`.
+- Added granular `accounting.coa.view` and `accounting.coa.manage` permissions and feature tests for CRUD, duplicate account code, hierarchy cycle prevention, and authorization.
+- This is a master-data foundation only. Journal entries/posting, accounting mappings, reports, base-currency conversion, and frontend workspace remain outstanding.
+- The source dictionary does not define allowed values for account_type/normal_balance; validation intentionally does not invent enumerations. Employee-based actor audit FK is deferred until employee identity exists; it must not be replaced with users.id.
+- Verification status: tests added, execution/CI pending. Do not mark the COA feature completed until CI, MariaDB, and browser acceptance pass.
+
+
+#### Verification correction — CHG-ACC-001
+
+- Initial PR CI exposed a malformed route declaration in `backend/routes/api.php` (escaped newline characters and missing controller import). The route declaration and import have since been corrected in subsequent branch commits.
+- The COA list response and feature assertion were aligned to the existing API pagination envelope (`data` items plus `meta.pagination`).
+- React lint/build passed in the initial CI run. Laravel 13 stopped during Composer's `artisan package:discover` because of the route parse error; the feature test suite did not execute in that job. A fresh CI result on the corrected head is still required.
+
+
+#### Frontend slice — CHG-ACC-001
+
+- Added `frontend/src/features/accounting/AccountingWorkspace.tsx` and feature export.
+- Connected the Keuangan navigation page to the COA workspace. The workspace checks `accounting.coa.view` and `accounting.coa.manage`, loads the paginated API, and supports create/update with parent selection.
+- This does not implement journal entry, posting, accounting mapping, GL, or financial statements.
+- Browser/E2E acceptance and a fresh CI run on the corrected branch head remain pending.
+
+
+### CHG-ACC-002 — Journal Entry lifecycle foundation
+
+- Added journal header, journal lines, source-link, and reversal tables according to the logical/physical dictionary fields for those entities.
+- Added JournalEntry, JournalLine, and JournalReversal models.
+- Added API to list journals, create a draft with lines, post a journal, and reverse a posted journal.
+- Posting checks minimum two lines, exactly balanced positive base debit/credit totals, one-sided positive amounts per line, active accounts, and an open period containing the journal date. Totals are compared using database DECIMAL arithmetic (no floating-point aggregation).
+- Posted journal data is not editable through this API. Reversal creates a separate opposite journal and retains the original posted journal unchanged.
+- Added separate view/manage/post/reverse permissions and feature tests for draft-post-reverse, unbalanced journals, closed periods, and authorization.
+- Branch-level visibility and access checks are applied to branch-specific journals.
+- Scope boundaries: automatic source-document journal generation/idempotency links, approval workflow integration, journal number sequencing, foreign-currency conversion/base-currency policy, ledger/reporting, and UI workspace remain outstanding. Currency and exchange-rate inputs are retained as metadata only; no FX calculation is inferred.
+- Verification status: tests added but not executed in this environment; CI and MariaDB verification pending.
+
+
+### CHG-FIN-001 — Cash & Bank foundation
+
+- Added cash_bank_accounts, cash_bank_transactions, bank_transfers, bank_reconciliations, and bank_reconciliation_lines using the physical dictionary fields in the master ERP specification.
+- Added Eloquent models and protected APIs to list/create cash-bank accounts, append cash-bank ledger transactions, create/list transfer headers, create/list reconciliation headers with statement lines, and update a reconciliation line's match assignment/status.
+- Cash-bank account records reference branch, currency, and GL control account. Account creation rejects inactive GL accounts. Branch visibility is scoped for non-super-admin users.
+- Transaction creation validates active account and matching account currency. Transfer creation locks both accounts in a DB transaction, rejects same-account transfers, inactive accounts, and cross-currency transfers. Transfer header creation does not yet create ledger movements or journals; status lifecycle is intentionally not inferred.
+- Reconciliation matching records statement-to-ledger matching metadata without updating the underlying cash-bank transaction. Statement dates and linked transaction account/date ranges are validated.
+- Added granular finance.cash-bank and finance.bank-reconciliation permissions and feature tests for account, transaction, transfer, reconciliation creation and authorization.
+- Scope boundaries: customer receipts, supplier payments, payment allocation, automatic journal integration, bank statement import, reconciliation completion/balance algorithm, transfer posting/ledger pair, document sequence, FX policy, and frontend remain outstanding.
+- Verification status: tests added but not executed; no current CI or MariaDB verification has been recorded.
+
+
+### CHG-FIN-002 — Customer Receipt & Supplier Payment draft foundation
+
+- Added payment_methods, customer_receipts, and supplier_payments tables with the physical header fields specified in the ERP master document.
+- Added PaymentMethod, CustomerReceipt, and SupplierPayment models.
+- Added protected list/create APIs for payment methods, customer receipts, and supplier payments.
+- Receipt/payment creation validates active customer or supplier, active payment method, active cash/bank account, branch access, account-to-branch compatibility, and account-to-transaction currency consistency. New receipt/payment records are created as draft; no posting state can be supplied by the client.
+- Create endpoints use the existing idempotency middleware.
+- Added feature tests for draft creation, currency mismatch rejection, and permission enforcement.
+- Scope boundary: invoice source tables/models are not present in the current branch yet, so allocation tables and outstanding balance logic are deferred until Sales Invoice and Purchase Invoice foundations exist. Receipt/payment posting, cash-bank ledger movement, journal integration, FX/base-currency conversion, and automatic document numbering remain deferred. Exchange rate is metadata only.
+- Verification status: tests added but not executed; CI/MariaDB verification pending.
+
+
+### CHG-INV-001 — Sales Invoice & Purchase Invoice schema foundation
+
+- Added sales_invoices and sales_invoice_items with branch/customer, invoice/due dates, currency and exchange-rate snapshots, monetary totals, posting timestamp, and optional journal reference.
+- Added invoice_source_allocations with explicit nullable SO-item and DO-item foreign keys rather than the specification's logical polymorphic source reference. This improves referential integrity, but the exactly-one-source invariant and cumulative over-invoicing checks still require a transactional domain service before allocation writes are enabled.
+- Added purchase_invoices and purchase_invoice_items with supplier invoice reference, due dates, totals, matching status, and optional journal reference.
+- Added three_way_match_allocations with PO item and GR item foreign keys, matched quantities/amounts, variance fields, and result status; added match_disputes for exception handling.
+- Added Eloquent models and relationships for invoice headers, items, source allocations, three-way match allocations, and disputes.
+- Added granular view/manage permissions for Sales Invoice and Purchase Invoice.
+- Scope boundary: no invoice write/posting API is exposed yet. This avoids accepting client-calculated totals, inventing tax/discount formulas, or allowing source allocations without locked cumulative quantity checks. No AR/AP allocation is added in this change.
+- Verification status: migrations/models/permissions are committed; tests and CI have not been executed. MariaDB migration compatibility and constraints remain to be verified.
+
+
+### CHG-INV-002 — Sales Invoice source allocation service (foundation)
+
+- Added a domain service to allocate a Sales Invoice line against either a Sales Order item or a posted Delivery Order item.
+- Each allocation runs in a database transaction, locks the invoice/source rows, checks branch/customer ownership and product/variant/unit consistency, and compares cumulative allocations against the source quantity before inserting.
+- The service stores exactly one source FK for allocations it creates. The existing table still does not enforce the exactly-one-source invariant for direct database writes; no invoice allocation API is exposed in this change.
+- Decimal validation/comparison is performed using database DECIMAL casts; no PHP BCMath extension dependency is introduced.
+- Added the missing SalesOrderItem::salesOrder() relationship required by the service.
+- Scope boundary: no invoice totals/tax calculation, invoice creation/posting, SO-versus-DO policy selection, source allocation reversal/edit lifecycle, AR/AP allocation, or three-way match tolerance was inferred.
+- Verification: implementation committed, but automated tests, MariaDB execution, and concurrency tests have not yet run. Treat this as an unverified foundation, not an accepted invoice workflow.
+
+
+### CHG-INV-003 — Sales Invoice source integrity hardening
+
+- Added a follow-up migration enforcing exactly one source reference per invoice allocation: either `sales_order_item_id` or `delivery_order_item_id`, never both and never neither.
+- MariaDB uses a CHECK constraint; SQLite test runs use INSERT/UPDATE triggers to enforce the same invariant.
+- Hardened Sales Invoice source allocation: direct SO allocations now count prior allocations made through linked DO items; DO allocations count both direct SO and DO allocations against the originating SO quantity. The SO item row is locked in both paths to serialize those checks.
+- Decimal input precision is bounded to the target DECIMAL(20, scale) columns; comparisons use database DECIMAL arithmetic, without requiring BCMath.
+- Corrected the SalesOrderItem parent relationship formatting.
+- Verification status: no GitHub Actions run was returned for the latest branch HEAD. Automated tests, SQLite migration execution, MariaDB migration execution, and concurrent allocation tests remain unverified.
+- Scope remains service-only: no invoice HTTP endpoint or posting operation is exposed.
+
+
+### CHG-PUR-INV-001 — Purchase Invoice three-way matching service (provisional foundation)
+
+- Added `PurchaseInvoiceMatchingService` to allocate Purchase Invoice item quantities against a Purchase Order item and its related Goods Receipt item.
+- Matching is transactional and locks the invoice line, invoice, PO line, PO header, GR line, and GR header. The PO line lock serializes allocations across multiple Goods Receipt lines for the same PO line.
+- Validates draft invoice state, posted Goods Receipt state, PO/GR item linkage, same branch, supplier and transaction currency, and product/unit consistency.
+- Enforces cumulative quantity caps independently for the invoice line, PO line, and GR line; partial allocations are supported.
+- Added an explicit dispute-opening operation scoped to the owning Purchase Invoice.
+- Added the missing `PurchaseOrderItem::purchaseOrder()` relationship.
+- Quantity aggregation and remaining-quantity arithmetic use BCMath string operations rather than SQL `SUM()`/database decimal casts, avoiding SQLite binary-float aggregation and preserving configured six-decimal quantity precision. The backend runtime therefore requires PHP BCMath (already enabled in the CI PHP setup).
+- Added unit coverage for six-decimal compare/subtract, exact aggregation, and precision rejection. These tests have been committed but are not yet executed.
+- Added Purchase Invoice matching feature tests for partial allocation, cumulative over-allocation rejection, invoice/PO currency mismatch, non-posted Goods Receipt, and non-draft Purchase Invoice. Fixtures create their own branch, warehouse, user, supplier, product, PO, GR, and invoice references.
+- CI workflow pull-request target filter now includes `feature/core-organization-foundation`, the actual base branch of PR #4. Latest observed CI run `48942700797` ended in failure across all three jobs with no step records returned by the GitHub API; job logs were unavailable, so the root cause is not yet established. Do not treat this as a test result.
+- Tolerance and variance policy remain undecided. Allocations are marked `pending_tolerance_review`; this service does not approve matching, calculate price/tax variances, post invoices, update PO quantity counters, or create accounting entries. The schema's variance numeric defaults are placeholders and must not be interpreted as a completed tolerance result.
+- No HTTP endpoint is exposed in this change. Tests, MariaDB/SQLite execution, and concurrency verification have not yet run; treat this as unverified foundation code.
+
+
+### CHG-PUR-INV-001 — Three-way matching test coverage extension
+
+- Added independent negative feature tests for the Purchase Invoice line quantity cap, Purchase Order line quantity cap, and Goods Receipt line quantity cap. Each test lowers only the relevant source quantity while keeping the other two limits above the requested allocation.
+- Added a negative feature test proving that a Goods Receipt item linked to a different Purchase Order item is rejected.
+- These tests are committed but remain unexecuted; they are coverage additions, not evidence of passing behavior.
+
+### CI execution diagnosis — run 48942773174
+
+- Inspected the GitHub Actions run and its three job records for head ed282a782dd9a09452e229f4f829c81cf9a3c853aee1a3fc24503c093858def9.
+- All three jobs completed with failure within approximately one to two seconds. GitHub returned runner_id: 0, empty runner_name, and an empty steps array for every job.
+- The workflow is reported as active. Because no job steps or runner were recorded, the available evidence does not show Composer, PHPUnit, npm, lint, or build execution. This is not an application test failure result.
+- Root cause remains undetermined. Repository Actions settings / runner provisioning or service-side diagnostics are not available through the current inspection. Do not infer a cause or mark CI as passed.
+- The workflow file currently references actions/checkout@v7 and actions/setup-node@v7; this was observed but not established as the cause of the no-runner job records.
+
+### CHG-PUR-INV-002 — Purchase Invoice matching API foundation
+
+- Added authenticated, permission-gated Purchase Invoice list/detail endpoints with branch visibility scoping and server-side pagination/filtering.
+- Exposed three-way match allocation creation through the existing transactional `PurchaseInvoiceMatchingService`; the selected invoice line must belong to the route invoice.
+- Exposed dispute opening through the existing service and scoped it to the route Purchase Invoice.
+- Both write endpoints use the existing idempotency middleware. Matching remains provisional (`pending_tolerance_review`); no tolerance approval, posting, accounting journal, amount cap, or supplier invoice duplicate policy is introduced.
+- Added `PurchaseInvoiceMatchingApiContractTest` for route registration, authentication middleware, and idempotency middleware, alongside the existing service unit/feature test files.
+- Tests are provided but were not executed, as requested. No passing status is claimed. SQLite/MariaDB compatibility, API authorization behavior, and HTTP payload integration remain unverified.
+
+### CHG-PUR-INV-004 — Purchase Invoice read API hardening
+
+- Added the missing `PurchaseInvoiceItem::unit()` relationship and eager-loaded item units in Purchase Invoice list/detail responses so the API can return the unit reference alongside product and quantity.
+- Added request validation for list filters: status is a bounded string, supplier_id is a positive integer, and per_page is constrained to 1–100. The status remains an open string because the source schema does not define a closed status enumeration.
+- Extended API contract tests for numeric invoice route constraints and GET-only list semantics.
+- No invoice creation/update/posting behavior or financial calculation was added. Document numbering, tax/total calculation, duplicate supplier invoice policy, and posting policy remain unresolved and are not inferred.
+- Tests were added but not executed, per the project instruction. API runtime behavior and database compatibility remain unverified.
+- Static review follow-up: corrected the initial eager-load placement so both Purchase Invoice list and detail responses load `items.unit` exactly once. Added a relationship contract test for the `unit_id` belongs-to mapping. No test execution was performed.
+- CHG-PUR-INV-005 — Purchase Invoice API authorization/filter coverage: added feature tests for missing `purchasing.invoices.view` permission (403), authorized empty index pagination metadata, and invalid `per_page`/`supplier_id` filter validation (422). Tests are intentionally not executed. No production behavior changed.
+- CHG-PUR-INV-006 — Purchase Invoice branch-isolation test coverage: added feature scenarios proving the list endpoint only returns invoices from branches assigned to the authenticated user, detail access to an unassigned branch is forbidden (403), and detail access to an assigned branch succeeds (200). Test fixtures use separate branches and a shared supplier/currency to isolate branch scope. Tests were not executed.
+- CHG-PUR-INV-007 — Purchase Invoice write-operation branch authorization coverage: extended `PurchaseInvoiceMatchingApiAuthorizationTest` to assert that matching-allocation and dispute POST endpoints return 403 when an authenticated user has `purchasing.invoices.manage` but lacks access to the invoice branch. Requests include valid idempotency headers; controller branch authorization is expected to reject before business validation/service execution. Authorization fixture identities now use per-test unique email/role codes. Tests were not executed.
+- CHG-PUR-INV-008 — Purchase Invoice source-integrity regression coverage: added service-level feature tests proving matching rejects an invoice whose branch differs from the selected Purchase Order / Goods Receipt branch, and rejects an invoice whose supplier differs from the Purchase Order supplier. Both tests assert that failed validation leaves `three_way_match_allocations` unchanged. Tests were not executed; no production code changed.
+- CHG-PUR-INV-009 — Matching amount input-boundary regression coverage: added service feature tests rejecting negative matched amounts and amounts exceeding four decimal places, asserting no allocation is persisted after either validation failure. Added a decimal unit test for the four-place amount precision contract. The existing service intentionally permits zero matched amount and uses a non-negative rule; this work does not introduce a positive-amount or amount-cap policy because the business valuation formula/tolerance remains unspecified. Tests were not executed; no production code changed.
+- CHG-PUR-INV-010 — Purchase Invoice matching relationship and status audit: added `PurchaseInvoice::matchAllocations()` as a `HasManyThrough` relation through invoice items and a relationship contract test. Audit found that allocation creation currently leaves header `matching_status` unchanged (`unmatched` by default), while allocation rows are marked `pending_tolerance_review`; dispute creation also does not transition the header. This is an observed consistency gap, but automatic header status transitions are intentionally not implemented until the business defines status meanings, precedence, and behavior when allocations/disputes are added or changed. Tests are prepared but not executed.
+- CHG-PUR-INV-011 — Matching relationship query regression coverage: extended service feature tests to execute `PurchaseInvoice::matchAllocations()` after creating partial allocations and verify both allocation IDs are returned; also verifies `PurchaseInvoice::matchDisputes()` retrieves a newly opened dispute. This checks actual relationship query behavior in addition to relation type metadata. Tests are prepared but not executed; no production behavior changed.
+- CHG-PUR-INV-012 — Shared-source allocation cap regression coverage: added service feature tests that allocate against the same Purchase Order item and Goods Receipt item from (a) separate lines on one Purchase Invoice and (b) separate Purchase Invoices. The second allocation exceeds the shared source remainder and must be rejected without persisting an extra allocation. This exercises aggregate cap logic across invoice-line/header boundaries; it is sequential regression coverage, not a true concurrent database test. Static review confirms the service obtains `lockForUpdate()` on the PO item and GR item before reading their aggregate allocations, with three transaction attempts configured. Actual row-lock behavior, deadlock handling, and race outcomes still require MariaDB integration/concurrency testing. Tests were not executed.
+- CHG-CORE-IDEMP-001 — Idempotency middleware regression coverage: added `backend/tests/Feature/IdempotencyMiddlewareTest.php` with cases for replaying the same successful request (one side effect), rejecting a different payload under the same actor/route/key with HTTP 409, and isolating identical keys across different authenticated actors. Static review of the middleware and `idempotency_keys` migration confirms the unique `(scope_key, idempotency_key)` constraint, actor + HTTP method + route-name scope, SHA-256 request-body fingerprint, 24-hour expiry, and response snapshot replay. Error responses with status 400–599 remove the claim so a corrected/retried request can execute; successful 2xx and 3xx responses are currently cached. The fingerprint is byte-level request-body hashing, so semantically equivalent JSON with different serialization is treated as a different payload. Concurrency behavior of the unique-key insert/row lock still requires MariaDB integration testing. Tests were added but not executed.
+- CHG-CORE-IDEMP-002 — API write-route idempotency standardization: audited `backend/routes/api.php` and applied the existing `idempotency` middleware to 54 additional authenticated POST/PUT/PATCH/DELETE route declarations that previously lacked it. This covers identity, master data, sales/purchasing/workflow, accounting, finance, inventory, notifications, and organization write operations. Authentication login and logout are intentionally excluded; login must remain callable without an authenticated actor, while logout revokes the current credential and is naturally repeatable. Added a route-inventory feature test that fails when an authenticated `/api/*` mutating route lacks the middleware, plus retained replay/conflict/actor-scope middleware behavior tests. The middleware wraps the downstream operation and response snapshot in one DB transaction; route coverage does not establish correctness of every controller's nested transaction or external side effects. No tests were executed. Validate endpoint compatibility and transaction behavior on MariaDB before release.
+
+
+### CHG-CORE-IDEMP-003 — Idempotency retry and request-key validation regression coverage
+
+- Expanded `backend/tests/Feature/IdempotencyMiddlewareTest.php` with coverage for downstream 4xx responses: a failed validation response must not retain the idempotency claim, and a corrected request may reuse the same key without duplicating a business effect.
+- Added coverage for missing, undersized and oversized `Idempotency-Key` headers. These requests must be rejected before the test business handler creates any effect or idempotency row.
+- No production middleware behavior was changed; this change codifies the existing contract (8–128 characters; non-2xx/3xx responses at or above 400 release the key).
+- Tests are prepared but **not run**, per project execution policy. SQLite/MariaDB behavior and concurrent retry semantics remain unverified.
+
+
+### CHG-CORE-OUTBOX-001 — Outbox dispatch retry regression coverage and delivery semantics audit
+
+- Inspected `PublishOutboxMessages` and `ConsumeNotificationOutbox` command implementations and their existing feature tests.
+- Added a regression test in `backend/tests/Feature/OutboxPublisherTest.php` for listener/dispatcher failure: the message must remain unpublished, increment attempts, record the error, and receive a future retry time.
+- Existing notification consumer coverage already verifies duplicate consume invocation does not create duplicate notifications through `notification_outbox_receipts` and notification uniqueness.
+- Delivery semantics finding: publisher dispatch and `published_at` update are separate operations. A process crash after event dispatch but before marking the row published can dispatch the same event again. Therefore the publisher is **at-least-once**, not exactly-once. Consumers/handlers must be idempotent by `event_id`; the notification consumer has a receipt-based guard. No exactly-once guarantee is claimed for other event listeners.
+- Retry backoff and error persistence are covered statically; retry timing, database locking and crash-window behavior are not runtime-verified.
+- Tests are prepared but **not run**. MariaDB concurrency and failure-injection testing remain pending.
+
+
+## CHG-ACC-003 — General Ledger read API foundation
+
+- Added a read-only account ledger endpoint over posted journal lines, with date range, optional branch filter, opening debit/credit, period totals, net movement and paginated detail.
+- Added dedicated `accounting.ledger.view` permission and branch-scope filtering for both journal header and line dimensions.
+- Added `backend/tests/Feature/GeneralLedgerApiTest.php` for posted-only filtering, opening/period totals, and authorization.
+- This is a read model only. Trial Balance, financial statements, period closing, FX and UI integration remain incomplete.
+- Tests prepared but not run per project instruction; MariaDB and browser verification remain pending.
+
+
+## CHG-ACC-003 — General Ledger frontend completion
+
+- Added General Ledger workspace to the existing Accounting workspace, gated by `accounting.ledger.view` independently of COA view permission.
+- UI supports account selection (COA dropdown when the user can view COA; otherwise account ID input), paired date filters, optional branch filter, refresh, pagination, opening debit/credit, period debit/credit, net debit-minus-credit movement, and posted journal line detail.
+- Added responsive summary layout and numeric alignment styles.
+- Backend feature test: `backend/tests/Feature/GeneralLedgerApiTest.php` (prepared, not run). Frontend package currently has no test runner configured; manual browser acceptance remains pending.
+- Remaining Accounting gaps: Trial Balance, financial statements, period closing, FX policy/processing, ledger export, and reconciliation/UAT. This endpoint is not a complete accounting module.
+
+
+## CHG-ACC-004 — Trial Balance full-stack foundation
+
+- Added `GET /api/v1/accounting/trial-balance` with inclusive `as_of` cutoff, optional authorized branch filter, optional inactive accounts, active accounts (including zero-activity accounts) by default, and account-level base debit/base credit/net debit plus grand totals/difference.
+- Only posted journal entries through the cutoff date contribute. The endpoint reports imbalance; it does not auto-correct or create journals.
+- Added `accounting.trial-balance.view` permission and a Trial Balance panel in the Accounting workspace with as-of date, branch ID, inactive-account toggle, totals and account table.
+- Added `backend/tests/Feature/TrialBalanceApiTest.php` for cutoff, posted-only aggregation, balancing totals and permission denial. Tests prepared but not run.
+- No normal-balance sign conversion, FX conversion, financial statement mapping, closing entries, export or frontend browser acceptance is included. This is a report foundation, not completed financial statements.
+
+
+## CHG-FIN-003 — Finance operations frontend foundation
+
+- Added `frontend/src/features/finance/FinanceWorkspace.tsx` and connected it to the Finance navigation entry in `frontend/src/App.tsx`.
+- Frontend covers existing APIs for Cash & Bank accounts and transactions, bank transfer headers, bank reconciliation headers, payment methods, Customer Receipt drafts, and Supplier Payment drafts.
+- UI is permission-aware for `finance.cash-bank.*`, `finance.bank-reconciliation.*`, and `finance.receipts-payments.*`. Lookup dropdowns are used when accessible lists are available; numeric ID entry remains available when a user has a feature permission but lacks access to the related master-list permission.
+- Added manual acceptance checklist at `docs/tests/CHG-FIN-003-finance-workspace-manual-test.md`.
+- No backend posting, cash balance movement, transfer ledger movement, bank statement matching workflow, receipt/payment allocation, GL journal generation, FX calculation, or automatic status policy was added. Existing endpoints are draft/header foundations only.
+- Frontend has no configured automated test runner in `frontend/package.json`; manual acceptance and `npm run build` are pending. No tests/build were run per instruction.
+
+
+### CHG-FIN-004 — Bank reconciliation line matching UI and regression tests
+- Added line-level matching controls to the Finance workspace for existing bank reconciliation lines. Users with reconciliation manage permission can link/unlink a cash-bank transaction and submit the match status through the existing `PATCH /api/v1/finance/bank-reconciliation-lines/{line}/match` endpoint.
+- Transaction dropdown is sourced from the existing cash-bank transaction list when the user also has cash-bank view permission; otherwise the UI allows entering a transaction ID directly.
+- Added backend feature tests for matching a transaction from the same account and rejecting a transaction from a different account. Tests are prepared but not run.
+- Extended manual acceptance checklist. Existing API enforces same-account and statement-date range constraints. No matching tolerance, automatic matching, statement import, duplicate-match rule, or reconciliation close policy was introduced.
+- Frontend build/browser verification remains pending; no tests/build were run.
+
+
+### CHG-FIN-005 — Initial bank statement line entry
+- Extended reconciliation creation UI to optionally submit one initial statement line through the existing `lines` request array. The user can enter statement date, optional bank reference, amount, match status, and optional cash-bank transaction ID.
+- Backend feature test added for creating a reconciliation with an initial statement line. Test prepared but not run.
+- Existing backend validates line date within statement range and linked transaction account/date constraints. UI does not add status vocabulary, matching tolerances, import, or close policy.
+- Frontend build/browser verification pending; no tests/build were run.
+
+
+### CHG-FIN-005 — Initial bank statement line entry
+- Extended reconciliation creation UI to optionally submit one initial statement line through the existing `lines` request array. The user can enter statement date, optional bank reference, amount, match status, and optional cash-bank transaction ID.
+- Added `test_reconciliation_can_be_created_with_initial_statement_line` to `backend/tests/Feature/FinanceCashBankApiTest.php`. Test prepared but not run.
+- Existing backend validates line date within statement range and linked transaction account/date constraints. UI does not add status vocabulary, matching tolerances, import, or close policy.
+- Frontend build/browser verification pending; no tests/build were run.
+
+
+### CHG-FIN-006 — Receipt/payment exchange-rate input
+- Exposed the existing optional `exchange_rate` API field in Customer Receipt and Supplier Payment draft forms; blank values are omitted by the shared form submission helper.
+- Extended `ReceiptPaymentApiTest` to assert customer receipt exchange-rate persistence. Test prepared but not run.
+- No base-currency selection, exchange-rate derivation, conversion, realized/unrealized FX, or posting behavior introduced; exchange-rate policy remains unresolved.
+- Frontend build/browser verification pending; no tests/build were run.
+
+
+### CHG-FIN-007 — Posted payment allocation foundation (AR/AP)
+- Added `customer_receipt_allocations` and `supplier_payment_allocations` with unique payment/invoice pairs and foreign keys.
+- Added allocation models/relations, `PaymentAllocationService`, and authenticated GET/POST API routes for allocations on Customer Receipt and Supplier Payment.
+- Allocation is allowed only when both payment and invoice are `posted`; customer/supplier and currency must match. Branch authorization is checked for both documents. Amount must be positive and cannot exceed remaining payment amount or invoice outstanding. Uses row locks, decimal BCMath arithmetic, and accumulates repeated partial allocations for the same pair.
+- Added feature assertions for customer receipt allocation and supplier payment allocation, including rejection when exceeding invoice outstanding. Tests prepared but not run.
+- Posting lifecycle, reversals/unallocation, FX conversion, realized FX, payment-to-cash-bank movement, journal generation, and AR/AP control-account reconciliation remain unimplemented. No automatic outstanding report endpoint/UI in this change.
+- No tests/build were run; frontend is unchanged for this change.
+
+
+### CHG-FIN-008 — AR/AP outstanding API and workspace
+- Added read-only `GET /api/v1/finance/ar/outstanding` and `GET /api/v1/finance/ap/outstanding` endpoints. Both require `finance.receipts-payments.view`, scope results to actor branch access, support branch/counterparty/date filters and pagination, and include invoice total, posted allocation total, and outstanding amount.
+- Outstanding calculations include allocations attached to posted receipts/payments only; only posted invoices with positive outstanding are returned. No FX conversion or base-currency aggregation is performed; displayed amounts remain in invoice currency.
+- Added AR/AP Outstanding tab in Finance workspace with customer/supplier invoice tables.
+- Extended `ReceiptPaymentApiTest` to assert outstanding after partial customer receipt and supplier payment allocations. Tests prepared but not run.
+- Static source review found literal escaped newline sequences in the two invoice model relation declarations, route declarations, and test imports from earlier allocation changes; these were corrected to actual line breaks in this change.
+- No tests/build were run; browser verification pending.
+
+
+### CHG-FIN-009 — Finance workspace resilience and allocation guard regression
+- Repaired literal escaped newline sequences in `CustomerReceipt` and `SupplierPayment` relation declarations found during static source review; imports and method separation are now actual PHP line breaks.
+- Finance workspace data loading now uses `Promise.allSettled` so a failed AR/AP request does not prevent cash/bank, reconciliation, receipt, payment, or other successful datasets from populating. Rejected requests are surfaced in the workspace error region.
+- Extended receipt/payment allocation feature test to assert draft receipts and draft supplier payments are rejected before the fixture transitions them to `posted`.
+- Tests prepared but not run. No frontend build or browser validation was run.
+
+
+### CHG-FIN-010 — Payment allocation service input hardening
+- `PaymentAllocationService` now validates allocation amount format and positivity at the service boundary before loading/locking receipt, payment, or invoice records. Accepted format: up to 16 integer digits and 4 fractional digits, consistent with the allocation API validation contract.
+- Prevents malformed direct service calls (for example scientific notation) from reaching BCMath operations and failing with low-level numeric errors.
+- Added feature regression test for malformed service input. Tests prepared but not run.
+
+### CHG-FIN-011 — Bank reconciliation date-range regression coverage
+
+- Fixed a duplicate PHPUnit test method declaration in `backend/tests/Feature/FinanceCashBankApiTest.php` by giving the second initial-statement-line persistence scenario a unique method name.
+- Added a feature regression scenario asserting that a statement line dated outside the reconciliation statement period returns HTTP 422 and that the enclosing reconciliation and line are not persisted.
+- No production behavior or business policy was changed.
+- Test files were prepared but **not executed**. Per instruction, no GitHub Actions workflow was run for this change; runtime/database verification remains pending.
+
+### CHG-ACC-005 — Journal posting/reversal lifecycle regression coverage
+
+- Extended `backend/tests/Feature/JournalEntryApiTest.php` to assert that posting an already-posted journal is rejected with HTTP 422.
+- Extended the same lifecycle scenario to assert that a second reversal for the same original journal is rejected with HTTP 422.
+- These assertions codify the existing `JournalPostingService` state checks and one-reversal constraint; no production behavior or journal policy was changed.
+- Tests were prepared but **not executed**. No GitHub Actions workflow was run; database/runtime verification remains pending.
+
+### CHG-INV-006 — Stock transfer lifecycle duplicate-action regression coverage
+
+- Extended `backend/tests/Feature/StockTransferApiTest.php` to verify that dispatching an already in-transit transfer with a new idempotency key is rejected with HTTP 422.
+- Extended the same lifecycle scenario to verify that receiving an already received transfer with a new idempotency key is rejected with HTTP 422.
+- Assertions verify duplicate requests do not append extra stock ledger rows, transfer legs, or outbox messages.
+- No production behavior, transfer state vocabulary, or inventory policy was changed.
+- Tests were prepared but **not executed**. No GitHub Actions workflow was run; MariaDB runtime verification remains pending.
+
+### CHG-ACC-006 — Chart of Accounts server-side search
+
+- Added optional `search` query support to `GET /api/v1/accounting/chart-of-accounts`; the backend validates search input to 100 characters and searches account code and account name while preserving existing permission checks, ordering, eager-loaded parent data, and pagination envelope.
+- Added a search control and explicit no-result state to the Accounting workspace. Search submits to the backend and resets pagination to page 1; the frontend does not filter only the currently loaded page.
+- Added feature tests covering search by account name and account code, plus rejection of search input longer than 100 characters.
+- No schema, account classification vocabulary, journal behavior, or accounting policy was changed.
+- Test prepared but **not executed**. Frontend lint/build and browser/API integration were not run; no GitHub Actions workflow was triggered.
+
+
+## CHG-FIN-AUDIT-001 — Finance lifecycle input trust boundary
+
+- Initial change-impact audit identified caller-controlled lifecycle/accounting inputs. Follow-up hardening is now applied to all three create endpoints:
+  - Cash/bank transaction: caller-supplied `status`, `base_amount`, `exchange_rate`, and `journal_entry_id` are prohibited; backend assigns `draft`, sets journal reference null, and derives base amount only for IDR.
+  - Bank transfer and bank reconciliation: caller-supplied `status` is removed; backend assigns `draft`.
+- Cash/bank transaction, bank transfer and bank reconciliation creation are now draft-only at the API boundary. Cash/bank transaction creation rejects non-IDR accounts until FX policy is defined. Draft records do not post journals or mutate ledger balances.
+- Regression coverage was added for caller-controlled fields and server-owned draft state; tests remain unexecuted.
+- Do not guess FX quote direction, rate source/effective date, rounding, posting lifecycle or automatic account mapping. DEC-002 is resolved as IDR; FX policy, posting lifecycle and versioned account mapping must be design-confirmed before implementing non-IDR financial posting.
+- Remaining follow-up: implement authorized posting commands with transaction locks, journal generation, ledger movement, outbox and idempotency. Foreign-currency support also requires approved quote direction, rate source/effective date and rounding policy.
+- Verification: source-code inspection only. No tests, builds, GitHub Actions or runtime checks were run.
+
+
+### CHG-FIN-012 — Server-owned draft lifecycle for bank transfers and reconciliation
+
+- Removed caller-supplied `status` from bank transfer and bank reconciliation create request contracts. Both creation paths now assign `draft` server-side; clients cannot create a transfer or reconciliation directly in a caller-selected state.
+- Updated Finance workspace forms to stop collecting/submitting those status values and to explain that posting/finalization are not yet available.
+- Extended `FinanceCashBankApiTest` with malicious-input regression coverage: requests attempting to create these records as `posted` must persist as `draft`.
+- Cash/bank transaction lifecycle and base amount are now server-owned for IDR draft creation. Posting and non-IDR conversion remain out of scope pending complete accounting and FX policy.
+- Tests prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run.
+
+
+### CHG-FIN-013 — Cash/bank transaction draft boundary and IDR base amount
+
+- Cash/bank transaction creation now prohibits caller-supplied `exchange_rate`, `base_amount`, `status`, and `journal_entry_id`. New records are server-owned `draft` entries without a journal reference.
+- For an IDR account, backend derives `base_amount` directly from the transaction `amount`; no FX conversion or rounding inference is involved.
+- Non-IDR cash/bank transaction creation is explicitly rejected until foreign-currency quote direction, rate source/effective date and rounding policy are approved. Account and transaction currency must still match.
+- Finance UI no longer exposes lifecycle/base amount inputs and explains the IDR-only draft boundary.
+- Added regression tests for server-derived IDR base amount, prohibited caller fields, and non-IDR rejection. Existing matching fixtures now use draft status.
+- Tests are prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run. Posting, journal generation, ledger movement and balance updates remain unimplemented.
+
+
+### CHG-FIN-014 — Receipt/payment IDR draft boundary
+
+- Customer Receipt and Supplier Payment creation now reject caller-supplied exchange rates and accept only IDR cash/bank accounts until the FX policy is approved.
+- Both records remain server-owned drafts; this change does not implement posting, cash/bank ledger movements, journal generation or allocation state transitions.
+- Finance UI no longer exposes exchange-rate inputs for receipt/payment draft creation and labels the supported currency scope.
+- Added regression coverage for prohibited client exchange rates and non-IDR receipt/payment creation. Tests are prepared but **not executed**; no build, browser test, runtime check or GitHub Actions workflow was run.
+
+
+### CHG-FIN-015 — Receipt/payment amount precision boundary
+
+- Customer Receipt and Supplier Payment create APIs now accept amounts as decimal strings with at most 16 integer digits and 4 fractional digits. Scientific notation, excess fractional precision and zero values are rejected before persistence.
+- Added regression cases for a five-decimal amount, scientific notation and zero amount. Existing IDR-only and server-owned draft behavior is unchanged.
+- This validation does not define currency conversion, journal posting, or account mapping.
+- Tests were prepared but **not executed**. No frontend build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-016 — Bank transfer and reconciliation amount precision boundary
+
+- Bank Transfer amount now requires a positive decimal string with up to 16 integer digits and 4 fractional digits; fee amount accepts a non-negative-format decimal string with the same precision ceiling.
+- Bank reconciliation opening/closing balances and statement line amounts now require signed decimal strings with up to 16 integer digits and 4 fractional digits. Negative balances/statement amounts remain representable.
+- Scientific notation and excess fractional precision are rejected at the request boundary instead of relying on database decimal coercion.
+- Added feature regression cases for excess transfer precision, scientific-notation fee input, and excess statement-line precision.
+- This change does not define fee accounting, transfer posting, reconciliation matching vocabulary, duplicate-match policy, or reconciliation finalization.
+- Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-017 — Draft-only bank reconciliation matching and row locking
+
+- Bank reconciliation matching now locks the reconciliation header and target line inside a database transaction before applying changes. Referenced cash/bank transactions are also locked when checked.
+- Matching updates are rejected with HTTP 422 unless the reconciliation remains in `draft`; this prevents edits through the match endpoint after a non-draft lifecycle state has been assigned.
+- Bank reconciliation creation locks each referenced cash/bank transaction while validating its account and statement-period membership.
+- Added a feature regression case asserting that a non-draft reconciliation cannot have its matching line changed.
+- This change does not define allowed `match_status` values, prevent a transaction from being matched across multiple lines/reconciliations, or implement reconciliation finalization. Those business rules remain unresolved and must not be inferred from the current schema.
+- Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-018 — Bank transfer IDR-only draft boundary
+
+- Bank Transfer creation now rejects non-IDR currencies after locking and validating both source and destination accounts. This aligns transfer creation with the already established IDR-only boundary for cash/bank transactions and receipt/payment drafts while FX quote, rate-source, effective-date and rounding policies remain unresolved.
+- Added a feature regression case proving a same-currency EUR transfer is rejected and no transfer header is persisted.
+- Transfer remains draft-only; no cash/bank ledger movement, fee posting, journal generation, or balance mutation is introduced.
+- Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-019 — Bank Transfer lifecycle audit and fee visibility
+
+- Audited the Bank Transfer controller, model, migration, route middleware, feature tests and Finance workspace.
+- Confirmed the create endpoint locks both account rows in ascending ID order, rejects identical source/destination accounts through request validation, requires both accounts active, enforces matching account/transfer currencies, checks access to both account branches, forces server-owned draft status, and relies on a unique database constraint for transfer number.
+- Confirmed the route uses the existing idempotency middleware. This protects retries that reuse the same actor/route/key/payload; it does not establish a business-level duplicate-transfer detection policy for new keys or different document numbers.
+- No same-branch-only restriction was introduced: current authorization permits a transfer when the actor can access both account branches, and the reviewed source does not establish a prohibition on cross-branch transfers.
+- Finance workspace now displays the stored transfer fee and explicitly communicates that transfer creation is IDR-only and draft-only; fee accounting, balance movement and journal posting are not implemented.
+- Fee expense mapping, fee treatment, cross-branch accounting, posting/reversal lifecycle and semantic duplicate detection remain unresolved business decisions. No behavior was invented for these areas.
+- Tests were prepared but **not executed**. No frontend build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-020 — Proposed Bank Transfer business policy
+
+- Added `docs/FINANCE_BANK_TRANSFER_POLICY.md` to consolidate five proposed decisions: inter-branch scope, fee treatment, approval/SoD, posting/journal/reversal and duplicate prevention.
+- Distinguished source-supported requirements from proposals. The source document supports versioned approval snapshots, granular branch scope, explicit business commands, posted-document immutability and traceable journal reversal; it does not set Bank Transfer thresholds, fee COA mapping, Bank Transfer journal semantics, accounting transfer-in-transit treatment or business duplicate keys.
+- Proposal: permit inter-branch transfer within one legal entity subject to access to both branches; treat fee separately as source-account expense through configurable COA mapping; use configurable versioned approval without hardcoded thresholds; post through an explicit atomic command; use reversal rather than editing posted data; combine request idempotency with business duplicate warnings.
+- Transfer-in-transit accounting is explicitly conditional and requires Finance/Treasury confirmation; inventory in-transit rules are not assumed to define bank-transfer accounting.
+- **Status: PROPOSED / NOT APPROVED.** Business-owner decisions remain required before migration, workflow, posting, journal, balance, reversal or duplicate-block implementation.
+- Documentation-only change. No application code, schema or API behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+### CHG-FIN-021 — Bank Transfer policy approval and implementation gate
+
+- Recorded the user's approval of the six Bank Transfer policy areas on 2026-12-13. Approved baseline: inter-branch within one legal entity with both-branch access; source-account fee; configurable approval bands (<= IDR 10m: one Finance Supervisor; > IDR 10m–IDR 100m: one Finance Manager; > IDR 100m: Finance Manager then Finance Director); conditional in-transit based on settlement confirmation; explicit posting/open-period/balanced-journal/reversal; request idempotency plus scoped external reference and audited duplicate warning.
+- Thresholds and approver roles are configurable defaults, not hardcoded constants. Maker self-approval is prohibited. IDR-only remains until FX policy approval.
+- Audited existing migrations/models: workflow version, workflow request hash, resolved approval request steps and append-only approval actions exist; COA, journal source links and unique journal reversal structures exist; cash/bank account already links to branch and GL account.
+- Identified blocking integration gap: `approval_requests.branch_id` is required and singular, but an approved inter-branch transfer requires scope/authorization to cover both branches. This must be solved additively before wiring Bank Transfer into approval.
+- Identified missing Bank Transfer schema/lifecycle capabilities: external bank reference, approval integration, settlement state/timestamps, posting/reversal references, fee/transit COA mapping, posting and settlement orchestration. Existing schema must not be treated as if these features already exist.
+- No application behavior or schema changed in this increment. This is an approved policy record and source/schema audit. Tests/build/runtime checks and GitHub Actions were not run.
+
+## Latest increment — CHG-FIN-022 Bank Transfer integration audit
+
+| Item | Audited current contract | Implementation consequence |
+|---|---|---|
+| Database | MariaDB 10.11 is the project target; SQLite is the backend example default; other Laravel drivers are configured but not proven for this feature | Design migration for the target engine and explicitly validate nullable unique-reference behavior before claiming portability |
+| Workflow | `WorkflowController::submit` requires one `branch_id`; branch filter and role approver resolution use that one branch | Add a backward-compatible multi-branch approval context; preserve existing Sales/Purchase Order behavior |
+| Journal posting | `JournalPostingService` owns draft-to-posted validation, open-period/date check, balanced base-currency lines, active-account check and reversal journal creation | Reuse the service; do not create a parallel posting implementation or bypass period/reversal controls |
+| Branch authorization | `User::canAccessBranch` is the branch access contract; transfer draft creation checks both account branches | Approval submission and decisions must preserve source and destination branch access |
+| Permissions/roles | Generic Finance cash/bank and workflow permissions exist; Bank Transfer-specific lifecycle permissions and named Finance approver role provisioning were not found in the inspected seeder | Define least-privilege transfer permissions and configure roles/assignments before activating approval/posting |
+| Bank Transfer lifecycle | No transfer-to-journal, cash/bank ledger movement, settlement, transit clearing or reversal orchestration exists | Implement lifecycle commands in separate increments after schema and workflow scope are ready |
+
+**Status:** documentation and source audit only. No application schema, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+**Next action:** design the additive multi-branch approval scope and Bank Transfer lifecycle schema against MariaDB 10.11, including FK relationships, model/API consumers, and the existing workflow and journal contracts. Do not expose posting until mappings and workflow configuration are valid.
+
+## Latest increment — CHG-FIN-023 Bank Transfer lifecycle schema foundation
+
+| File/component | Change | Boundary |
+|---|---|---|
+| `2026_12_13_090000_extend_bank_transfer_lifecycle.php` | Additive lifecycle columns on `bank_transfers`, multi-branch approval scope table, and configurable Bank Transfer COA mapping table | Does not change existing transfer creation or expose posting |
+| `BankTransfer` model | Added approval, journal, reversal, external-reference and settlement/audit fields and relations | No lifecycle state transitions implemented |
+| `ApprovalRequest` model | Added `branchScopes()` and `scopedBranches()` relations | Existing workflow submission still scopes one branch until a separate backward-compatible workflow increment |
+| `ApprovalRequestBranchScope` | New model for unique approval-request/branch pairs | No rows are populated automatically |
+| `BankTransferAccountMapping` | New model for configurable mapping key to Chart of Accounts | No default COA IDs/codes or mapping rows are assumed |
+| `BankTransferSchemaTest.php` | Added schema-column, repeatable external-reference and mapping-relation regression coverage | Tests are prepared but not executed |
+
+**Historical note:** CHG-FIN-023 initially added a unique external-reference index on `(from_account_id, external_bank_reference)`. CHG-FIN-025 supersedes that choice through a later additive migration so repeated references can be warned on and audited overrides can be recorded. The original migration remains unchanged.
+
+**Status:** additive schema/model foundation committed. Approval resolver integration, permissions, mapping administration, duplicate warnings/overrides, journal creation/posting, settlement, reversal orchestration and frontend remain outstanding. Tests/build/runtime checks and GitHub Actions were not run.
+
+## Latest increment — CHG-FIN-024 Bank Transfer multi-branch workflow integration
+
+| Area | Implementation | Verification boundary |
+|---|---|---|
+| Workflow source adapter | `WorkflowController` recognizes `bank_transfer`, locks transfer and both account rows, checks active accounts, branch assignments, matching currency, amount and currency against the source document | Source inspected; tests not executed |
+| Branch authorization | Submitter access to both account branches is required. Primary `approval_requests.branch_id` remains the source branch; both branches are snapshotted in `approval_request_branch_scopes` | No branch scope is accepted from client input |
+| Approver resolution | Branch-filtered workflow steps resolve only active users with access to every scoped branch, or super administrators; approver user IDs remain snapshotted | Existing role/user workflow definitions and published versions reused |
+| Segregation of duties | Maker excluded during approver resolution and rejected again at decision time; decision rechecks all branch scopes | No role names or assignments are assumed/provisioned |
+| Document integrity | Bank Transfer snapshot hash is generated from locked source/account data and rechecked before each decision; mutations invalidate approval | Hash excludes workflow status and approval reference so legitimate state transitions do not invalidate the source snapshot |
+| Lifecycle status | Existing workflow outcomes are synchronized to Bank Transfer status; outbox and append-only approval actions remain in use | No journal posting, settlement, transit clearing or reversal behavior activated |
+| Regression coverage | Added success, submitter-scope denial and approver-scope denial scenarios in `ApprovalWorkflowApiTest.php` | Tests were added but not executed |
+
+**Status:** CHG-FIN-024 implementation and test authoring committed. Existing one-branch Sales/Purchase Order/generic workflow contract retained. Tests/build/runtime checks and GitHub Actions were not run.
+
+
+## Latest increment — CHG-FIN-025 Bank Transfer duplicate detection and audited override
+
+| File/component | Change | Boundary |
+|---|---|---|
+| `2026_12_13_110000_allow_audited_bank_transfer_external_reference_duplicates.php` | Additive migration removes the external-reference unique index; rollback recreates it | Original CHG-FIN-023 migration remains unchanged; rollback can fail if repeated references have been stored |
+| `FinanceCashBankController::storeTransfer` | Searches same-source candidates by exact transfer signature OR matching external reference; returns HTTP 409 warning unless override is requested | Transfer remains draft; no posting/settlement semantics added |
+| `BankTransferDuplicateOverrideAudit` and migration | Corrected namespace declarations and wired actor, candidate IDs, matched criteria, reason and timestamp into the transactional create flow | Eloquent update/delete operations are rejected; privileged direct SQL remains outside the application immutability boundary |
+| Permission seeder | Confirms the dedicated `finance.bank-transfers.duplicate.override` permission is present and used by the controller | No Finance role assignment or user provisioning is assumed |
+| `BankTransfer` model | Exposes duplicate override audit relation and removes duplicate fillable declaration | No lifecycle behavior added |
+| Feature/schema tests | Covers warning, authorized override/audit, permission denial and repeatable external reference | Tests are authored but not executed |
+
+**Consistency and concurrency:** source and destination account rows are locked in ascending ID order before duplicate lookup and transfer creation. This serializes same-source creation where the database honors row locks. MariaDB concurrency behavior has not been exercised. Existing idempotency middleware wraps the operation; rejected 4xx responses release the key, while successful responses are replayed for the same key/payload. Use a fresh key for the override request.
+
+**Decision:** external bank reference is a duplicate signal scoped to the source account, not a hard uniqueness constraint. Repeated references are permitted only after warning review and, when duplicates are detected, explicit permission plus a mandatory reason and audit.
+
+**Status:** implementation and regression test authoring committed. Tests, migrations, build/runtime checks and GitHub Actions were not run. MariaDB 10.11 migration and concurrency validation remain pending.
+
+
+## Latest increment — CHG-FIN-026 Bank Transfer journal integration audit
+
+| Area | Verified foundation | Blocking gap |
+|---|---|---|
+| Journal posting | `JournalPostingService::post` locks journal/lines, checks draft state, open period/date, active COA accounts, minimum lines and balanced base debit/credit | Does not generate Bank Transfer journal or cash/bank ledger effects |
+| Journal reversal | `JournalPostingService::reverse` creates and posts a traceable reversing journal, prevents a second reversal and requires original period open | Does not orchestrate recovery/compensating bank movement after external settlement |
+| Source traceability | `journal_source_links` table has a source-role unique constraint; Bank Transfer has journal and reversal journal references | No `JournalSourceLink` model found; Bank Transfer source link creation not implemented |
+| Account mapping | `BankTransferAccountMapping` model/table exists; bank GL accounts are available through `CashBankAccount.gl_account_id` | No approved/seeded mapping keys or rows for fee expense and transfer-in-transit |
+| Settlement | Bank Transfer has `settlement_confirmed_at/by` | No settlement journal reference or settlement-clearing command exists |
+| Journal numbering | `journal_entries.journal_no` is unique | No journal-number sequence/generator contract found; product `SerialNumber` model is unrelated |
+| Authorization | Generic `accounting.journals.post/reverse` permissions exist | Bank Transfer-specific post/settlement authorization contract is not defined/provisioned |
+
+**Decision boundary:** no posting code or schema was activated in CHG-FIN-026 because journal numbering, stable mapping keys, settlement journal linkage and treasury-specific permissions are not established. These are policy/contract gaps, not implementation details to guess. The detailed audit and implementation gate are recorded in `docs/FINANCE_BANK_TRANSFER_POLICY.md` section 13.
+
+**Verification:** repository source inspection only. No tests, migrations, build/runtime checks or GitHub Actions were run. PR remains the existing PR #4; no branch was created and no merge was performed.
