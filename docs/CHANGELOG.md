@@ -691,3 +691,11 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded the MariaDB 10.11 target versus SQLite example default and the need to validate nullable external-reference uniqueness against the deployment database engine.
 - Updated `docs/FINANCE_BANK_TRANSFER_POLICY.md` and `docs/DEVELOPMENT_REGISTRY.md` with the audit findings and implementation sequence.
 - Documentation/source audit only: no application schema, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+## [Unreleased] — CHG-FIN-023 Bank Transfer lifecycle schema foundation
+
+- Added an additive migration for Bank Transfer approval/journal/reversal references, external bank reference, posting/settlement/reversal audit fields, multi-branch approval scope rows, and configurable Bank Transfer COA mappings.
+- Extended `BankTransfer` and `ApprovalRequest` models with the corresponding fillable fields and relationships; added `ApprovalRequestBranchScope` and `BankTransferAccountMapping` models.
+- Added `BankTransferSchemaTest.php` for schema columns, nullable external-reference uniqueness per source account, and COA mapping relationship.
+- No workflow submission/decision behavior, permission, API, posting, settlement, reversal, or frontend behavior was activated. No default COA codes or mapping rows were seeded.
+- Tests were added but not executed. The migration was not run against SQLite or MariaDB; deployed-engine compatibility and runtime behavior remain unverified. No build/runtime checks or GitHub Actions were run.
