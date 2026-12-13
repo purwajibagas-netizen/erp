@@ -1,12 +1,12 @@
 # Master Execution Plan — ERP Single Company
 
-> Baseline: 2026-12-13. This plan is a delivery index, not a replacement for the Master ERP Document, UI/UX Guide, module contracts, or `docs/DEVELOPMENT_REGISTRY.md`.
+> Baseline: 2026-12-14 (documentation review). This plan is a delivery index, not a replacement for the Master ERP Document, UI/UX Guide, module contracts, or `docs/DEVELOPMENT_REGISTRY.md`.
 > Status is copied from the current Development Registry and must only be promoted when implementation evidence and acceptance tests exist.
 
 ## 1. Governing sources and conflict rule
 
-1. `Dokumen Induk ERP Single Company Lengkap dengan Diagram Integrasi v1.2`: business requirements, schema baseline, module scope, transaction and integration rules.
-2. `Pedoman Design UI/UX Frontend ERP Single Company v1.0`: frontend interaction, page patterns, responsive and accessibility acceptance.
+1. `Dokumen Induk ERP Single Company Lengkap dengan Diagram Integrasi` (received filename includes v1_2; title page says Version 1.0, 11 December 2026, Draft): business requirements, schema baseline, module scope, transaction and integration rules. Version conflict must be resolved by the document owner; do not silently treat v1.2 as approved.
+2. `Pedoman Design UI/UX Frontend ERP Single Company` (title page Version 1.0, 11 December 2026): frontend interaction, page patterns, responsive and accessibility acceptance.
 3. Repository source, migrations, tests, CI and current `docs/DEVELOPMENT_REGISTRY.md`: evidence of what is actually implemented.
 4. `docs/CHANGELOG.md` and module change records: traceability of changes.
 
@@ -462,3 +462,12 @@ Start with verification, not a broad rewrite:
 7. Begin Finance & Accounting only after its detailed scope/dependencies and relevant decisions are audited.
 
 This sequence is a recommendation based on the current registry and dependency plan, not a claim that these work items have been completed. Update status only from current evidence.
+
+
+## 5. Documentation baseline controls — 2026-12-14
+
+- The received Master ERP filename includes `v1_2`, but its title page states Version 1.0 and Draft status. Until owner approval, record its internal version as 1.0 and keep the filename discrepancy open.
+- The UI/UX Guide title page states Version 1.0 and explicitly describes a recommendation baseline, not implementation acceptance.
+- The Master ERP document's 190-table count is inherited scope, not evidence of completed/validated migrations. The document itself says it is not final executable SQL or production-ready.
+- Changelog IDs must be globally unique within the repository change history. See the 2026-12-14 changelog consolidation and `docs/SOURCE_DOCUMENT_REGISTER.md`.
+- Status in this plan is an index only. Current implementation and verification evidence remain in Development Registry and commit/CI records.
