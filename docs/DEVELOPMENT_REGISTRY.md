@@ -845,3 +845,17 @@ Every source submodule above must eventually be split into independently traceab
 **Important:** the unique external-reference index is `(from_account_id, external_bank_reference)`. MariaDB 10.11 is the project target and supports multiple NULL values in a unique index, but no migration or runtime test was executed against MariaDB in this increment. Deployment-engine verification remains pending.
 
 **Status:** additive schema/model foundation committed. Approval resolver integration, permissions, mapping administration, duplicate warnings/overrides, journal creation/posting, settlement, reversal orchestration and frontend remain outstanding. Tests/build/runtime checks and GitHub Actions were not run.
+
+## Latest increment — CHG-FIN-024 Bank Transfer multi-branch workflow integration
+
+| Area | Implementation | Verification boundary |
+|---|---|---|
+| Workflow source adapter | `WorkflowController` recognizes `bank_transfer`, locks transfer and both account rows, checks active accounts, branch assignments, matching currency, amount and currency against the source document | Source inspected; tests not executed |
+| Branch authorization | Submitter access to both account branches is required. Primary `approval_requests.branch_id` remains the source branch; both branches are snapshotted in `approval_request_branch_scopes` | No branch scope is accepted from client input |
+| Approver resolution | Branch-filtered workflow steps resolve only active users with access to every scoped branch, or super administrators; approver user IDs remain snapshotted | Existing role/user workflow definitions and published versions reused |
+| Segregation of duties | Maker excluded during approver resolution and rejected again at decision time; decision rechecks all branch scopes | No role names or assignments are assumed/provisioned |
+| Document integrity | Bank Transfer snapshot hash is generated from locked source/account data and rechecked before each decision; mutations invalidate approval | Hash excludes workflow status and approval reference so legitimate state transitions do not invalidate the source snapshot |
+| Lifecycle status | Existing workflow outcomes are synchronized to Bank Transfer status; outbox and append-only approval actions remain in use | No journal posting, settlement, transit clearing or reversal behavior activated |
+| Regression coverage | Added success, submitter-scope denial and approver-scope denial scenarios in `ApprovalWorkflowApiTest.php` | Tests were added but not executed |
+
+**Status:** CHG-FIN-024 implementation and test authoring committed. Existing one-branch Sales/Purchase Order/generic workflow contract retained. Tests/build/runtime checks and GitHub Actions were not run.
