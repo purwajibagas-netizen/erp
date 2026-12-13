@@ -186,6 +186,24 @@ class ReceiptPaymentApiTest extends TestCase
             'currency_id' => $usd->id, 'amount' => '10.0000',
         ])->assertUnprocessable();
 
+        $this->postJson('/api/v1/finance/customer-receipts', [
+            'document_no' => 'CR-INVALID-PRECISION', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
+            'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $idrAccount->id,
+            'currency_id' => $idr->id, 'amount' => '1.00000',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/supplier-payments', [
+            'document_no' => 'SP-SCIENTIFIC-AMOUNT', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+            'payment_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $idrAccount->id,
+            'currency_id' => $idr->id, 'amount' => '1e3',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/customer-receipts', [
+            'document_no' => 'CR-ZERO-AMOUNT', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
+            'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $idrAccount->id,
+            'currency_id' => $idr->id, 'amount' => '0.0000',
+        ])->assertUnprocessable();
+
         $this->assertDatabaseMissing('customer_receipts', ['document_no' => 'CR-FX-RATE']);
         $this->assertDatabaseMissing('supplier_payments', ['document_no' => 'SP-FX-RATE']);
         $this->assertDatabaseMissing('customer_receipts', ['document_no' => 'CR-FX-USD']);
