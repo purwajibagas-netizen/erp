@@ -788,4 +788,4 @@ All material repository changes are recorded here. This log does not replace the
 - Added Eloquent model with parent/children relationships and a leaf-account postability helper.
 - Added authenticated API v1 list/search/filter/pagination, detail, create and update endpoints; authorization uses `accounting.coa.view` and `accounting.coa.manage`.
 - Added self-parent and descendant-cycle checks for hierarchy updates. No delete endpoint or default COA seed was added.
-- Verification: source changes committed to the feature branch. Automated tests, MariaDB migration, concurrency tests, CI and browser UAT have not yet been run.
+- Verification at commit `2139b6306ed5528a16acf038e92a3419d00f0d3dd57c0b804bbc7aab3b8dc220`: GitHub Actions `ERP CI` passed all three jobs — React TypeScript checks (lint/build), Laravel tests, and Laravel tests on MariaDB 10.11. Dedicated concurrent hierarchy/duplicate-code tests and browser UAT are not evidenced by this workflow and remain pending.
