@@ -9,8 +9,8 @@ Baseline branch: `main` at `d15cb982d5caaeb96f496c0468ca80e016baf12149ad22e95a6a
 
 ## 1. Governing sources
 
-1. `Dokumen_Induk_ERP_Single_Company_Lengkap_dengan_Diagram_Integrasi_v1_2.docx` — business scope, approved decisions, proposed designs, data model, API, permissions, workflows, integration, acceptance and implementation order.
-2. `Pedoman_Design_UI_UX_Frontend_ERP_Single_Company_v1_0.docx` — frontend interaction, page patterns, responsive, accessibility and UI acceptance.
+1. Master ERP specification received as `Dokumen_Induk_ERP_Single_Company_Lengkap_dengan_Diagram_Integrasi_v1_2.docx` — its title page states Version 1.0 (11 December 2026) and Draft status. Filename/version mismatch is unresolved; use the internal title-page version until the owner approves a correction.
+2. Frontend UI/UX Guide received as `Pedoman_Design_UI_UX_Frontend_ERP_Single_Company_v1_0.docx` — title page states Version 1.0 (11 December 2026); it is a recommendation baseline, not evidence of implementation acceptance.
 3. Repository code, migrations, seeders, API routes, automated tests and CI — evidence of implementation, never a substitute for business requirements.
 4. `docs/DEVELOPMENT_REGISTRY.md`, `docs/MASTER_EXECUTION_PLAN.md`, change records and this baseline — delivery traceability.
 
@@ -115,3 +115,10 @@ A capability may be developed behind an explicit configurable policy only where 
 ## 9. Definition of done
 
 The ERP is not declared complete until all in-scope menu capabilities have traceable requirements, schema/API/UI implementations, authorization and data-scope checks, cross-module behavior, automated test evidence, MariaDB validation, responsive/accessibility checks, documented UAT sign-off, operational backup/restore and go-live readiness. A blocked decision or unverified requirement remains explicitly open.
+
+
+## 9. Source document control — 2026-12-14
+
+See [Source Document Register](./SOURCE_DOCUMENT_REGISTER.md) for source version, authority, availability and unresolved metadata. Both Word documents were available as conversation uploads for this review but are not yet committed as repository files. A clean repository checkout therefore does not contain their binary contents. Do not claim the repository is self-contained until the owner-approved source files are added.
+
+The Master ERP document itself says its 190-table count is inherited baseline scope and that the schema is not final executable SQL or production-ready until migrations and tests pass.
