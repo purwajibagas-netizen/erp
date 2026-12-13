@@ -2,6 +2,14 @@
 
 All material repository changes are recorded here. This log does not replace the detailed Development Registry.
 
+## 2026-12-14
+
+### CHG-MD-001 / CHG-UI-001..003 — Main-branch CI verification follow-up
+- Rechecked GitHub Actions run `49148790245` for main commit `d15cb982d5caaeb96f496c0468ca80e016baf121`.
+- All three jobs passed: Laravel tests on SQLite, Laravel tests on MariaDB 10.11, and React TypeScript checks (lint + production build).
+- This closes the automated CI verification gap for the recorded main-branch state; it does not close browser UAT, responsive-device acceptance, or production-readiness gates.
+- No application code, schema, API contract, permission, or business rule changed in this documentation follow-up.
+
 ## 2026-12-12
 
 ### CHG-SO-002 — Sales and Purchasing draft maintenance
