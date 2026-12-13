@@ -62,7 +62,7 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .workspace-toolbar h2{font-size:15px;color:#26394d;margin:0 0 5px}.workspace-toolbar p{font-size:11px;color:#82909e;margin:0}
 .secondary-button{border:1px solid #dce5ed;background:#fff;border-radius:6px;padding:8px 11px;color:#53697d;font:600 10px var(--font-sans);cursor:pointer}
 .data-table-wrap{width:100%;overflow-x:auto;border:1px solid #e8edf2;border-radius:7px}
-.data-table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}
+.data-table{width:100%;min-width:720px;border-collapse:collapse;white-space:nowrap;text-align:left}.data-table tbody tr:hover:not(:has(.empty-table-cell)){background:#f8fbfd}.data-table th{position:sticky;top:0;z-index:1}
 .data-table th{background:#f7f9fb;color:#718195;font-size:10px;font-weight:700;padding:11px 13px}
 .data-table td{font-size:11px;color:#394d61;padding:12px 13px;border-top:1px solid #edf1f4}
 .empty-table,.loading-note{font-size:11px;color:#8a98a7;padding:14px;margin:0}
@@ -184,3 +184,6 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 
 /* Master-data table empty state */
 .data-table .empty-table-cell{text-align:center;color:#8493a2;padding:28px 16px;font-size:12px;white-space:normal}
+
+.data-table-wrap:focus-within{outline:2px solid #9bbbd2;outline-offset:2px}
+.pagination button:focus-visible,.workspace-toolbar-actions button:focus-visible{outline:2px solid #245b83;outline-offset:2px}
