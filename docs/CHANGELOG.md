@@ -640,3 +640,10 @@ All material repository changes are recorded here. This log does not replace the
 
 - Customer Receipt and Supplier Payment draft endpoints reject caller-provided exchange rates and non-IDR cash/bank accounts pending approved FX policy.
 - Removed exchange-rate inputs from the Finance UI for receipt/payment creation and added regression coverage. Tests/builds were not run; no GitHub Actions workflow was triggered.
+
+## [Unreleased] — CHG-FIN-016 Bank transfer and reconciliation amount precision
+
+- Enforced decimal-string precision boundaries for bank transfer amount/fee and reconciliation balances/statement lines (maximum 16 integer digits and 4 fractional digits).
+- Signed values remain valid for reconciliation balances and statement amounts; transfer amount must be positive and fee amount cannot be negative by accepted numeric format.
+- Added regression tests for excess fractional precision and scientific-notation fee input.
+- Tests/build/runtime checks were not run; no GitHub Actions workflow was triggered.
