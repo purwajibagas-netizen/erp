@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\StockTransferController;
+use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -160,7 +161,14 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->
     Route::post('/transfers/{stockTransfer}/receive', [StockTransferController::class, 'receive'])->whereNumber('stockTransfer')->middleware('idempotency')->name('transfers.receive');
 });
 
-Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {\n    Route::get('/chart-of-accounts', [ChartOfAccountController::class, 'index'])->name('coa.index');\n    Route::post('/chart-of-accounts', [ChartOfAccountController::class, 'store'])->name('coa.store');\n    Route::get('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'show'])->whereNumber('chartOfAccount')->name('coa.show');\n    Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('coa.update');\n});\n\nRoute::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {
+Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
+    Route::get('/chart-of-accounts', [ChartOfAccountController::class, 'index'])->name('coa.index');
+    Route::post('/chart-of-accounts', [ChartOfAccountController::class, 'store'])->name('coa.store');
+    Route::get('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'show'])->whereNumber('chartOfAccount')->name('coa.show');
+    Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('coa.update');
+});
+
+Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {
     Route::get('/', [NotificationController::class, 'index'])->name('index');
     Route::patch('/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('read');
 });
