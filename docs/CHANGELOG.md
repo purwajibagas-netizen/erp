@@ -588,3 +588,6 @@ All material repository changes are recorded here. This log does not replace the
 - Product creation authorization now uses the manage permission independently from the product-list view permission; backend Gate authorization remains authoritative.
 - Added feature tests for one product with multiple variants in a single request and rejection of duplicate variant SKUs without creating a product or partial variants.
 - Verification is pending: targeted Laravel tests, frontend lint/build, GitHub Actions, and browser UAT. This change is not marked complete until those checks pass.
+
+- Verification follow-up: GitHub Actions run `49148550504` passed Laravel tests on SQLite and MariaDB 10.11 plus React lint/build after removing an invalid test assumption about variant relation ordering. Subsequent UI route-shell/loading refinements are covered by newer CI runs and remain pending at this point. Browser UAT remains pending.
+- Source discrepancy recorded in `docs/changes/CHG-MD-001-product-create-page-and-variants.md`: source detailed schema says `product_variants.variant_name` VARCHAR(190), current migration uses VARCHAR(150); no schema change was made. Barcode remains normalized through `product_barcodes`.
