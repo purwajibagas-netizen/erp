@@ -48,15 +48,17 @@ class FinanceCashBankApiTest extends TestCase
         $this->postJson('/api/v1/finance/bank-transfers', [
             'transfer_no' => 'BT-0001', 'from_account_id' => $account->id, 'to_account_id' => $other->id,
             'transfer_date' => '2027-01-11', 'currency_id' => $account->currency_id,
-            'amount' => '20.0000', 'fee_amount' => '0.0000', 'status' => 'draft',
+            'amount' => '20.0000', 'fee_amount' => '0.0000', 'status' => 'posted',
         ])->assertCreated();
         $created = $this->postJson('/api/v1/finance/bank-reconciliations', [
             'account_id' => $account->id, 'statement_start' => '2027-01-01', 'statement_end' => '2027-01-31',
-            'opening_balance' => '0.0000', 'closing_balance' => '100.0000', 'status' => 'draft',
+            'opening_balance' => '0.0000', 'closing_balance' => '100.0000', 'status' => 'posted',
             'lines' => [['statement_date' => '2027-01-10', 'statement_ref' => 'STMT-1', 'statement_amount' => '100.0000', 'match_status' => 'unmatched']],
         ])->assertCreated();
         $this->getJson('/api/v1/finance/bank-reconciliations')->assertOk()->assertJsonCount(1, 'data');
         $this->assertDatabaseHas('bank_reconciliation_lines', ['reconciliation_id' => $created->json('data.id'), 'match_status' => 'unmatched']);
+        $this->assertDatabaseHas('bank_transfers', ['transfer_no' => 'BT-0001', 'status' => 'draft']);
+        $this->assertDatabaseHas('bank_reconciliations', ['id' => $created->json('data.id'), 'status' => 'draft']);
     }
 
     public function test_reconciliation_can_be_created_with_initial_statement_line(): void
