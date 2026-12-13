@@ -36,7 +36,7 @@ function findMenu(path: string, items: MenuItem[], parents: string[] = []): { it
   return null
 }
 
-function flattenLeaves(items: MenuItem[]): MenuItem[] {
+function containsPath(item: MenuItem, path: string): boolean {\n  return item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))\n}\n\nfunction flattenLeaves(items: MenuItem[]): MenuItem[] {
   return items.flatMap(item => item.children ? flattenLeaves(item.children) : [item])
 }
 
@@ -93,7 +93,7 @@ function App() {
   const renderMenu = (items: MenuItem[], depth = 0): ReactNode => items.map(item => {
     const hasChildren = Boolean(item.children?.length)
     const open = expanded.includes(item.label) || Boolean(item.children?.some(child => child.path === path))
-    const active = item.path === path || Boolean(item.children?.some(child => child.path === path))
+    const active = item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))
     return <div className={`menu-node depth-${depth}`} key={item.path}>
       <button type="button" className={`nav-item ${active ? 'active' : ''} ${hasChildren ? 'nav-parent' : ''}`} aria-expanded={hasChildren ? open : undefined}
         onClick={() => hasChildren ? toggleGroup(item.label) : navigate(item.path)}>
