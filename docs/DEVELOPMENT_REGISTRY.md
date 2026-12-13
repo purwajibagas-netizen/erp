@@ -453,3 +453,9 @@ Every source submodule above must eventually be split into independently traceab
 ### CHG-CORE-SEQ-005 — Regression test syntax correction — 2026-12-13
 - Corrected the fully qualified exception class token in the overlapping-financial-year test after source inspection found an extra namespace separator in the merged file.
 - Status: IMPLEMENTED, NOT TESTED. This correction does not establish that the feature test suite or migrations pass.
+
+
+### CHG-UI-001 — Prevent duplicate page headers
+- Updated the global frontend content header so it is rendered only on the Dashboard route. Feature/menu pages continue to use the page header provided by `MenuPage`, avoiding two competing titles and duplicate descriptions on the same screen.
+- Scope is presentation-only: no route, API contract, permission, field, or business workflow changed.
+- Status: IMPLEMENTED; CI verification for this commit is pending.
