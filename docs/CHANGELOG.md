@@ -572,3 +572,9 @@ All material repository changes are recorded here. This log does not replace the
 ### CHG-CORE-SEQ-003/004/005 verification follow-up — 2026-12-14
 - The regression coverage introduced by SEQ-003 (duplicate global sequence rejection via virtual normalized scope keys), SEQ-004 (global fallback without a branch sequence; overlapping financial-year ambiguity rejection) and SEQ-005 (exception token correction) now executes locally: `DocumentNumberServiceTest` 10/10 on 2026-12-13, full SQLite suite 102 passed / 8 skipped and MariaDB 10.4 full suite 107 passed / 3 skipped on 2026-12-13, and 118 passed / 8 skipped after the configuration API work on 2026-12-14.
 - These entries were previously recorded as IMPLEMENTED, NOT TESTED because GitHub Actions jobs failed before any step initialized. Local execution on the Laravel 12 / PHP 8.2.15 baseline is now the evidence of record; a GitHub Actions run on Laravel 12 remains outstanding.
+
+
+### CHG-UI-001 — Frontend page header consistency
+- Removed the duplicate global page heading from non-dashboard menu routes; those routes now use the contextual header inside `MenuPage`. Dashboard retains its global heading.
+- No business logic, API, authorization, or data contract changes.
+- Verification: GitHub Actions for the resulting `main` commit is pending.
