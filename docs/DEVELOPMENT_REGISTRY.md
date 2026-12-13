@@ -71,7 +71,7 @@
 - Financial-year ranges cannot overlap. Period ranges must be inside their financial year and cannot overlap another period in that year.
 - Frontend organization workspace supports profile update; branch, warehouse and currency edit; create/list for exchange rates and financial years/periods; branch and currency reference selectors; server pagination for paginated endpoints; and permission-based tab visibility. Exchange-rate and financial-year update APIs do not currently exist. Browser integration and MariaDB verification remain pending.
 - Financial period closure/reopening is intentionally not exposed yet; it requires posting controls, audit history and authorization rules.
-- Document numbering is deferred to a separate design because concurrent allocation must be atomic and its period/reset scope must be precise.
+- Document numbering design is now represented by PR #5. The allocator requires an outer transaction and locks the selected sequence row. The remaining acceptance work is database-enforced scope uniqueness, legacy configuration policy, MariaDB concurrency, and consumer integration.
 
 ## Open decisions
 
@@ -339,7 +339,7 @@
 
 | Domain sumber | Submodul / kapabilitas yang wajib dilacak | Status repository saat audit | Gap / catatan |
 |---|---|---|---|
-| Core & Organization | Company profile, branch, warehouse, currency, exchange rate, financial year/period, document numbering | FOUNDATION / PARTIAL | Company/branch/warehouse/currency/rate/year/period foundation tersedia. Document numbering belum dimulai; sequence scope/reset/concurrency perlu keputusan. Exchange-rate dan financial-year update serta period close/reopen belum tersedia. |
+| Core & Organization | Company profile, branch, warehouse, currency, exchange rate, financial year/period, document numbering | FOUNDATION / PARTIAL | Company/branch/warehouse/currency/rate/year/period foundation tersedia. Document numbering foundation kini ada di PR #5: sequence per document type/branch/fiscal year, date-based FY lookup dan transactional row lock. Konfigurasi API/UI, consumer integration, DB uniqueness hardening dan MariaDB concurrency belum diterima. Exchange-rate dan financial-year update serta period close/reopen belum tersedia. |
 | Identity & Authorization | Authentication, users, roles, permissions, branch/warehouse scope, device/session | FOUNDATION / PARTIAL | Sanctum SPA, RBAC dan organization scopes tersedia. User device/session governance belum terbukti lengkap. |
 | Master Data | Product category, brand, units/conversions, products, variants, barcode, measurement rules, costing config, batch config, customer/supplier/group, supplier products, price lists | FOUNDATION / PARTIAL | Catalog dan commercial master data tersedia. Product measurement rules dan costing config belum tersedia; costing menunggu DEC-001. Price-list duplicate/tier-overlap policy belum ditetapkan. |
 | Sales | Quotation, SO, reservation, DO, Sales Invoice, invoice source allocation, Sales Return, Credit Note, Customer Receipt, Payment Allocation, Sales Commission/Rules | PARTIAL | SO, reservation, DO draft/post tersedia dalam scope terbatas. Quotation, invoice, returns/credit, receipt/allocation, commission belum terbukti tersedia. Direct DO policy belum diputuskan; DO saat ini SO-linked. |
@@ -427,3 +427,13 @@ Every source submodule above must eventually be split into independently traceab
 
 
 - CHG-CORE-SEQ-001 follow-up: document sequence rows now carry `financial_year_id`; allocation resolves the document date against `financial_years.start_date/end_date`, requires exactly one match, and allocates within that FY-specific sequence. Branch-specific configuration continues to override global configuration. Test coverage was expanded; CI execution is pending.
+
+
+### CHG-CORE-SEQ-002 verification follow-up — 2026-12-13
+
+- GitHub Actions workflow `ERP CI` is active and the PR #5 workflow was retried once (run `49078374410`, attempt 2).
+- All three jobs still terminate with failure before any step is recorded: the job step lists are empty, runner IDs are zero, and job-log retrieval returns 404. This is evidence of a job initialization/runner-side failure, not evidence that Laravel, MariaDB or React tests ran or failed.
+- The feature tests remain unexecuted. Do not mark the numbering foundation TESTED or COMPLETED based on this workflow attempt.
+- Schema review identified an unresolved database invariant: the composite unique index includes nullable `branch_id`; MariaDB and SQLite unique indexes permit multiple rows where a component is NULL. Therefore the index alone does not guarantee a single global sequence per document type/financial year/period/reset scope. Resolve with a cross-database design and tests before accepting configuration writes.
+- Legacy sequence rows with null `financial_year_id` remain intentionally unassigned; do not infer their fiscal year. A migration/rollout policy is required before existing sequence data can be used.
+- The allocator does not itself enforce financial-period open/closed status. Posting/transaction consumers must enforce the Master ERP Document's financial-period controls; consumer integration remains out of scope for this allocator-only PR.
