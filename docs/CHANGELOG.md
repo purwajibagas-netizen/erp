@@ -773,3 +773,11 @@ All material repository changes are recorded here. This log does not replace the
 - Defined company-wide account code/hierarchy/deactivation policy and proposed COA CRUD permission boundary.
 - Clarified no universal mandatory account-code catalogue; detailed default accounts remain unseeded.
 - Contract/documentation only; no application implementation or tests performed.
+
+
+### CHG-ERP-010 — General Journal and COA account mapping contract
+- Defined two distinct requirements: manual General Journal lines reference valid COA accounts; automated source events resolve debit/credit legs through configurable, effective-dated and versioned account mappings.
+- Required server-side validation of active/postable leaf accounts, centralized posting for manual and generated journals, deterministic mapping resolution, fail-closed behavior for missing/ambiguous mappings, immutable source/effect provenance and database-level duplicate-effect protection.
+- Recorded candidate event families for Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return and stock adjustment without prescribing account pairs or authorizing automatic posting.
+- Preserved DEC-001/002/003/004/009 and required approval of mapping dimensions, precedence, fallback, effective-date overlap, monetary policy and period-close concurrency before implementation.
+- Verification: documentation-only. No application code, schema, API, permissions, frontend, tests or CI changes.
