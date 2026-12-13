@@ -24,8 +24,8 @@ class BankTransferDuplicateOverrideAudit extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new \\LogicException('Bank transfer duplicate override audits are append-only.'));
-        static::deleting(fn () => throw new \\LogicException('Bank transfer duplicate override audits are append-only.'));
+        static::updating(fn () => throw new \LogicException('Bank transfer duplicate override audits are append-only.'));
+        static::deleting(fn () => throw new \LogicException('Bank transfer duplicate override audits are append-only.'));
     }
 
     public function bankTransfer(): BelongsTo
