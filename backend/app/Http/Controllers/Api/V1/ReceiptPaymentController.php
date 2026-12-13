@@ -56,7 +56,7 @@ class ReceiptPaymentController extends Controller
             'payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'cash_bank_account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => ['prohibited'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'reference_no' => ['nullable', 'string', 'max:120'],
         ]);
@@ -67,6 +67,7 @@ class ReceiptPaymentController extends Controller
             $account = CashBankAccount::query()->lockForUpdate()->findOrFail($data['cash_bank_account_id']);
             abort_unless($customer->is_active && $method->is_active && $account->is_active, 422, 'Customer, payment method, dan akun kas/bank harus aktif.');
             abort_unless((int) $account->currency_id === (int) $data['currency_id'], 422, 'Mata uang receipt harus sama dengan mata uang akun kas/bank.');
+            abort_unless($account->currency?->code === 'IDR', 422, 'Receipt non-IDR ditahan sampai kebijakan kurs disahkan.');
             abort_unless($account->branch_id === null || (int) $account->branch_id === (int) $data['branch_id'], 422, 'Akun kas/bank tidak berada pada cabang receipt.');
             return CustomerReceipt::query()->create($data + ['status' => 'draft']);
         });
@@ -95,7 +96,7 @@ class ReceiptPaymentController extends Controller
             'payment_method_id' => ['required', 'integer', 'exists:payment_methods,id'],
             'cash_bank_account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => ['prohibited'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'reference_no' => ['nullable', 'string', 'max:120'],
         ]);
@@ -106,6 +107,7 @@ class ReceiptPaymentController extends Controller
             $account = CashBankAccount::query()->lockForUpdate()->findOrFail($data['cash_bank_account_id']);
             abort_unless($supplier->is_active && $method->is_active && $account->is_active, 422, 'Supplier, payment method, dan akun kas/bank harus aktif.');
             abort_unless((int) $account->currency_id === (int) $data['currency_id'], 422, 'Mata uang payment harus sama dengan mata uang akun kas/bank.');
+            abort_unless($account->currency?->code === 'IDR', 422, 'Payment non-IDR ditahan sampai kebijakan kurs disahkan.');
             abort_unless($account->branch_id === null || (int) $account->branch_id === (int) $data['branch_id'], 422, 'Akun kas/bank tidak berada pada cabang payment.');
             return SupplierPayment::query()->create($data + ['status' => 'draft']);
         });
