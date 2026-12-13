@@ -34,7 +34,7 @@ If these sources conflict, stop the affected implementation, record the exact di
 | Shared Services / Workflow | FOUNDATION IN PROGRESS | Idempotency, outbox and approval foundations and CI evidence are recorded. | Notification listeners, approval operational controls, department/SLA/delegation decisions and outbox worker verification. |
 | Inventory & Warehouse | FOUNDATION PARTIAL — ACCEPTANCE GATES PENDING | Stock ledger, dimensions, reservations, Goods Receipt, Delivery Order and Stock Transfer foundations are recorded. | Stock Opname, valuation/costing after DEC-001, picking/packing/tasks, complete reconciliation, browser E2E and UAT. |
 | Sales & Purchasing | FOUNDATION IMPLEMENTED — ACCEPTANCE GATES PENDING | Multi-item SO/PO create/list/detail/draft edit, approval integration and CI evidence are recorded. | Pagination/search where outstanding, browser E2E/UAT, document numbering integration after contract approval. |
-| Document numbering | FOUNDATION IN PROGRESS | PR #5 adds fiscal-year-scoped sequence allocation; tests are authored but not executed. | Resolve format and legacy/configuration policy; run SQLite and MariaDB suites; concurrency and migration verification; then API/UI and consumers. |
+| Document numbering | IMPLEMENTED — VERIFICATION BLOCKED | PR #5 has been merged to `main` as commit `3de8454`; fiscal-year-scoped allocator, branch/global selection, and additive uniqueness migrations are present. Automated tests are authored but have not been demonstrated to execute. | Restore/verify GitHub Actions execution; run SQLite and MariaDB suites; verify migrations, rollback and concurrency; resolve legacy sequence policy and FY-label formatting; then configuration API/UI and consumers. |
 | Finance & Accounting | NOT YET ACCEPTED / detailed scope audit required | Current registry notes Finance & Accounting is not yet delivered as an accepted module. | Audit requirements, dependencies, open decisions and actual repository coverage before implementation. |
 | Tax | NOT YET ACCEPTED / detailed scope audit required | No completed module evidence recorded in the current project summary. | Regulatory/decision review and dependency mapping before implementation. |
 | Manufacturing | NOT YET ACCEPTED / detailed scope audit required | No completed module evidence recorded in the current project summary. | BOM/routing/capacity/costing dependencies and DEC-001 review. |
@@ -57,7 +57,7 @@ Historical CI run IDs in the Development Registry apply only to their recorded c
 **Exit:** every work item has a source requirement, owner/workstream, dependencies, acceptance evidence and status.
 
 ### Wave 1 — Close current foundations
-1. Close document-numbering foundation PR after resolving its explicit blockers.
+1. Verify the merged document-numbering foundation; PR #5 is merged, but automated verification, migration compatibility, concurrency and rollout policy remain open.
 2. Close remaining Core & Organization browser/operational acceptance.
 3. Close Identity and authorization browser/deployment acceptance.
 4. Close Master Data and Commercial Master Data acceptance without bypassing DEC-001.
@@ -143,11 +143,11 @@ Use these statuses consistently:
 | DEC-008 | Email/push provider | Notifications and integration operations | Do not bind to an unapproved provider. |
 | DEC-009 | Approval thresholds and approvers | Workflow and approval-enabled transactions | Require explicit authority matrix. |
 | DEC-010 | Retention and backup | Audit, files, integration logs and operations | Require approved retention and recovery objectives. |
-| SEQ-001 | Number format when FY name contains separator characters; legacy sequence configuration; closed-FY backdating; nullable unique-scope behavior; MariaDB locking proof | Document numbering | Keep PR #5 open until verified or explicitly decided. |
+| SEQ-001 | Number format when FY name contains separator characters; legacy sequence configuration; closed-FY backdating; nullable unique-scope behavior; MariaDB locking proof | Document numbering | PR #5 has been merged; follow-up verification and policy resolution must be delivered through a new change before configuration/consumer rollout. |
 
 ## 7. Immediate next actions
 
-1. Verify PR #5 migration and service against actual schema and approved numbering contract.
+1. Verify the merged PR #5 migration and service against actual schema and approved numbering contract; the PR is merged, but merge status is not acceptance evidence.
 2. Add focused regression tests for ambiguous/overlapping financial years, FY label formatting, branch/global uniqueness and closed-period policy once the policy is confirmed.
 3. Run the existing GitHub CI workflow on the PR: Laravel/SQLite, MariaDB 10.11 and React lint/build.
 4. Verify concurrency behavior on MariaDB; do not infer it from SQLite tests.
