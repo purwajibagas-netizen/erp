@@ -47,6 +47,60 @@ class MasterDataApiTest extends TestCase
         $this->assertDatabaseHas('products', ['code' => 'BOLT-M8', 'is_stock_item' => true]);
     }
 
+    public function test_stock_product_and_multiple_variants_are_created_in_one_request(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'APPAREL', 'name' => 'Pakaian'])->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'PCS-MV', 'name' => 'Pieces', 'unit_type' => 'quantity'])->json('data.unit');
+
+        $response = $this->postJson('/api/v1/master-data/products', [
+            'code' => 'TSHIRT-01',
+            'name' => 'Kaos Polos',
+            'category_id' => $category['id'],
+            'product_type' => 'stock',
+            'base_unit_id' => $unit['id'],
+            'tracking_type' => 'none',
+            'variants' => [
+                ['sku' => 'TSHIRT-01-BLK-S', 'variant_name' => 'Hitam - S', 'attributes' => ['warna' => 'Hitam', 'ukuran' => 'S'], 'is_active' => true],
+                ['sku' => 'TSHIRT-01-BLK-M', 'variant_name' => 'Hitam - M', 'attributes' => ['warna' => 'Hitam', 'ukuran' => 'M'], 'is_active' => true],
+                ['sku' => 'TSHIRT-01-WHT-S', 'variant_name' => 'Putih - S', 'attributes' => ['warna' => 'Putih', 'ukuran' => 'S'], 'is_active' => false],
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('data.product.code', 'TSHIRT-01')
+            ->assertJsonCount(3, 'data.product.variants')
+            ->assertJsonPath('data.product.variants.0.sku', 'TSHIRT-01-BLK-S')
+            ->assertJsonPath('data.product.variants.2.is_active', false);
+
+        $productId = $response->json('data.product.id');
+        $this->assertDatabaseCount('product_variants', 3);
+        $this->assertDatabaseHas('product_variants', [
+            'product_id' => $productId,
+            'sku' => 'TSHIRT-01-BLK-M',
+        ]);
+    }
+
+    public function test_duplicate_variant_skus_do_not_create_product_or_partial_variants(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'INVALID-V', 'name' => 'Kategori Uji'])->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'PCS-IV', 'name' => 'Pieces', 'unit_type' => 'quantity'])->json('data.unit');
+
+        $this->postJson('/api/v1/master-data/products', [
+            'code' => 'INVALID-PRODUCT',
+            'name' => 'Produk tidak valid',
+            'category_id' => $category['id'],
+            'product_type' => 'stock',
+            'base_unit_id' => $unit['id'],
+            'variants' => [
+                ['sku' => 'DUPLICATE-SKU', 'variant_name' => 'Varian pertama'],
+                ['sku' => 'DUPLICATE-SKU', 'variant_name' => 'Varian kedua'],
+            ],
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('products', ['code' => 'INVALID-PRODUCT']);
+        $this->assertDatabaseCount('product_variants', 0);
+    }
+
     public function test_unit_conversion_requires_same_unit_type_and_positive_factor(): void
     {
         $this->actingAs($this->superAdmin(), 'web');
