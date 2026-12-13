@@ -597,7 +597,7 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 
 ## PR branch synchronization gate — 2026-12-14
 
-- GitHub compare result: `rebuild/erp-end-to-end` is **50 commits ahead / 26 commits behind** `main`; status `diverged`.
+- GitHub compare result: `rebuild/erp-end-to-end` is **54 commits ahead / 26 commits behind** `main`; status `diverged`.
 - Shared files changed on both sides: `docs/CHANGELOG.md`, `docs/DEVELOPMENT_REGISTRY.md`, and `docs/MASTER_EXECUTION_PLAN.md`. Main additionally changes the bootstrap workflow and frontend App/Inventory workspace, while this branch contains backend sequence/financial-year changes and Inventory regression tests.
 - **Do not merge or reset blindly.** Preserve main's newer frontend and workflow work, as well as this branch's backend and test work. Reconcile the three shared docs by retaining both independently authored entries and checking unique Change IDs.
 - This session has no connected local development device or safe Git rebase/merge/conflict-resolution action. Branch synchronization and execution are therefore pending; PR #10 remains open. No claim of mergeability or test success is made.
@@ -611,3 +611,11 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 - Current main head `5bfe6980ca0176ce7f44b532e28f69e66ec893edb118318c74192b84eea08bdc`: workflow runs = 0 returned; combined status entries = 0 returned. Historical CI runs on older SHAs are not current-head evidence.
 - Financial-year controller source review confirms intended serialization points: seeded mutex row for year-range inserts and parent-row lock for period inserts. Still require MariaDB 10.11 concurrency tests, including verification that the lock row exists after fresh install/upgrade and that overlapping concurrent requests cannot both commit.
 - No branch sync/rebase, local runtime test, CI pass, review approval or merge has occurred.
+
+
+## PR #10 state revalidation — 2026-12-14
+
+- Latest compare: `rebuild/erp-end-to-end` is 54 commits ahead and 26 commits behind `main`; status remains `diverged`. This supersedes the earlier 50-ahead snapshot.
+- PR #10 remains open and unmerged; current head is `ecbe319c930279a9ba1c5537c483f99005844204d339d1350a50ff54df04e575`, with 54 commits and 16 changed files. GitHub reports `mergeable=false`.
+- Current PR-head and main-head workflow runs/status checks both returned zero entries. Review submissions and inline review threads are also empty. Absence of results is not a passing CI or review approval.
+- No Desktop Commander device is connected, so local Git sync/conflict resolution and runtime test execution remain blocked. No rebase, merge, reset, or PR merge was attempted.
