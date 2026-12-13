@@ -26,6 +26,7 @@
 - Added backend feature coverage for one product with multiple variants in a single request.
 - Added backend regression coverage proving duplicate variant SKUs reject the request before a product or partial variants are created.
 - GitHub Actions run `49148550504` passed all three jobs after correcting the test to avoid assuming database relation order: Laravel tests (SQLite), Laravel tests (MariaDB 10.11), and React TypeScript checks (lint + production build).
-- Later route-shell and loading/retry refinements are on newer commits; their latest CI run remains pending.
-- Browser UAT on desktop/tablet/mobile remains pending.
-- Do not mark this change COMPLETED until those checks have evidence. Browser rendering cannot be verified through repository source inspection alone.
+- Later route-shell and loading/retry refinements are included in main commit `d15cb982d5caaeb96f496c0468ca80e016baf121`.
+- GitHub Actions run `49148790245` on that exact main commit passed all three jobs: Laravel tests (SQLite), Laravel tests (MariaDB 10.11), and React TypeScript checks (lint + production build).
+- Automated CI verification is therefore recorded as TESTED for this main-branch state. Browser UAT on desktop/tablet/mobile remains pending.
+- Do not mark this change COMPLETED until browser acceptance has evidence. Browser rendering cannot be verified through repository source inspection alone.
