@@ -24,7 +24,7 @@ If these sources conflict, stop the affected implementation, record the exact di
 
 ## 3. Current delivery baseline
 
-Repository-wide audit baseline is recorded in `docs/changes/CHG-ERP-001-repository-wide-audit.md`. The menu catalog contains 196 leaf routes and 195 module page files; route/file presence is not an acceptance signal. The sampled legacy Sales Order and Journal Entry page components are placeholders. The detailed route-to-capability map and cross-module consumer audit remain remediation work, not completed evidence.
+Repository-wide audit baseline is recorded in `docs/changes/CHG-ERP-001-repository-wide-audit.md`. The menu catalog contains 196 leaf routes and 195 module page files; route/file presence is not an acceptance signal. The sampled legacy Sales Order and Journal Entry page components are placeholders. The route-to-capability map is recorded in `docs/ERP_ROUTE_CAPABILITY_INVENTORY.md`; 45 menu leaves dispatch to current/shared workspaces and 151 fall through to generic `MenuPage`. Workspace dispatch does not prove all tabs or business processes complete. Cross-module consumer and per-controller authorization audits remain remediation work, not completed evidence.
 
 | Domain / workstream | Registry status | Evidence / interpretation | Next delivery gate |
 |---|---|---|---|
