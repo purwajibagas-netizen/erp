@@ -608,3 +608,10 @@ All material repository changes are recorded here. This log does not replace the
 - Audited `FinanceCashBankController` and identified caller-controlled status fields on cash/bank transactions, bank transfers and bank reconciliations, plus caller-supplied `base_amount` and `journal_entry_id` on cash/bank transaction creation.
 - Recorded the issue and required remediation path in `DEVELOPMENT_REGISTRY.md`. No business behavior was changed because lifecycle states, base-currency policy and posting semantics must not be guessed.
 - Source inspection only; tests/builds were not run and no GitHub Actions workflow was triggered.
+
+
+## [Unreleased] — Finance server-owned draft state
+
+- Bank transfer and bank reconciliation creation now assign draft status on the backend instead of accepting client-selected status values. Finance UI no longer exposes those status inputs.
+- Added regression assertions that caller-supplied `posted` values are ignored for both resources.
+- Cash/bank transaction base amount, journal reference and lifecycle fields remain unresolved pending FX policy and posting contract. Tests/builds were not run; no GitHub Actions workflow was triggered.
