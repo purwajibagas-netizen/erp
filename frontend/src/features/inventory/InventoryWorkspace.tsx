@@ -11,23 +11,27 @@ const number = (value: unknown) => Number(value ?? 0).toLocaleString('id-ID', { 
 
 export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' }: { user: { permissions: string[]; is_super_admin: boolean }; activeRoute?: string }) {
   const routeTitles: Record<string, string> = {
-    '/inventory/dashboard': 'Dashboard Persediaan', '/inventory/stock-overview': 'Saldo Persediaan', '/inventory/stock-ledger': 'Stock Ledger', '/inventory/stock-adjustment': 'Penyesuaian Stok', '/inventory/stock-transfer': 'Transfer Stok', '/inventory/batch-tracking': 'Batch / Lot Tracking', '/inventory/serial-tracking': 'Serial Number Tracking', '/warehouse/locations': 'Lokasi Gudang',   }
+    '/inventory/dashboard': 'Dashboard Persediaan', '/inventory/stock-overview': 'Saldo Persediaan', '/inventory/stock-ledger': 'Stock Ledger', '/inventory/stock-adjustment': 'Penyesuaian Stok', '/inventory/stock-transfer': 'Transfer Stok', '/inventory/stock-reservation': 'Stock Reservation', '/inventory/batch-tracking': 'Batch / Lot Tracking', '/inventory/serial-tracking': 'Serial Number Tracking', '/warehouse/locations': 'Lokasi Gudang',   }
   const activeTitle = routeTitles[activeRoute] ?? 'Modul Persediaan'
-  const isDashboard = activeRoute === '/inventory/dashboard', isOverview = activeRoute === '/inventory/stock-overview', isLedger = activeRoute === '/inventory/stock-ledger', isAdjustment = activeRoute === '/inventory/stock-adjustment', isTransfer = activeRoute === '/inventory/stock-transfer', isBatchTracking = activeRoute === '/inventory/batch-tracking', isSerialTracking = activeRoute === '/inventory/serial-tracking', isLocations = activeRoute === '/warehouse/locations', isReconciliation = false
+  const isDashboard = activeRoute === '/inventory/dashboard', isOverview = activeRoute === '/inventory/stock-overview', isLedger = activeRoute === '/inventory/stock-ledger', isAdjustment = activeRoute === '/inventory/stock-adjustment', isTransfer = activeRoute === '/inventory/stock-transfer', isBatchTracking = activeRoute === '/inventory/batch-tracking', isSerialTracking = activeRoute === '/inventory/serial-tracking', isLocations = activeRoute === '/warehouse/locations', isReservation = activeRoute === '/inventory/stock-reservation', isReconciliation = false
   const isSupportedRoute = Object.prototype.hasOwnProperty.call(routeTitles, activeRoute)
   const canView = user.is_super_admin || user.permissions.includes('inventory.stock.view')
   const canManage = user.is_super_admin || user.permissions.includes('inventory.stock.manage')
+  const canReserve = user.is_super_admin || user.permissions.includes('inventory.stock.reserve')
   const canViewWarehouses = user.is_super_admin || user.permissions.includes('organization.warehouses.view')
   const [balances, setBalances] = useState<Row[]>([])
   const [ledger, setLedger] = useState<Row[]>([])
+  const [reservations, setReservations] = useState<Row[]>([])
   const [reconciliation, setReconciliation] = useState<Row[]>([])
   const [warehouses, setWarehouses] = useState<Row[]>([])
   const [warehouseId, setWarehouseId] = useState('')
   const [balancePage, setBalancePage] = useState(1)
   const [ledgerPage, setLedgerPage] = useState(1)
+  const [reservationPage, setReservationPage] = useState(1)
   const [reconciliationPage, setReconciliationPage] = useState(1)
   const [balanceMeta, setBalanceMeta] = useState<PageMeta>({})
   const [ledgerMeta, setLedgerMeta] = useState<PageMeta>({})
+  const [reservationMeta, setReservationMeta] = useState<PageMeta>({})
   const [reconciliationMeta, setReconciliationMeta] = useState<PageMeta>({})
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -50,9 +54,10 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
     try {
       const suffix = warehouseId ? '&warehouse_id=' + encodeURIComponent(warehouseId) : ''
       const locationQuery = warehouseId ? api('/api/v1/inventory/locations?warehouse_id=' + encodeURIComponent(warehouseId) + '&per_page=20') : Promise.resolve({ data: [] })
-      const [balanceResult, ledgerResult, reconciliationResult, warehouseResult, batchResult, serialResult, locationResult] = await Promise.all([
+      const [balanceResult, ledgerResult, reservationResult, reconciliationResult, warehouseResult, batchResult, serialResult, locationResult] = await Promise.all([
         api('/api/v1/inventory/balances?page=' + balancePage + suffix),
         api('/api/v1/inventory/ledger?page=' + ledgerPage + suffix),
+        isReservation ? api('/api/v1/inventory/reservations?page=' + reservationPage + suffix) : Promise.resolve({ data: [], meta: {} }),
         api('/api/v1/inventory/reconciliation?page=' + reconciliationPage + suffix),
         canViewWarehouses ? api('/api/v1/organization/warehouses') : Promise.resolve({ data: [] }),
         api('/api/v1/inventory/batches?per_page=20'),
@@ -61,9 +66,11 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
       ])
       setBalances(rows(balanceResult.data))
       setLedger(rows(ledgerResult.data))
+      setReservations(rows(reservationResult.data))
       setReconciliation(rows(reconciliationResult.data))
       setBalanceMeta((balanceResult.meta ?? {}) as PageMeta)
       setLedgerMeta((ledgerResult.meta ?? {}) as PageMeta)
+      setReservationMeta((reservationResult.meta ?? {}) as PageMeta)
       setReconciliationMeta((reconciliationResult.meta ?? {}) as PageMeta)
       setWarehouses(rows(warehouseResult.data).filter(row => row.is_active))
       setBatches(rows(batchResult.data))
@@ -71,7 +78,7 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
       setLocations(rows(locationResult.data))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data persediaan.') }
     finally { setLoading(false) }
-  }, [canView, canViewWarehouses, warehouseId, balancePage, ledgerPage, reconciliationPage])
+  }, [canView, canViewWarehouses, isReservation, warehouseId, balancePage, ledgerPage, reservationPage, reconciliationPage])
 
   useEffect(() => { void load() }, [load])
 
@@ -157,6 +164,30 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
     }
   }
 
+  async function releaseReservation(reservation: Row) {
+    if (!canReserve) return
+    const outstanding = Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0)
+    if (!Number.isFinite(outstanding) || outstanding <= 0) return
+    const entered = window.prompt('Jumlah yang akan dilepas (maksimum ' + number(outstanding) + ')', String(outstanding))
+    if (entered === null) return
+    const quantity = Number(entered)
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > outstanding) {
+      setError('Jumlah release harus lebih dari 0 dan tidak boleh melebihi sisa reservation.')
+      return
+    }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await api('/api/v1/inventory/reservations/' + reservation.id + '/release', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ quantity: entered.trim() }),
+      })
+      setNotice('Reservation berhasil dilepas.')
+      await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal melepas reservation.') }
+    finally { setBusy(false) }
+  }
+
   const selectedProduct = products.find(product => String(product.id) === adjustment.product_id)
   const balanceTotal = balances.reduce((sum, row) => sum + Number(row.on_hand ?? 0), 0)
   const reservedTotal = balances.reduce((sum, row) => sum + Number(row.reserved_quantity ?? 0), 0)
@@ -166,11 +197,35 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
   const damagedTotal = balances.reduce((sum, row) => sum + Number(row.qty_damaged ?? 0), 0)
 
   return <section className="workspace-card inventory-workspace">
-    <div className="workspace-toolbar"><div><h2>{activeTitle}</h2><p>{isDashboard ? "Ringkasan saldo dan kondisi persediaan." : isOverview ? "Saldo persediaan berdasarkan gudang, produk, varian, lokasi, batch, dan serial." : isLedger ? "Riwayat pergerakan persediaan yang tercatat pada ledger." : isAdjustment ? "Catat koreksi kuantitas melalui transaksi adjustment yang dapat diaudit." : isTransfer ? "Kelola perpindahan stok antar gudang." : isBatchTracking ? "Kelola nomor batch dan tanggal produksi atau kedaluwarsa." : isSerialTracking ? "Kelola nomor serial untuk produk yang menggunakan serial tracking." : isLocations ? "Kelola lokasi penyimpanan di dalam gudang." : "Halaman ini belum memiliki alur operasional yang terverifikasi."}</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button></div>
+    <div className="workspace-toolbar"><div><h2>{activeTitle}</h2><p>{isDashboard ? "Ringkasan saldo dan kondisi persediaan." : isOverview ? "Saldo persediaan berdasarkan gudang, produk, varian, lokasi, batch, dan serial." : isLedger ? "Riwayat pergerakan persediaan yang tercatat pada ledger." : isAdjustment ? "Catat koreksi kuantitas melalui transaksi adjustment yang dapat diaudit." : isTransfer ? "Kelola perpindahan stok antar gudang." : isBatchTracking ? "Kelola nomor batch dan tanggal produksi atau kedaluwarsa." : isSerialTracking ? "Kelola nomor serial untuk produk yang menggunakan serial tracking." : isLocations ? "Kelola lokasi penyimpanan di dalam gudang." : isReservation ? "Pantau reservation aktif dan lepaskan kuantitas yang belum dipenuhi." : "Halaman ini belum memiliki alur operasional yang terverifikasi."}</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button></div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canView ? <p className="empty-table">Akun tidak memiliki izin melihat persediaan.</p> : !isSupportedRoute ? <div className="empty-table" role="status"><strong>Halaman belum tersedia.</strong><p>Route ini tercantum pada navigasi, tetapi alur bisnis dan API-nya belum diimplementasikan. Panel modul lain tidak ditampilkan sebagai pengganti.</p></div> : <>
       <div className="inventory-toolbar"><label>Filter gudang<select value={warehouseId} onChange={event => { setWarehouseId(event.target.value); setBalancePage(1); setLedgerPage(1); setReconciliationPage(1) }}><option value="">Semua gudang yang dapat diakses</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{String(warehouse.code)} — {String(warehouse.name)}</option>)}</select></label><span className="inventory-count">Saldo dan ledger dipaginasi oleh server (50 baris per halaman).</span></div>
+      {isReservation && <div className="inventory-section">
+        <h3>Daftar Stock Reservation</h3>
+        <p>Reservation mengurangi available quantity, bukan on-hand. Kuantitas yang sudah fulfilled atau released tidak dapat dilepas kembali.</p>
+        <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor</th><th>Sales Order</th><th>Gudang</th><th>Produk</th><th>Reserved</th><th>Fulfilled</th><th>Released</th><th>Sisa aktif</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+          {reservations.map(reservation => {
+            const outstanding = Number(reservation.qty_reserved ?? 0) - Number(reservation.qty_fulfilled ?? 0) - Number(reservation.qty_released ?? 0)
+            const product = reservation.product as Row | undefined
+            const warehouse = reservation.warehouse as Row | undefined
+            const dimension = reservation.dimension as Row | undefined
+            const batch = dimension?.batch as Row | undefined
+            const serial = dimension?.serial as Row | undefined
+            return <tr key={reservation.id}>
+              <td>{String(reservation.reservation_no ?? reservation.id)}</td>
+              <td>{String(reservation.source_id ?? '?')}</td>
+              <td>{String(warehouse?.code ?? reservation.warehouse_id ?? '?')}</td>
+              <td>{String(product?.code ?? reservation.product_id ?? '?')} ? {String(product?.name ?? '')}{batch && <small> ? Batch {String(batch.batch_no)}</small>}{serial && <small> ? SN {String(serial.serial_no)}</small>}</td>
+              <td>{number(reservation.qty_reserved)}</td><td>{number(reservation.qty_fulfilled)}</td><td>{number(reservation.qty_released)}</td><td><strong>{number(outstanding)}</strong></td><td>{String(reservation.status ?? '?')}</td>
+              <td>{canReserve && outstanding > 0 ? <button className="table-action" type="button" disabled={busy} onClick={() => void releaseReservation(reservation)}>Release</button> : '?'}</td>
+            </tr>
+          })}
+          {!reservations.length && !loading && <tr><td colSpan={10}>Belum ada reservation untuk filter gudang ini.</td></tr>}
+        </tbody></table></div>
+        <div className="inventory-pagination"><span>{reservationMeta.pagination?.total ?? 0} reservation</span><button className="secondary-button" disabled={reservationPage <= 1 || loading} onClick={() => setReservationPage(page => page - 1)}>Sebelumnya</button><span>Halaman {reservationMeta.pagination?.current_page ?? 1} / {reservationMeta.pagination?.last_page ?? 1}</span><button className="secondary-button" disabled={reservationPage >= (reservationMeta.pagination?.last_page ?? 1) || loading} onClick={() => setReservationPage(page => page + 1)}>Berikutnya</button></div>
+      </div>}
       {(isDashboard || isOverview) && <div className="inventory-kpis"><article><span>On-hand · halaman ini</span><strong>{number(balanceTotal)}</strong></article><article><span>Reserved · halaman ini</span><strong>{number(reservedTotal)}</strong></article><article><span>Available · halaman ini</span><strong>{number(availableTotal)}</strong></article><article><span>In-transit · halaman ini</span><strong>{number(inTransitTotal)}</strong></article><article><span>Quarantine · halaman ini</span><strong>{number(quarantineTotal)}</strong></article><article><span>Damaged · halaman ini</span><strong>{number(damagedTotal)}</strong></article></div>}
       {canManage && (isBatchTracking || isSerialTracking || isLocations) && <section className="inventory-tracking">
         <div><h3>{activeTitle}</h3><p>{isBatchTracking ? "Daftarkan dan tinjau batch produk." : isSerialTracking ? "Daftarkan dan tinjau nomor serial produk." : "Daftarkan lokasi penyimpanan untuk gudang."}</p></div>

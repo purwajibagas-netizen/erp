@@ -639,3 +639,15 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 - GitHub Actions run `49148790245` completed successfully on this exact main commit. All three jobs passed: Laravel tests (SQLite), Laravel tests on MariaDB 10.11, and React TypeScript checks (lint + production build).
 - This verifies the repository state at the recorded commit for automated CI. It does not constitute browser UAT, responsive-device acceptance, or production readiness.
 - CHG-MD-001 remains TESTED for automated CI evidence only; browser UAT on desktop/tablet/mobile remains open. Do not mark COMPLETED until that acceptance is recorded.
+
+## CHG-INV-022 ? Inventory Stock Reservation workspace integration
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Frontend route | `/inventory/stock-reservation` now renders a dedicated reservation list inside `InventoryWorkspace`; it no longer falls through to the generic unavailable state. | `frontend/src/features/inventory/InventoryWorkspace.tsx` | IMPLEMENTED; browser UAT pending. |
+| Read API | Uses existing server-paginated `GET /api/v1/inventory/reservations` and optional warehouse filter. | `StockReservationController::index`; existing `StockReservationApiTest::test_reservation_index_is_permission_gated_scoped_and_filterable` | Existing backend API test source; prior CI evidence remains tied to its recorded commit. |
+| Release action | Partial/full release uses existing endpoint and idempotency key. UI checks positive quantity not exceeding outstanding quantity and only renders action for `inventory.stock.reserve`. | `StockReservationController::release`; `StockReservationService::release`; existing reservation API/protection tests | Backend remains authoritative for Gate, branch/warehouse access and transaction invariants. |
+| Business invariants | UI shows reserved, fulfilled, released and outstanding quantities. Reservation does not issue stock or change physical on-hand. | Existing `StockReservationApiTest` assertions | No business rule or API change. |
+| Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
+
+Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.

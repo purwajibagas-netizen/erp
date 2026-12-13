@@ -751,3 +751,11 @@ All material repository changes are recorded here. This log does not replace the
 
 - Verification: GitHub Actions run `49149462829` completed successfully for Laravel SQLite tests, Laravel MariaDB 10.11 tests, and React TypeScript/lint/build checks. This evidence covers the route inventory/dashboard change at commit `e8883cf`; subsequent audit-note-only updates require their own latest-head CI confirmation.
 - Security/route review added to CHG-ERP-001: inventory routes currently render one combined workspace; serial-number listing lacks explicit current-warehouse filtering; batch scope needs source-policy confirmation; identity scope assignment behavior is intentionally preserved because existing tests permit it. No unapproved behavior changes were made for these findings.
+
+### CHG-INV-022 ? Inventory Stock Reservation workspace integration
+- Connected `/inventory/stock-reservation` to the existing InventoryWorkspace reservation capability instead of the generic not-implemented state.
+- Added server-paginated reservation listing using the existing `GET /api/v1/inventory/reservations` contract and the existing warehouse filter.
+- Added partial/full release action using the existing `POST /api/v1/inventory/reservations/{reservation}/release` contract, a fresh Idempotency-Key, client-side quantity bounds, and the existing `inventory.stock.reserve` permission; backend Gate and branch/warehouse checks remain authoritative.
+- Displayed reserved, fulfilled, released and outstanding quantities. Physical on-hand is not modified by the UI; it reflects the existing reservation invariant that reservation changes available quantity only.
+- No schema, backend API, permission code, lifecycle status or business rule was changed. Reservation creation remains in Sales Fulfillment, where the required Sales Order line and warehouse context are available.
+- Verification: frontend lint passed with 0 errors and 15 pre-existing warnings; TypeScript/Vite production build passed with the existing >500 kB chunk warning. Existing `StockReservationApiTest` and `StockReservationProtectionTest` cover API list, scope, reserve and release behavior, but no new browser/UI test was added. Browser UAT remains pending.
