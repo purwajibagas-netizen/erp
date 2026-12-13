@@ -226,3 +226,20 @@ The following additive schema foundation has been added; it does not activate a 
 **Not implemented in this increment:** workflow submission/decision integration for two branch scopes; permission provisioning; duplicate warning/override behavior; mapping administration API; journal generation; cash/bank ledger movement; settlement/transit clearing; posting/reversal commands; frontend controls.
 
 The schema test file was added but not executed. No migration was run against SQLite or MariaDB. Compatibility with the deployment engine and actual foreign-key/index behavior remains unverified.
+
+## 11. Multi-branch workflow integration — CHG-FIN-024
+
+The existing workflow submission and decision engine now supports Bank Transfer as a source-backed approval document:
+
+- Submission locks the Bank Transfer row and both cash/bank account rows in ascending account-ID order. Both accounts must exist, be active, have the same currency, and be assigned to a branch. The source account branch remains the primary `approval_requests.branch_id`; source and destination branch IDs are persisted in `approval_request_branch_scopes`.
+- The submitter must have access to both branches. The submitted amount and currency must match the locked Bank Transfer record; client-supplied document hashes are not accepted as the source of truth for Bank Transfer.
+- Published workflow steps retain their version snapshot. Branch-specific steps are filtered against the transfer's branch scope, amount and currency. Resolved approvers must have access to every branch in the scope (or be super administrators); resolved user IDs are snapshotted in approval request steps.
+- Maker self-approval is filtered during resolution and explicitly rejected during decisions. Decision handling rechecks the approver's access to every scoped branch and validates the current Bank Transfer snapshot hash before recording the decision.
+- Bank Transfer status follows the existing workflow outcomes: `pending_approval`, `approved`, `rejected`, `revision_required`, or `approval_invalidated`. The workflow continues to use the existing append-only approval action and transactional outbox mechanisms.
+- Existing Sales Order, Purchase Order and generic one-branch workflow submissions retain their single-branch resolution behavior; all newly submitted requests also persist their branch in the scope table for decision-time authorization.
+
+**API contract:** use the existing `POST /api/v1/workflow/approval-requests` endpoint with `document_type=bank_transfer`, the Bank Transfer ID as `document_id`, source account branch as `branch_id`, and the transfer amount/currency. No separate approval endpoint was introduced.
+
+**Not included:** posting/journal generation, cash/bank ledger movements, settlement/transit clearing, reversal commands, Bank Transfer-specific permission codes, role provisioning or frontend actions. The existing generic `workflow.requests.submit` and `workflow.requests.decide` permissions remain the authorization contract.
+
+Regression tests were added for successful two-branch approval, submitter access denial for the destination branch, and approver resolution denial when the approver lacks destination-branch access. Tests were not executed.
