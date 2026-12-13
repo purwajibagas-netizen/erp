@@ -601,3 +601,10 @@ All material repository changes are recorded here. This log does not replace the
 - Corrected the workspace platform note and conditional bootstrap workflow to Laravel 12 / PHP 8.2, consistent with the Master ERP Document v1.2 and current `backend/composer.json` (`laravel/framework ^12.0`, PHP `^8.2`). No backend framework upgrade was performed.
 - Recorded that routes and placeholder files do not constitute completed business capabilities. Remediation is to proceed through integrated dependency waves and preserve DEC-001 through DEC-010 until approved.
 - Verification: documentation and workflow source changes are committed on `audit/erp-system-wide-hardening`; CI and full repository remediation remain pending. No production behavior or business schema was changed.
+
+### CHG-ERP-001 follow-up — Route coverage and permission-aware dashboard
+- Added `docs/ERP_ROUTE_CAPABILITY_INVENTORY.md` mapping all 196 menu leaves to current App dispatch, API namespace evidence and permission codes requiring verification.
+- The route inventory explicitly distinguishes a workspace dispatch from a fully implemented business capability and identifies generic `MenuPage` fallbacks.
+- Replaced dashboard's first-nine-menu-leaves shortcut list with an explicit allowlist of currently dispatched workspaces, filtered by the user's seeded view permission (or super-admin status). The empty state is rendered when the account has no eligible shortcuts.
+- No business rules, API contracts, database schema or permission codes were invented or changed.
+- Verification pending on CI for this branch; browser UAT and full per-route/per-controller authorization audit remain pending.
