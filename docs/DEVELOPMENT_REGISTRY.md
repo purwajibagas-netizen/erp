@@ -651,3 +651,15 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## CHG-ERP-003 — Finance & Accounting foundation gap audit (2026-12-14)
+
+- Audited repository `main` at `dae1e33fb8efad169ef83e15a8a52e5830bd3b8871f53ed5c75e5948160d378f` against the Master ERP source and current backend/frontend inventories.
+- Confirmed implemented finance-adjacent masters: currency, exchange rates, financial years and periods. These are not an accounting ledger or payment system.
+- No Chart of Accounts, journal/GL, AP/AR, cash/bank ledger, supplier payment, customer receipt or payment allocation backend artifacts were found in the inspected migrations/models/controllers/routes/permissions.
+- Purchase Order and Goods Receipt exist. Goods Receipt posts stock ledger/balance and a GoodsReceiptPosted outbox event, but the inspected flow does not post journal/valuation/AP records.
+- Purchase Invoice, three-way matching, Purchase Return/Supplier Credit Note and supplier payment backend workflows were not found in the inspected inventories. Finance and Accounting frontend directories are absent; corresponding menu routes are fallback pages in the route capability inventory.
+- Detailed evidence and recommended implementation gates: `docs/changes/CHG-ERP-003-finance-accounting-foundation-gap-audit.md`.
+- Next work: resolve accounting policy dependencies (DEC-001, DEC-002, DEC-003; plus DEC-004 and DEC-009 for purchasing), approve the accounting core contract, then implement COA + centralized journal posting + source/idempotency/reversal/period controls before AP/AR and cash/bank vertical slices.
+- Documentation-only audit. No application code, schema, API, permission or UI behavior changed. No application tests, CI, database migration run, browser UAT or production verification were performed.
