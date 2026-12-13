@@ -78,6 +78,7 @@ export const erpMenu: MenuItem[] = [
     leaf('Inventory Dashboard', '/inventory/dashboard'),
     leaf('Stock Overview', '/inventory/stock-overview'),
     leaf('Stock Ledger', '/inventory/stock-ledger'),
+    leaf('Stock Reconciliation', '/inventory/reconciliation'),
     leaf('Stock Adjustment', '/inventory/stock-adjustment'),
     leaf('Stock Transfer', '/inventory/stock-transfer'),
     leaf('Stock Opname', '/inventory/stock-opname'),

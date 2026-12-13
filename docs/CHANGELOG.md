@@ -759,3 +759,10 @@ All material repository changes are recorded here. This log does not replace the
 - Displayed reserved, fulfilled, released and outstanding quantities. Physical on-hand is not modified by the UI; it reflects the existing reservation invariant that reservation changes available quantity only.
 - No schema, backend API, permission code, lifecycle status or business rule was changed. Reservation creation remains in Sales Fulfillment, where the required Sales Order line and warehouse context are available.
 - Verification: frontend lint passed with 0 errors and 15 pre-existing warnings; TypeScript/Vite production build passed with the existing >500 kB chunk warning. Existing `StockReservationApiTest` and `StockReservationProtectionTest` cover API list, scope, reserve and release behavior, but no new browser/UI test was added. Browser UAT remains pending.
+
+### CHG-INV-023 - Stock Reconciliation workspace
+- Exposed the existing read-only inventory reconciliation capability as `/inventory/reconciliation` in the Inventory navigation.
+- Connected the route to the existing reconciliation table and pagination already present in `InventoryWorkspace`; the route compares on-hand to ledger net, reserved quantity to active reservation totals, and in-transit quantity to dispatched-but-unreceived transfer totals.
+- Reconciliation remains read-only. Any correction must use the existing auditable adjustment transaction; this change does not introduce physical stock-count sessions or change Stock Opname semantics.
+- No API, database schema, permission code, or inventory posting rule was changed. Existing backend authorization (`inventory.stock.view`) and warehouse scoping remain authoritative.
+- Verification: frontend lint passed with 0 errors and 15 warnings; TypeScript/Vite production build passed (266 modules; existing >500 kB chunk warning). `php artisan test --filter=InventoryStockApiTest` passed: 6 tests, 46 assertions. No browser UAT or dedicated frontend interaction test was run.

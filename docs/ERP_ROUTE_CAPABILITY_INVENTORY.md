@@ -232,3 +232,8 @@ For every row marked as a workspace, verify:
 - automated tests and browser UAT.
 
 For every row marked `MenuPage fallback`, keep it marked as not implemented until its source process, policy, API, permission, database, UI and tests have been delivered together.
+
+
+### Route addition after CHG-INV-023
+
+- `/inventory/reconciliation` ? InventoryWorkspace read-only reconciliation report; GET `/api/v1/inventory/reconciliation`; permission `inventory.stock.view`.
