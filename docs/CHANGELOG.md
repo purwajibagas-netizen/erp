@@ -686,3 +686,11 @@ All material repository changes are recorded here. This log does not replace the
 - The Master ERP specification explicitly states its 190-table count is a prior baseline scope, not evidence that all tables are validated or implemented; it is not final executable SQL or production-ready before migrations and tests pass.
 - The UI/UX Guide explicitly states it is a recommendation baseline, not evidence that frontend implementation or production readiness is complete.
 - No business decision, schema, API contract or production code is changed by this documentation consolidation.
+
+
+### CHG-INV-021 — Static review of added Inventory regression tests
+
+- Reviewed the two independent-worker MariaDB test sources and the multi-transfer reconciliation feature test against the current Stock Reservation, Stock Transfer and Delivery Order service/controller flows.
+- Confirmed the intended scenarios represented by the test source: one receipt winner for duplicate concurrent receipt; release of 2 units racing fulfillment of 3 units from a 5-unit reservation; and aggregation of multiple transfers with one remaining in transit.
+- This is source-level review only. No PHP lint, PHPUnit, MariaDB execution or CI pass is claimed. Current commit has no GitHub workflow run and no combined commit status entries at review time.
+- No production code, schema or business behavior changed.
