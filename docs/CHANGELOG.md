@@ -699,3 +699,14 @@ All material repository changes are recorded here. This log does not replace the
 - Added `BankTransferSchemaTest.php` for schema columns, nullable external-reference uniqueness per source account, and COA mapping relationship.
 - No workflow submission/decision behavior, permission, API, posting, settlement, reversal, or frontend behavior was activated. No default COA codes or mapping rows were seeded.
 - Tests were added but not executed. The migration was not run against SQLite or MariaDB; deployed-engine compatibility and runtime behavior remain unverified. No build/runtime checks or GitHub Actions were run.
+
+## [Unreleased] — CHG-FIN-024 Bank Transfer multi-branch workflow integration
+
+- Extended the existing approval workflow source adapter to support Bank Transfer without adding a parallel approval engine or changing existing Sales Order/Purchase Order source behavior.
+- Bank Transfer approval submission locks the transfer and both account rows, derives the two branch IDs from the source accounts, validates submitter access to both branches, and checks amount/currency against the locked source record.
+- Stores the source and destination branch scopes while retaining the source branch in the existing required `approval_requests.branch_id` column.
+- Resolves workflow approvers only when they have access to every scoped branch (or are super administrators); persists the resolved approver user snapshots through the existing approval request step model.
+- Adds decision-time branch authorization and explicit maker self-approval prevention. Bank Transfer source snapshot changes invalidate the pending approval.
+- Synchronizes existing workflow outcomes to the Bank Transfer status and retains transactional outbox and append-only approval action behavior.
+- Added regression test cases for successful multi-branch approval, submitter destination-branch denial, and approver destination-branch scope mismatch. Tests were not executed.
+- No journal posting, settlement, transit clearing, reversal orchestration, new permission codes, role provisioning or frontend actions were implemented. No tests/build/runtime checks or GitHub Actions were run.
