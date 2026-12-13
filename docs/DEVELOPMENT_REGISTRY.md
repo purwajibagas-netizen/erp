@@ -651,3 +651,11 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## COA standard baseline — 2026-12-14
+
+- User direction: use a standard/general-purpose COA baseline.
+- CHG-ERP-009 defines five account classes (ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE), explicit DEBIT/CREDIT normal balance (contra accounts permitted), company-wide unique string account codes, acyclic parent hierarchy, no hard deletion, and company-wide COA scope.
+- This is a conventional ERP baseline aligned with accrual accounting and SAK/PSAK presentation concepts; accounting standards do not prescribe one universal account-code catalogue. Detailed starter accounts are not seeded without approval.
+- Slice A is COA master only. Journals, posting, GL, mappings and downstream operational integration remain excluded. DEC-002 remains open for monetary journals.
