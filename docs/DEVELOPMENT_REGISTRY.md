@@ -467,3 +467,12 @@ Every source submodule above must eventually be split into independently traceab
 - Existing endpoint, payload fields, permission checks, and backend validation path are unchanged.
 - Scope is intentionally limited to Brand. Other simple forms and complex multi-section forms are not yet migrated; classify and migrate them incrementally after this pilot is reviewed.
 - Verification: implementation committed to main; build/CI result must be checked before marking tested.
+
+
+### CHG-UI-003 — Extend simple-form modal pattern
+- Extended the shared compact modal pattern from Brand to Product Categories, Units, and Unit Conversions.
+- The list/table stays on the workspace page; users open the create form explicitly from the toolbar. Modal supports close and cancel actions.
+- Standardized save success and failure feedback through the shared SweetAlert2 utility for master-data forms.
+- Existing API endpoints, payload construction, permission checks, and backend validation calls are retained.
+- Complex product, variant, barcode, and batch forms remain inline pending a dedicated page-form migration; they are not classified as simple modals.
+- Verification: GitHub Actions for the current main commit is pending; no local build/test claim.
