@@ -502,3 +502,40 @@ All material repository changes are recorded here. This log does not replace the
 - Regression coverage creates independent discrepancies in all three buckets and confirms the report remains read-only and warehouse-scoped.
 - Verification: CI run 48910141034 passed all jobs. Laravel 13: 92 passed / 602 assertions (8 skipped); MariaDB 10.11: 100 passed / 710 assertions; React lint and production build passed.
 - Remaining inventory gates: Stock Opname, valuation/cost adjustment after DEC-001, warehouse picking/packing/tasks, browser E2E and UAT.
+
+
+### CHG-CORE-SEQ-001 — Configurable document numbering foundation
+- Added additive `document_sequences` migration and `DocumentSequence` model for centralized per-document numbering configuration, including optional branch scope, prefix, period format, reset policy, counter and padding.
+- Added `DocumentNumberService` for caller-transaction-scoped allocation, row locking, branch-specific sequence precedence, and fail-closed behavior when no active sequence exists.
+- Added feature tests for annual-format rendering, branch override, transaction requirement and missing configuration. Tests are authored but not yet executed; no test or CI success is claimed.
+- Superseded by CHG-CORE-SEQ-002 for the approved fiscal-year reset scope. MariaDB concurrency, configuration API/UI and consumer integration remain separate acceptance work. Journal/Finance integration is not implemented in this change.
+- The previously referenced `docs/FINANCE_BANK_TRANSFER_POLICY.md` is not present at that repository path on `main`; no bank transfer or journal integration audit is claimed.
+
+
+### CHG-CORE-SEQ-002 — Financial-year scoped document numbering
+- Added an additive migration introducing nullable `document_sequences.financial_year_id` with a restrictive FK to `financial_years` and a fiscal-scope unique index; the original migration was not modified.
+- Added the `DocumentSequence::financialYear()` relationship and fillable/cast support.
+- Updated `DocumentNumberService` to resolve the document date to exactly one financial year, select a sequence within that year, retain branch-specific-over-global precedence, and allocate under the caller's transaction with `lockForUpdate`.
+- `period_format=year` now renders the configured financial-year name. The allocator rejects reset policies other than `year` to prevent calendar-month/never behavior from contradicting the approved fiscal-year reset rule.
+- Expanded feature tests for independent counters across adjacent financial years, backdated document dates, branch override, missing/ambiguous financial-year handling, missing sequence, and transaction requirement. Tests have not yet been executed; no CI or MariaDB result is claimed.
+- Existing sequence rows may have a null `financial_year_id`; they are intentionally not guessed or auto-assigned. Such rows are not eligible for allocation until configured against a financial year.
+- Journal, Sales Order, Purchase Order and other document consumers remain unintegrated. Configuration API/UI and MariaDB concurrency verification remain pending.
+
+
+### CHG-CORE-SEQ-002 verification follow-up — 2026-12-13
+- Retried the PR #5 GitHub Actions workflow once. All jobs again failed before recording any steps; runner IDs were zero and job logs were unavailable (404). This is not evidence of application test failures and no test pass is claimed.
+- Database review found that a unique index containing nullable `branch_id` does not enforce uniqueness for global (NULL branch) sequence rows on MariaDB/SQLite. CHG-CORE-SEQ-003 adds normalized virtual scope keys and a replacement unique index; cross-database execution remains pending.
+- Existing sequence rows with null `financial_year_id` are not auto-assigned; rollout/backfill policy remains open.
+- The allocator does not implement financial-period open/closed enforcement. Consumers that post financial documents must enforce the Master ERP Document's period controls.
+
+
+### CHG-CORE-SEQ-003 — Enforce nullable sequence scope uniqueness
+- Added an additive migration with virtual normalized scope columns for nullable branch and financial-year IDs, then replaced the nullable composite unique index with an index over the normalized scope keys.
+- This closes the database uniqueness gap for global (NULL branch) sequences and prevents duplicate null-FY legacy scopes; it does not assign legacy rows to a financial year.
+- Added a feature test asserting that the database rejects a duplicate global sequence within the same financial year.
+- Cross-database execution on SQLite and MariaDB 10.11 is still pending because the current GitHub Actions jobs are failing before any steps start. No test pass is claimed.
+
+
+### CHG-CORE-SEQ-004 — Expand numbering fallback and ambiguity regression coverage
+- Added feature tests confirming that a global sequence is selected when a branch-specific sequence is absent, and that overlapping financial-year date ranges are rejected as ambiguous.
+- Tests are authored only; execution remains blocked by GitHub Actions jobs failing before steps initialize. No test pass is claimed.
