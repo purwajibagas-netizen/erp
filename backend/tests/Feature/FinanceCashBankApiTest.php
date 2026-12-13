@@ -43,9 +43,12 @@ class FinanceCashBankApiTest extends TestCase
         $this->postJson('/api/v1/finance/cash-bank/transactions', [
             'transaction_no' => 'CB-0001', 'account_id' => $account->id, 'transaction_type' => 'receipt',
             'transaction_date' => '2027-01-10', 'currency_id' => $account->currency_id,
-            'amount' => '100.0000', 'base_amount' => '100.0000', 'status' => 'recorded',
+            'amount' => '100.0000',
         ])->assertCreated();
-        $this->postJson('/api/v1/finance/bank-transfers', [
+                $this->assertDatabaseHas('cash_bank_transactions', [
+            'transaction_no' => 'CB-0001', 'base_amount' => '100.0000', 'status' => 'draft', 'journal_entry_id' => null,
+        ]);
+$this->postJson('/api/v1/finance/bank-transfers', [
             'transfer_no' => 'BT-0001', 'from_account_id' => $account->id, 'to_account_id' => $other->id,
             'transfer_date' => '2027-01-11', 'currency_id' => $account->currency_id,
             'amount' => '20.0000', 'fee_amount' => '0.0000', 'status' => 'posted',
@@ -162,7 +165,7 @@ class FinanceCashBankApiTest extends TestCase
         $transaction = \App\Models\CashBankTransaction::query()->create([
             'transaction_no' => 'CB-MATCH-12', 'account_id' => $account->id, 'transaction_type' => 'receipt',
             'transaction_date' => '2027-01-12', 'currency_id' => $account->currency_id,
-            'amount' => '75.0000', 'base_amount' => '75.0000', 'status' => 'recorded',
+            'amount' => '75.0000', 'base_amount' => '75.0000', 'status' => 'draft',
         ]);
 
         $this->patchJson("/api/v1/finance/bank-reconciliation-lines/{$line->id}/match", [
@@ -190,7 +193,7 @@ class FinanceCashBankApiTest extends TestCase
         $transaction = \App\Models\CashBankTransaction::query()->create([
             'transaction_no' => 'CB-OTHER-12', 'account_id' => $other->id, 'transaction_type' => 'receipt',
             'transaction_date' => '2027-01-12', 'currency_id' => $other->currency_id,
-            'amount' => '25.0000', 'base_amount' => '25.0000', 'status' => 'recorded',
+            'amount' => '25.0000', 'base_amount' => '25.0000', 'status' => 'draft',
         ]);
 
         $this->patchJson("/api/v1/finance/bank-reconciliation-lines/{$line->id}/match", [
@@ -204,4 +207,43 @@ class FinanceCashBankApiTest extends TestCase
         $user = User::create(['name' => 'No access', 'email' => 'noaccess@example.test', 'password' => 'StrongPassword!123']);
         $this->actingAs($user, 'web')->getJson('/api/v1/finance/cash-bank/accounts')->assertForbidden();
     }
+    public function test_cash_bank_transaction_rejects_client_controlled_lifecycle_and_base_amount_fields(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+
+        $this->postJson('/api/v1/finance/cash-bank/transactions', [
+            'transaction_no' => 'CB-MALICIOUS',
+            'account_id' => $account->id,
+            'transaction_type' => 'receipt',
+            'transaction_date' => '2027-01-10',
+            'currency_id' => $account->currency_id,
+            'amount' => '100.0000',
+            'base_amount' => '1.0000',
+            'status' => 'posted',
+            'journal_entry_id' => 999,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('cash_bank_transactions', ['transaction_no' => 'CB-MALICIOUS']);
+    }
+
+    public function test_cash_bank_transaction_rejects_non_idr_until_fx_policy_is_defined(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $usd = Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
+        $account->update(['currency_id' => $usd->id]);
+
+        $this->postJson('/api/v1/finance/cash-bank/transactions', [
+            'transaction_no' => 'CB-USD-001',
+            'account_id' => $account->id,
+            'transaction_type' => 'receipt',
+            'transaction_date' => '2027-01-10',
+            'currency_id' => $usd->id,
+            'amount' => '10.0000',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('cash_bank_transactions', ['transaction_no' => 'CB-USD-001']);
+    }
+
 }
