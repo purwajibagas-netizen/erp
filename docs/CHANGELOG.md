@@ -527,3 +527,10 @@ All material repository changes are recorded here. This log does not replace the
 - Database review found that a unique index containing nullable `branch_id` does not enforce uniqueness for global (NULL branch) sequence rows on MariaDB/SQLite. This must be resolved with a tested cross-database scope key before the configuration layer is accepted.
 - Existing sequence rows with null `financial_year_id` are not auto-assigned; rollout/backfill policy remains open.
 - The allocator does not implement financial-period open/closed enforcement. Consumers that post financial documents must enforce the Master ERP Document's period controls.
+
+
+### CHG-CORE-SEQ-003 — Enforce nullable sequence scope uniqueness
+- Added an additive migration with virtual normalized scope columns for nullable branch and financial-year IDs, then replaced the nullable composite unique index with an index over the normalized scope keys.
+- This closes the database uniqueness gap for global (NULL branch) sequences and prevents duplicate null-FY legacy scopes; it does not assign legacy rows to a financial year.
+- Added a feature test asserting that the database rejects a duplicate global sequence within the same financial year.
+- Cross-database execution on SQLite and MariaDB 10.11 is still pending because the current GitHub Actions jobs are failing before any steps start. No test pass is claimed.
