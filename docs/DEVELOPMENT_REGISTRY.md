@@ -593,3 +593,12 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | `InventoryReconciliationMultipleTransfersTest.php` | Two transfer documents share a stock dimension; one is received, one remains in transit; a deliberate operational balance discrepancy is checked against transfer-derived quantity. | Test source reviewed; authored, not executed. | PHP syntax check and run under supported test database; confirm reconciliation response contract and expected values. |
 
 **CI status for reviewed HEAD:** no GitHub Actions workflow run was returned for the inspected pull-request HEAD, and the combined commit status endpoint returned no status entries. This is absence of CI evidence, not a passing or failing test result. No connected local development device is available in this session, so PHP/Composer/Node commands could not be executed locally.
+
+
+## PR branch synchronization gate — 2026-12-14
+
+- GitHub compare result: `rebuild/erp-end-to-end` is **50 commits ahead / 26 commits behind** `main`; status `diverged`.
+- Shared files changed on both sides: `docs/CHANGELOG.md`, `docs/DEVELOPMENT_REGISTRY.md`, and `docs/MASTER_EXECUTION_PLAN.md`. Main additionally changes the bootstrap workflow and frontend App/Inventory workspace, while this branch contains backend sequence/financial-year changes and Inventory regression tests.
+- **Do not merge or reset blindly.** Preserve main's newer frontend and workflow work, as well as this branch's backend and test work. Reconcile the three shared docs by retaining both independently authored entries and checking unique Change IDs.
+- This session has no connected local development device or safe Git rebase/merge/conflict-resolution action. Branch synchronization and execution are therefore pending; PR #10 remains open. No claim of mergeability or test success is made.
+- Next required execution: fetch latest `main`, merge/rebase into the work branch in a local Git checkout, resolve conflicts, run PHP syntax checks, Laravel SQLite tests, MariaDB 10.11 tests, frontend lint/build, and inspect CI results for the resulting exact HEAD.
