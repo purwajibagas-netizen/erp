@@ -815,3 +815,18 @@ Every source submodule above must eventually be split into independently traceab
 - Identified blocking integration gap: `approval_requests.branch_id` is required and singular, but an approved inter-branch transfer requires scope/authorization to cover both branches. This must be solved additively before wiring Bank Transfer into approval.
 - Identified missing Bank Transfer schema/lifecycle capabilities: external bank reference, approval integration, settlement state/timestamps, posting/reversal references, fee/transit COA mapping, posting and settlement orchestration. Existing schema must not be treated as if these features already exist.
 - No application behavior or schema changed in this increment. This is an approved policy record and source/schema audit. Tests/build/runtime checks and GitHub Actions were not run.
+
+## Latest increment — CHG-FIN-022 Bank Transfer integration audit
+
+| Item | Audited current contract | Implementation consequence |
+|---|---|---|
+| Database | MariaDB 10.11 is the project target; SQLite is the backend example default; other Laravel drivers are configured but not proven for this feature | Design migration for the target engine and explicitly validate nullable unique-reference behavior before claiming portability |
+| Workflow | `WorkflowController::submit` requires one `branch_id`; branch filter and role approver resolution use that one branch | Add a backward-compatible multi-branch approval context; preserve existing Sales/Purchase Order behavior |
+| Journal posting | `JournalPostingService` owns draft-to-posted validation, open-period/date check, balanced base-currency lines, active-account check and reversal journal creation | Reuse the service; do not create a parallel posting implementation or bypass period/reversal controls |
+| Branch authorization | `User::canAccessBranch` is the branch access contract; transfer draft creation checks both account branches | Approval submission and decisions must preserve source and destination branch access |
+| Permissions/roles | Generic Finance cash/bank and workflow permissions exist; Bank Transfer-specific lifecycle permissions and named Finance approver role provisioning were not found in the inspected seeder | Define least-privilege transfer permissions and configure roles/assignments before activating approval/posting |
+| Bank Transfer lifecycle | No transfer-to-journal, cash/bank ledger movement, settlement, transit clearing or reversal orchestration exists | Implement lifecycle commands in separate increments after schema and workflow scope are ready |
+
+**Status:** documentation and source audit only. No application schema, backend or frontend behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+**Next action:** design the additive multi-branch approval scope and Bank Transfer lifecycle schema against MariaDB 10.11, including FK relationships, model/API consumers, and the existing workflow and journal contracts. Do not expose posting until mappings and workflow configuration are valid.
