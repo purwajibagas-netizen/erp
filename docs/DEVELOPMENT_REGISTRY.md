@@ -806,3 +806,12 @@ Every source submodule above must eventually be split into independently traceab
 - Transfer-in-transit accounting is explicitly conditional and requires Finance/Treasury confirmation; inventory in-transit rules are not assumed to define bank-transfer accounting.
 - **Status: PROPOSED / NOT APPROVED.** Business-owner decisions remain required before migration, workflow, posting, journal, balance, reversal or duplicate-block implementation.
 - Documentation-only change. No application code, schema or API behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
+
+### CHG-FIN-021 — Bank Transfer policy approval and implementation gate
+
+- Recorded the user's approval of the six Bank Transfer policy areas on 2026-12-13. Approved baseline: inter-branch within one legal entity with both-branch access; source-account fee; configurable approval bands (<= IDR 10m: one Finance Supervisor; > IDR 10m–IDR 100m: one Finance Manager; > IDR 100m: Finance Manager then Finance Director); conditional in-transit based on settlement confirmation; explicit posting/open-period/balanced-journal/reversal; request idempotency plus scoped external reference and audited duplicate warning.
+- Thresholds and approver roles are configurable defaults, not hardcoded constants. Maker self-approval is prohibited. IDR-only remains until FX policy approval.
+- Audited existing migrations/models: workflow version, workflow request hash, resolved approval request steps and append-only approval actions exist; COA, journal source links and unique journal reversal structures exist; cash/bank account already links to branch and GL account.
+- Identified blocking integration gap: `approval_requests.branch_id` is required and singular, but an approved inter-branch transfer requires scope/authorization to cover both branches. This must be solved additively before wiring Bank Transfer into approval.
+- Identified missing Bank Transfer schema/lifecycle capabilities: external bank reference, approval integration, settlement state/timestamps, posting/reversal references, fee/transit COA mapping, posting and settlement orchestration. Existing schema must not be treated as if these features already exist.
+- No application behavior or schema changed in this increment. This is an approved policy record and source/schema audit. Tests/build/runtime checks and GitHub Actions were not run.
