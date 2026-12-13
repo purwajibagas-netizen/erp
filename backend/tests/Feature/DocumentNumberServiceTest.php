@@ -1,15 +1,15 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Branch;
-use App\\Models\\DocumentSequence;
-use App\\Models\\FinancialYear;
-use App\\Services\\DocumentNumberService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Carbon;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use App\Models\Branch;
+use App\Models\DocumentSequence;
+use App\Models\FinancialYear;
+use App\Services\DocumentNumberService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class DocumentNumberServiceTest extends TestCase
 {
@@ -111,7 +111,7 @@ class DocumentNumberServiceTest extends TestCase
 
     public function test_document_date_must_belong_to_exactly_one_financial_year(): void
     {
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
 
         DB::transaction(
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
@@ -123,7 +123,7 @@ class DocumentNumberServiceTest extends TestCase
         $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
         $this->createSequence('journal', $financialYear->id);
 
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
         app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'));
     }
 
@@ -131,7 +131,7 @@ class DocumentNumberServiceTest extends TestCase
     {
         $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
 
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
         DB::transaction(
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
         );
