@@ -681,7 +681,7 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 |---|---|---|
 | COA schema | Company-wide `chart_of_accounts` table; unique account code; nullable self-FK parent; five account classes; normal balance; control and active flags. | MariaDB migration execution and rollback verification. |
 | COA model | Parent/children relationships and leaf-account postability helper. | Journal posting service must call and enforce postability server-side. |
-| COA API | Authenticated list/search/filter/paginate, detail with immediate hierarchy, create and update endpoints. | API feature tests, authorization tests, concurrency duplicate-code test and API contract review. |
+| COA API | Authenticated list/search/filter/paginate, detail with immediate hierarchy, create and update endpoints. | CI Laravel suite and MariaDB 10.11 suite passed at `2139b630`; dedicated concurrent duplicate-code/hierarchy tests, expanded API contract review and browser UAT remain pending. |
 | COA permissions | `accounting.coa.view` and `accounting.coa.manage` seeded through IdentityPermissionSeeder. | Verify permission assignment and Gate behavior in tests. |
 | Hierarchy integrity | Reject self-parent and descendant-parent cycles during update; FK restricts deleting referenced parent. | Concurrent hierarchy updates and parent-child delete policy require tests; no delete endpoint is exposed. |
 
