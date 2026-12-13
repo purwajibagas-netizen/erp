@@ -578,3 +578,13 @@ All material repository changes are recorded here. This log does not replace the
 - Removed the duplicate global page heading from non-dashboard menu routes; those routes now use the contextual header inside `MenuPage`. Dashboard retains its global heading.
 - No business logic, API, authorization, or data contract changes.
 - Verification: GitHub Actions for the resulting `main` commit is pending.
+
+
+### CHG-MD-001 — Dedicated product creation page and atomic variant creation
+
+- Removed the dedicated product-create route's dependency on the legacy modal visibility state; the form is now rendered by route mode.
+- Initialized submitted product defaults (`product_type=stock`, `tracking_type=none`) so visible select defaults match the request payload.
+- Added a create-page loader mode that fetches only category, brand, and unit references; product listing no longer triggers a duplicate products request on initial load.
+- Product creation authorization now uses the manage permission independently from the product-list view permission; backend Gate authorization remains authoritative.
+- Added feature tests for one product with multiple variants in a single request and rejection of duplicate variant SKUs without creating a product or partial variants.
+- Verification is pending: targeted Laravel tests, frontend lint/build, GitHub Actions, and browser UAT. This change is not marked complete until those checks pass.
