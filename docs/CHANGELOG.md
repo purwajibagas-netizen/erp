@@ -643,3 +643,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added an API regression test confirming a branch-scoped identity administrator receives only the branch and warehouse rows within their branch access.
 - The existing Super Admin behavior remains company-wide through the model scopes.
 - Verification: source and test committed; PHPUnit and runtime checks have not been executed. No test pass is claimed.
+
+
+### CHG-INVENTORY-AUDIT-001 — Inventory transaction end-to-end source audit
+- Inspected Goods Receipt, Stock Transfer, Delivery Order, Stock Reservation, StockDimensionService, StockDimension/StockLedger models, API route registrations and the balance/ledger/reservation/in-transit reconciliation query.
+- Recorded the transactional posting, access-scope and ledger/outbox behaviors, plus test/acceptance gaps in the Development Registry.
+- No application code, schema, permission, API contract or business rule was changed because this source-only review did not establish a defect that could safely be corrected without additional lifecycle policy or executable regression evidence.
+- Verification boundary: GitHub source inspection only. PHPUnit, MariaDB concurrency/runtime, frontend lint/build, browser UAT and CI were not executed.
