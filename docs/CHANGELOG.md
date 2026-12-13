@@ -591,3 +591,10 @@ All material repository changes are recorded here. This log does not replace the
 
 - Verification follow-up: GitHub Actions run `49148550504` passed Laravel tests on SQLite and MariaDB 10.11 plus React lint/build after removing an invalid test assumption about variant relation ordering. Subsequent UI route-shell/loading refinements are covered by newer CI runs and remain pending at this point. Browser UAT remains pending.
 - Source discrepancy recorded in `docs/changes/CHG-MD-001-product-create-page-and-variants.md`: source detailed schema says `product_variants.variant_name` VARCHAR(190), current migration uses VARCHAR(150); no schema change was made. Barcode remains normalized through `product_barcodes`.
+
+### CHG-FOUNDATION-AUDIT-001 — Foundation baseline audit
+
+- Corrected the Development Registry's stale Laravel 13 label to the verified Laravel 12 / PHP 8.2 runtime and recorded the frontend runtime versions from the package manifest.
+- Recorded evidence-based Foundation findings: API request tracing, the incomplete/undocumented global error envelope, SQLite default test configuration with a separate MariaDB CI job, UTC/en/SQLite framework defaults requiring deployment/business-policy confirmation, and the CI trigger scope for the rebuild branch.
+- No runtime, schema, API behavior, or business logic was changed. No production configuration was inferred or altered.
+- Verification: GitHub source inspection only. No backend tests, frontend lint/build, MariaDB execution, browser UAT, or CI run was executed for this documentation-only commit. CI must be run against the resulting commit before treating it as verified by automation.
