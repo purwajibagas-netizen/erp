@@ -1,6 +1,6 @@
 # ERP Single workspace
 
-- Backend: Laravel 13 REST API in `backend/`.
+- Backend: Laravel 12 REST API in `backend/` (PHP `^8.2`, sesuai `backend/composer.json`).
 - Frontend: React + TypeScript + Vite in `frontend/`.
 - Database target: MariaDB.
 - Architecture: modular monolith backend with a separately built frontend.

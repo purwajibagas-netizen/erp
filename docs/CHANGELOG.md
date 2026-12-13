@@ -599,3 +599,23 @@ All material repository changes are recorded here. This log does not replace the
 
 - Verification follow-up: GitHub Actions run `49148550504` passed Laravel tests on SQLite and MariaDB 10.11 plus React lint/build after removing an invalid test assumption about variant relation ordering. Subsequent UI route-shell/loading refinements are covered by newer CI runs and remain pending at this point. Browser UAT remains pending.
 - Source discrepancy recorded in `docs/changes/CHG-MD-001-product-create-page-and-variants.md`: source detailed schema says `product_variants.variant_name` VARCHAR(190), current migration uses VARCHAR(150); no schema change was made. Barcode remains normalized through `product_barcodes`.
+
+
+## 2026-12-14
+
+### CHG-ERP-001 — Repository-wide audit baseline and platform consistency
+- Established a cross-system audit baseline covering menu/page inventory, frontend route composition, backend/API coverage, schema and integration acceptance, CI, and unresolved business decisions.
+- Inventory from repository source: 196 menu leaves, 195 module page files, 25 backend HTTP files, 53 Eloquent models, and 4 console commands. A sample of Sales Order and Journal Entry page files confirms placeholder-only implementations; the sample is not represented as a complete review of every page file.
+- Corrected the workspace platform note and conditional bootstrap workflow to Laravel 12 / PHP 8.2, consistent with the Master ERP Document v1.2 and current `backend/composer.json` (`laravel/framework ^12.0`, PHP `^8.2`). No backend framework upgrade was performed.
+- Recorded that routes and placeholder files do not constitute completed business capabilities. Remediation is to proceed through integrated dependency waves and preserve DEC-001 through DEC-010 until approved.
+- Verification: documentation and workflow source changes are committed on `audit/erp-system-wide-hardening`; CI and full repository remediation remain pending. No production behavior or business schema was changed.
+
+### CHG-ERP-001 follow-up — Route coverage and permission-aware dashboard
+- Added `docs/ERP_ROUTE_CAPABILITY_INVENTORY.md` mapping all 196 menu leaves to current App dispatch, API namespace evidence and permission codes requiring verification.
+- The route inventory explicitly distinguishes a workspace dispatch from a fully implemented business capability and identifies generic `MenuPage` fallbacks.
+- Replaced dashboard's first-nine-menu-leaves shortcut list with an explicit allowlist of currently dispatched workspaces, filtered by the user's seeded view permission (or super-admin status). The empty state is rendered when the account has no eligible shortcuts.
+- No business rules, API contracts, database schema or permission codes were invented or changed.
+- Verification pending on CI for this branch; browser UAT and full per-route/per-controller authorization audit remain pending.
+
+- Verification: GitHub Actions run `49149462829` completed successfully for Laravel SQLite tests, Laravel MariaDB 10.11 tests, and React TypeScript/lint/build checks. This evidence covers the route inventory/dashboard change at commit `e8883cf`; subsequent audit-note-only updates require their own latest-head CI confirmation.
+- Security/route review added to CHG-ERP-001: inventory routes currently render one combined workspace; serial-number listing lacks explicit current-warehouse filtering; batch scope needs source-policy confirmation; identity scope assignment behavior is intentionally preserved because existing tests permit it. No unapproved behavior changes were made for these findings.
