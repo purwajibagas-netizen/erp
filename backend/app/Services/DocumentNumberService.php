@@ -11,11 +11,8 @@ use RuntimeException;
 final class DocumentNumberService
 {
     /**
-     * Allocate a number from a configured sequence.
-     *
-     * The caller must execute this method inside its document creation
-     * transaction. The sequence row lock is held until that transaction
-     * commits or rolls back.
+     * Allocate the next document number within the caller's transaction.
+     * The sequence row lock is retained until the outer transaction ends.
      */
     public function next(string $documentType, ?int $branchId, Carbon $date): string
     {
@@ -42,10 +39,6 @@ final class DocumentNumberService
             throw new RuntimeException("No active document sequence configured for [{$documentType}].");
         }
 
-        $number = $sequence->next_number;
-        $sequence->next_number = $number + 1;
-        $sequence->save();
-
         $period = match ($sequence->period_format) {
             'year' => $date->format('Y'),
             'month' => $date->format('Ym'),
@@ -53,8 +46,21 @@ final class DocumentNumberService
             default => throw new InvalidArgumentException('Unsupported document sequence period format.'),
         };
 
+        if (! in_array($sequence->reset_policy, ['year', 'month', 'never'], true)) {
+            throw new InvalidArgumentException('Unsupported document sequence reset policy.');
+        }
+
+        // Reset is keyed by configured calendar period, not inferred from
+        // the current counter. Keep separate sequence rows per period below.
+        $number = $sequence->next_number;
+        $sequence->next_number = $number + 1;
+        $sequence->save();
+
         $counter = str_pad((string) $number, $sequence->padding, '0', STR_PAD_LEFT);
-        $parts = array_filter([$sequence->prefix, $period, $counter], static fn ($part) => $part !== null && $part !== '');
+        $parts = array_filter(
+            [$sequence->prefix, $period, $counter],
+            static fn ($part) => $part !== null && $part !== ''
+        );
 
         return implode('/', $parts);
     }
