@@ -766,3 +766,11 @@ All material repository changes are recorded here. This log does not replace the
 - Reconciliation remains read-only. Any correction must use the existing auditable adjustment transaction; this change does not introduce physical stock-count sessions or change Stock Opname semantics.
 - No API, database schema, permission code, or inventory posting rule was changed. Existing backend authorization (`inventory.stock.view`) and warehouse scoping remain authoritative.
 - Verification: frontend lint passed with 0 errors and 15 warnings; TypeScript/Vite production build passed (266 modules; existing >500 kB chunk warning). `php artisan test --filter=InventoryStockApiTest` passed: 6 tests, 46 assertions. No browser UAT or dedicated frontend interaction test was run.
+
+
+### CHG-ERP-006 — Accounting shared platform contract review
+- Verified the concrete HTTP idempotency scope/24-hour TTL and documented why it cannot replace durable accounting source-effect uniqueness.
+- Verified outbox dispatch/retry behavior and documented redelivery risk and consumer idempotency requirement.
+- Verified transaction-bound fiscal-year document numbering, row locking, branch-specific precedence and global fallback.
+- Confirmed FinancialPeriod master model is not itself a posting lock or close/reopen workflow.
+- No application code, schema, migration, API, permission or frontend behavior changed. No tests, CI, migration, concurrency tests, browser UAT or production checks run for this documentation change.
