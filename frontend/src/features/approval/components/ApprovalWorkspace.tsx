@@ -7,12 +7,12 @@ import '../styles/approval.css'
 type ApiUser = { permissions: string[]; is_super_admin: boolean }
 type Row = Record<string, unknown> & { id?: number }
 
-export function ApprovalWorkspace({user}:{user:ApiUser}){
+export function ApprovalWorkspace({user,initialTab='inbox',showTabs=true}:{user:ApiUser;initialTab?:'inbox'|'definitions';showTabs?:boolean}){
  const canInbox=user.is_super_admin||user.permissions.includes('workflow.requests.inbox')
  const canViewDefinitions=user.is_super_admin||user.permissions.includes('workflow.definitions.view')
  const canManageDefinitions=user.is_super_admin||user.permissions.includes('workflow.definitions.manage')
  const canSeeRoles=user.is_super_admin||user.permissions.includes('identity.roles.view')
- const [tab,setTab]=useState<'inbox'|'definitions'>('inbox')
+ const [tab,setTab]=useState<'inbox'|'definitions'>(initialTab)
  const [tasks,setTasks]=useState<Row[]>([]),[definitions,setDefinitions]=useState<Row[]>([]),[roles,setRoles]=useState<Row[]>([])
  const [comments,setComments]=useState<Record<string,string>>({})
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
