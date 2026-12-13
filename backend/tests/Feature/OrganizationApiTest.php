@@ -144,4 +144,48 @@ class OrganizationApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $warehouse->id);
     }
+
+    public function test_financial_year_and_period_date_ranges_reject_overlaps(): void
+    {
+        $user = User::create([
+            'name' => 'System Admin',
+            'email' => 'financial-admin@example.test',
+            'password' => 'StrongPassword!123',
+        ]);
+        $role = Role::create([
+            'code' => 'SUPER_ADMIN',
+            'name' => 'Super Administrator',
+            'is_system' => true,
+            'is_super_admin' => true,
+        ]);
+        $user->roles()->attach($role, ['assigned_at' => now()]);
+
+        $this->actingAs($user, 'web')
+            ->postJson('/api/v1/organization/financial-years', [
+                'name' => 'FY 2027',
+                'start_date' => '2027-01-01',
+                'end_date' => '2027-12-31',
+            ])->assertCreated();
+
+        $this->postJson('/api/v1/organization/financial-years', [
+            'name' => 'FY 2027 Overlap',
+            'start_date' => '2027-06-01',
+            'end_date' => '2028-05-31',
+        ])->assertUnprocessable()->assertJsonValidationErrors('start_date');
+
+        $yearId = \App\Models\FinancialYear::query()->where('name', 'FY 2027')->value('id');
+
+        $this->postJson("/api/v1/organization/financial-years/{$yearId}/periods", [
+            'period_code' => '2027-01',
+            'start_date' => '2027-01-01',
+            'end_date' => '2027-01-31',
+        ])->assertCreated();
+
+        $this->postJson("/api/v1/organization/financial-years/{$yearId}/periods", [
+            'period_code' => '2027-01B',
+            'start_date' => '2027-01-15',
+            'end_date' => '2027-02-15',
+        ])->assertUnprocessable()->assertJsonValidationErrors('start_date');
+    }
+
 }

@@ -20,8 +20,8 @@ class UserController extends Controller
     {
         Gate::authorize('identity.users.manage');
         return $this->success([
-            'branches' => Branch::query()->orderBy('code')->get(['id', 'code', 'name']),
-            'warehouses' => Warehouse::query()->with('branch:id,code,name')->orderBy('branch_id')->orderBy('code')->get(['id', 'branch_id', 'code', 'name']),
+            'branches' => Branch::query()->visibleTo(request()->user())->orderBy('code')->get(['id', 'code', 'name']),
+            'warehouses' => Warehouse::query()->visibleTo(request()->user())->with('branch:id,code,name')->orderBy('branch_id')->orderBy('code')->get(['id', 'branch_id', 'code', 'name']),
         ]);
     }
 

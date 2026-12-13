@@ -16,6 +16,17 @@
 | API + frontend foundation | Passed | Actions run \`48735347966\` |
 | Business modules | In progress | Core & Organization schema on feature branch |
 
+## Foundation audit — 2026-12-14
+
+| Area | Verified repository evidence | Assessment / next action |
+|---|---|---|
+| Runtime versions | `backend/composer.json`: PHP `^8.2`, Laravel `^12.0`; `frontend/package.json`: React `^19.3.1`, TypeScript `~7.0.2`, Vite `^8.4.0` | Registry's former Laravel 13 label was stale and is corrected above. Runtime stack is not to be upgraded as part of this documentation correction. |
+| API routing and tracing | `bootstrap/app.php` sets API prefix `api/v1`, stateful API middleware, request-ID middleware and idempotency alias; `AssignRequestId` creates a UUID, adds it to log context and returns `X-Request-ID` | Implemented in source. Verify correlation behavior on thrown exceptions and ensure request ID is retained in error responses during API contract testing. |
+| API error contract | `bootstrap/app.php` requests JSON rendering for API paths; no project-wide exception renderer/envelope is registered there. `GET /api/v1/status` has a success/data/meta envelope. | A consistent error envelope is not established by these inspected files. Keep this as an open Foundation contract item; map existing controller responses and frontend error handling before designing a change. |
+| Test database coverage | `backend/phpunit.xml` defaults the suite to SQLite in-memory; CI workflow defines separate SQLite and MariaDB 10.11 backend jobs. | Local/default PHPUnit execution alone is not MariaDB evidence. Retain both CI database jobs and verify them on the current rebuild commit/PR. |
+| Environment defaults | `backend/config/app.php` defaults timezone to UTC and locale to en; `backend/config/database.php` defaults DB connection to SQLite. | These are framework defaults, not automatically defects. Confirm deployment environment and approved business timezone/locale policy before changing; do not assume Asia/Jakarta or Indonesian locale globally. |
+| CI trigger scope | `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. | A rebuild branch without a PR has no automatic push-triggered CI under this workflow. Run workflow manually on the branch or open a PR when ready; historical run IDs are not evidence for current HEAD. |
+
 ## Phase and feature registry
 
 | 00 | CHG-ERP-001 — Repository-wide audit baseline | Audit menu/page coverage, frontend route composition, backend/API surface, source/version consistency, acceptance gates and cross-module dependencies; route-to-capability inventory; permission-aware dashboard shortcuts | AUDIT BASELINE RECORDED | No schema change | No business API change | Inventory: 196 menu leaves; route matrix classifies 45 leaves to active/shared workspace dispatch and 151 to generic MenuPage fallback; 195 module page files; sampled placeholder pages confirmed | Audit record `docs/changes/CHG-ERP-001-repository-wide-audit.md`; source/version correction for Laravel 12; CI for dashboard and inventory follow-up pending; browser UAT pending | Execute remediation by dependency waves, not isolated UI features; preserve DEC-001..DEC-010 and module completion evidence |
@@ -23,11 +34,11 @@
 
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
-| 01 | Foundation — project skeleton | Laravel 12, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions \`48734383070\`; CI \`48734758489\` passed | — |
+| 01 | Foundation — project skeleton | Laravel 12 (PHP ^8.2), React 19 + TypeScript 7 + Vite 8, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions \`48734383070\`; CI \`48734758489\` passed | — |
 | 01 | Foundation — API conventions and request tracing | API v1 status envelope and request correlation ID | COMPLETED | N/A | Implemented | N/A | CI run \`48735347966\` passed | Error envelope/auth remain separate decisions |
 | 01 | Foundation — ERP frontend shell | Indonesian shell, responsive navigation, empty states | COMPLETED | N/A | N/A | Implemented | CI run \`48735347966\` passed | Replace module placeholders as features become available |
-| 02 | Core & Organization — initial schema and organization APIs | Company profile, currencies, exchange rates, branches, warehouses, financial years and periods | FOUNDATION COMPLETED | Initial migration and Eloquent models | Protected profile/branch/warehouse/currency/exchange-rate/year/period APIs | Organization/profile, branch, warehouse, currency, exchange-rate, financial-year and period screens; profile update, branch/warehouse/currency edit, reference dropdowns, server pagination | API milestone CI `48738185804`; UI refinement CI `48790829152` passed; MariaDB 10.11 full-suite CI `48854988860` passed: 73 Laravel tests / 410 assertions; React lint and production build | Browser integration; MariaDB verification; add exchange-rate/financial-year update only after API semantics are designed; add period close/reopen only with audit/posting controls |
-| 02 | Core & Organization — fiscal-year document numbering foundation | Sequence counter scoped by document type, branch (with global fallback), and financial year; date-based FY resolution; transactional row-locked allocation | FOUNDATION COMPLETED | Additive `financial_year_id` FK plus virtual normalized branch/FY scope keys and DB-enforced effective-scope unique index; original migrations retained | `DocumentSequence` relation to `FinancialYear`; `DocumentNumberService` resolves exactly one FY from document date, prioritizes branch config, and fails closed for missing/ambiguous FY or sequence; protected configuration API (`GET/POST/PATCH /api/v1/organization/document-sequences`) with immutable scope fields and `organization.document-sequences.view/manage` permissions; SO/PO creation allocates the final number with logged legacy `*-DRAFT-{uuid}` fallback when unconfigured | Organization workspace "Nomor dokumen" tab: sequence list/create/edit with financial-year and branch dropdowns, permission-gated | Feature tests for FY counter isolation, backdated documents, branch override, missing FY/sequence and transaction requirement executed locally 2026-12-13: SQLite (PHP 8.2.12) full suite 102 passed / 8 skipped / 0 failed; MariaDB 10.4.32 full suite 107 passed / 3 skipped (pcntl_fork unavailable on Windows) / 0 failed; `DocumentNumberServiceTest` 10/10; 2026-12-14 configuration API and SO/PO integration: `DocumentSequenceApiTest` + `DocumentNumberIntegrationTest` 16/16 passed on SQLite and MariaDB 10.4, full suite 118 passed / 8 skipped / 0 failed, React lint 0 errors, production build passed | Run GitHub Actions CI on Laravel 12; integrate journal numbering when the Finance module lands; browser UAT for the sequence configuration screen |
+| 02 | Core & Organization — initial schema and organization APIs | Company profile, currencies, exchange rates, branches, warehouses, financial years and periods | FOUNDATION IMPLEMENTED — ACCEPTANCE PENDING | Initial migration and Eloquent models; unique keys for currency, branch, warehouse-per-branch, exchange-rate pair/date, financial-year name and period code/year | Protected profile/branch/warehouse/currency/exchange-rate/year/period APIs; branch and warehouse access scopes; date-range validation for years/periods | Organization workspace supports profile update, branch/warehouse/currency edit, exchange-rate and financial-year/period create/list, reference selectors and server pagination | Historical CI runs `48738185804`, `48790829152`, `48854988860` predate current HEAD and are not current-commit verification | Static audit 2026-12-14: exchange-rate and financial-year update endpoints absent; period close/reopen endpoints absent although status/closed metadata exists in schema; year/period overlap checks are query-then-insert without transaction/serialization or database exclusion constraint, so concurrent requests may bypass the overlap rule; no update/close lifecycle acceptance tests were identified in inspected OrganizationApiTest. Next: define audited period close/reopen policy and safe overlap serialization before implementation; run MariaDB 10.11 and browser UAT on current branch |
+| 02 | Core & Organization — fiscal-year document numbering foundation | Sequence counter scoped by document type, branch (with global fallback), and financial year; date-based FY resolution; transactional row-locked allocation | FOUNDATION IMPLEMENTED — ACCEPTANCE PENDING | Existing additive migrations, generated effective-scope keys and unique index | Protected configuration API; SO/PO allocate final configured numbers; configuration update now uses a transaction and locks the same sequence row as the allocator, preventing stale counter rewind | OrganizationWorkspace includes the "Nomor dokumen" tab with permission-gated create/edit/list; the separate `Numbering-Document-SequencePage.tsx` file remains a generic placeholder and must not be treated as the actual delivered screen | Existing service/API/integration tests are present; this controller change has not yet been run through local tests or CI | Remaining: MariaDB 10.11 concurrency proof; decide legacy NULL-FY rollout/cleanup; approve FY-name separator and closed-FY backdating policy; browser UAT; integrate journal numbering when Finance exists |
 | 04 | Master Data — commercial master data | Customer/supplier groups and records, supplier-product relationships, preferred supplier per product, customer price list headers and items | FOUNDATION IN PROGRESS | Commercial migration for customer/supplier/groups, supplier products, price lists and items | Protected APIs for customer/supplier CRUD, groups, supplier-product create/list/update, price-list create/list/update and item create/list/update; item update verifies parent ownership and revalidates product/variant/unit relationships; preferred supplier assignment locks product row | Commercial workspace for customers, suppliers, groups, supplier products, price-list headers and item management | CI run `48808500604`: Laravel tests and React lint/build passed after supplier-product edit workflow | MariaDB 10.11 migration and full-suite compatibility verified in CI run `48854988860`; browser integration remains pending; price-list duplicate/overlap policy remains unspecified |
 | 04 | Master Data — catalog foundation | Product categories, brands, UOM, UOM conversions, products, variants, barcodes, batch policy, costing config | FOUNDATION IN PROGRESS | Additive catalog migration: categories, brands, units, unit conversions, products, variants, barcodes, product UOM conversions, batch config | Protected paginated APIs for category/brand/unit/product CRUD, global UOM conversion creation, variant/barcode creation, product UOM conversion creation, batch config update; product type and tracking validation | React workspace for category, brand, unit, product, global unit conversion, variants, barcode and batch config list/create/update | CI run `48796311316`: 36 Laravel tests / 130 assertions; React lint and production build passed | Continue commercial master data UI and item workflows; resolve DEC-001 before product costing configuration; browser and MariaDB verification |
 | 05 | Shared Services — idempotency, outbox and workflow approval foundation | Idempotent transaction commands; transactional event publication; versioned approval workflow and immutable routing snapshot | FOUNDATION IN PROGRESS | Additive `idempotency_keys`, `outbox_messages`, workflow definition/version/step, approval request/request step/action tables | Idempotency on SO/PO and workflow commands; outbox publisher; definition/version create+publish; role/user routing with branch/currency/amount conditions; serial/parallel decisions; reject/revision/resubmit; append-only actions | Approval inbox, workflow definition/version UI, publish action, and Sales/Purchase Order submit-for-approval controls | CI run `48830151684` passed: 54 Laravel tests / 294 assertions; React lint and production build passed. Order source adapter CI run `48832314907` passed: 56 Laravel tests / 306 assertions. Approval UI + stale snapshot regression CI run `48833558235` passed: 57 Laravel tests / 312 assertions, React lint and production build | MariaDB 10.11 full-suite compatibility verified in CI run `48854988860`; approval notification consumer + inbox UI shipped (CHG-SS-002 / CHG-FE-001); remaining: scheduled idempotency-key cleanup job, department/SLA/delegation policy, production outbox worker verification |
@@ -35,6 +46,15 @@
 | 07–08 | Sales & Purchasing — multi-item order foundation | Draft SO/PO header-detail, multi-item APIs, branch scope, product/unit validation, server totals | FOUNDATION IMPLEMENTED — ACCEPTANCE GATES PENDING | Additive SO/PO header and item migrations | Protected create/list/detail/update APIs; atomic header+lines; draft-only update with row locking, server-side recalculation, outbox event and idempotency | Sales/Purchasing workspaces support multi-line create and draft edit; detail loaded from list response; edit action restricted to draft | CI run `48903084250` passed: Laravel 13 tests, MariaDB 10.11 full suite (88 tests / 598 assertions), React lint and production build | Server pagination/search; browser E2E and UAT; inventory dimensions/valuation and remaining warehouse acceptance gates are tracked separately |
 | 03 | Identity & Authorization — Sanctum SPA authentication | Cookie/session login, CSRF, logout, current identity, login throttling | COMPLETED | Sanctum token table migration | Login/logout/me API, stateful middleware, request throttling | Login screen and session-aware shell | CI run `48737055739`: Laravel 16 tests / 52 assertions; React lint/build passed | Configure real domain and MariaDB in deployment |
 | 03 | Identity & Authorization — RBAC and organization scope | Roles, permissions, user-role assignments, branch/warehouse access | ADMINISTRATION FOUNDATION COMPLETED | Existing RBAC/scope pivots reused | Protected user, role, permission-catalog and scope-assignment APIs; protected custom-role CRUD | React administration workspace for users, roles, permissions and branch/warehouse assignments; CI run `48794361247`: 30 Laravel tests / 102 assertions, React lint and production build passed | Browser integration; MariaDB verification; browser integration; MariaDB verification; test production session refresh after role changes |
+
+## Core & Organization audit — 2026-12-14
+
+- Inspected organization routes, controllers, core migration, Eloquent models, OrganizationWorkspace, organization API client/loader/config, and the available organization feature test file on branch `rebuild/erp-end-to-end`.
+- Confirmed: company profile is singleton-keyed; branch codes are company-wide unique; warehouse codes are unique within a branch; exchange-rate pair/effective-date is database-unique; financial-year names and period-code/year are database-unique. Branch and warehouse list/detail paths apply user scope checks; create/update paths apply organization permissions and branch/warehouse access checks.
+- Confirmed missing lifecycle APIs: exchange rates and financial years expose create/list only; financial periods expose create/list only. Financial period schema already contains `status`, `closed_at`, and `closed_by`, but no close/reopen route/controller action was found. Do not infer a close policy or expose these fields as arbitrary CRUD.
+- Correctness risk and mitigation in progress: financial-year creation now runs in a transaction and locks a persistent singleton mutex row before checking overlap, including when the financial-year table is empty. Period creation now runs in a transaction and locks its parent financial-year row before checking duplicate period code and overlap. This serializes writes at the relevant scope on databases honoring row locks; behavior still requires MariaDB 10.11 runtime verification. No database exclusion constraint was added.
+- Frontend observation: OrganizationWorkspace has create/edit/list flows for profile, branch, warehouse and currency, and create/list for exchange rates and financial years/periods. Period close/reopen and update forms are absent. Existing separate settings page files remain placeholders and are not evidence of delivery.
+- Follow-up implementation: added migration `2026_12_14_080000_create_organization_date_range_locks_table.php`, transactional serialization in `FinancialYearController`, and regression coverage for overlapping financial-year and period ranges in `OrganizationApiTest`. Verification boundary: source changes and documentation only; tests, migrations, MariaDB 10.11 runtime, browser session, and current-HEAD CI have not been executed.
 
 ## Master Data design notes
 
@@ -480,6 +500,138 @@ Every source submodule above must eventually be split into independently traceab
 - Complex product, variant, barcode, and batch forms remain inline pending a dedicated page-form migration; they are not classified as simple modals.
 - Verification: GitHub Actions for the current main commit is pending; no local build/test claim.
 
+### Identity & Authorization — scoped assignment reference correction
+
+- Audit confirmed that `GET /api/v1/identity/scopes` required `identity.users.manage` but returned all company branches and warehouses, unlike the organization list endpoints which apply `visibleTo($user)`.
+- Updated the reference endpoint to apply `Branch::visibleTo()` and `Warehouse::visibleTo()`, limiting assignment options to the actor's accessible branches and warehouses (Super Admin retains company-wide visibility through the existing model scopes).
+- Added `test_identity_scope_reference_data_is_limited_to_actor_branch_access` to assert inaccessible branch/warehouse records are absent.
+- Other audit evidence: Gate permission resolution is registered in `AppServiceProvider::boot()` via `Gate::before`; branch and warehouse models provide `visibleTo()`; the inspected inventory balance, sales order, purchase order and workflow endpoints apply relevant branch/warehouse scope checks.
+- Remaining audit risks: batch and serial tracking list endpoints were observed without warehouse visibility predicates; these require relationship-aware scope filtering before Identity & Authorization can be considered complete. User administration index/show and role/permission catalogs are company-wide and require confirmation that the intended administrative model is company-wide rather than branch delegated.
+- Verification: source changes and regression test committed; PHPUnit, frontend checks, MariaDB, CI and browser UAT have not been run for this change. Status remains IMPLEMENTED, NOT TESTED.
+
+
+## Inventory transaction end-to-end audit — 2026-12-14
+
+| Flow | Verified source behavior | Assessment |
+|---|---|---|
+| Goods Receipt | `GoodsReceiptController` locks the Purchase Order and PO lines, checks PO state and branch/warehouse alignment, validates remaining ordered quantity, resolves batch/serial dimensions, updates balances, appends immutable ledger movements, updates PO receipt state, and writes an outbox event inside one transaction. Receipt list is warehouse-scoped. | Core posting path is implemented in source. Runtime/concurrency behavior is not independently tested in this audit. |
+| Stock Transfer | `StockTransferController` creates draft transfers, validates both warehouse access and active warehouses, dispatches source stock into in-transit quantity, receives into destination stock, writes separate immutable ledger legs, and emits outbox events. Transfer list is visible when actor can access either endpoint warehouse. | Two-leg lifecycle is represented. Cross-warehouse lock ordering, partial receipt/cancellation policy, and repeated-request behavior require explicit tests and business acceptance. |
+| Delivery Order | `DeliveryOrderController` creates draft delivery orders from Sales Order lines and active reservations; posting locks the document/order/lines/reservations/balances, validates reservation and stock sufficiency, decrements on-hand/reserved quantities, updates serial location and Sales Order fulfillment, writes ledger movement and outbox event. | Posting path has transactional controls in source. End-to-end retry, duplicate line/reservation, and concurrent fulfillment tests remain required. |
+| Stock Reservation | `StockReservationController` scopes list results by visible warehouse and delegates reserve/release operations to `StockReservationService`. Delivery Order requires an active reservation for the same order line, product, variant, warehouse and stock dimension. | Reservation is linked to fulfillment. Full lifecycle tests across concurrent reserve/release/post remain acceptance requirements. |
+| Stock dimension | `StockDimensionService` validates product tracking type, variant ownership, active location ownership, batch-product ownership, and serial-product ownership; serial inherits its linked batch. | Centralized dimension validation exists. Serial tracking lifecycle still needs broader integration coverage. |
+| Balance / ledger reconciliation | `InventoryController` compares on-hand with ledger quantity, reserved quantity with active reservation totals, and in-transit quantity with dispatch less receipt totals, restricted to warehouses visible to the actor. | Reconciliation query is present. Mathematical correctness for complex cases (multiple transfers per line, partial receipts, legacy data and reversals) requires fixture-driven tests against MariaDB. |
+
+### Explicit audit boundaries and remaining risks
+- No confirmed defect justified a production code change in this source-only pass; no speculative authorization predicate or inventory rule was added.
+- Batch and serial master records can exist before a warehouse stock dimension is assigned. Therefore a blanket warehouse filter on batch/serial master lists is not safe without a defined receipt/reference-data access policy.
+- The source uses transaction locks for the main posting paths, but this inspection does not prove MariaDB lock behavior or concurrent correctness.
+- Required next acceptance evidence: tests for Goods Receipt partial/full receipt and over-receipt; transfer dispatch/receipt including serial and partial receipt policy; reservation concurrency and duplicate fulfillment; Delivery Order retry/idempotency; balance-ledger-reservation-in-transit reconciliation; authorization across source/destination warehouses.
+- No PHPUnit, MariaDB runtime, frontend build, browser UAT, or CI run was executed as part of this audit. Do not mark these flows tested or production-ready.
+
+
+## Inventory regression test inventory — follow-up 2026-12-14
+
+A follow-up repository inspection found existing feature and MariaDB concurrency tests that were not enumerated in the initial source audit. This section supersedes any implication that these test files do not exist; it does not claim they have been executed on the current branch head.
+
+### Existing functional coverage
+- `GoodsReceiptApiTest`: partial receipt followed by completion, replay with the same idempotency key, over-receipt rejection, and serial receipt into distinct stock dimensions.
+- `StockTransferApiTest`: stock dispatch/in-transit/receipt, rejection when dispatch would consume reserved stock, and serial dimension movement from source to destination.
+- `StockReservationApiTest`: available quantity, release, over-reservation rejection, wrong-order-line rejection, scoped/filterable listing, batch dimensions, and serial reservation.
+- `DeliveryOrderApiTest`: batch and serial fulfillment, one-time stock/reservation consumption, over-reservation fulfillment rejection, multi-line transaction rollback, prevention of multiple draft DOs overallocating one reservation, and protection against releasing already allocated reservation quantity.
+- `InventoryStockApiTest`: adjustment in/out, negative-stock rejection, immutable ledger, warehouse scope/permission checks, canonical dimensions, and a reconciliation fixture that independently creates on-hand, reservation, and transfer-dispatch discrepancies and asserts the API reports all three without mutating stock.
+
+### Existing MariaDB concurrency coverage
+- `MariaDbGoodsReceiptConcurrencyTest`: competing workers cannot receive more than the PO quantity.
+- `MariaDbStockTransferConcurrencyTest`: competing workers cannot dispatch the same transfer twice.
+- `MariaDbStockReservationConcurrencyTest`: competing workers cannot reserve more than shared on-hand stock.
+- `MariaDbDeliveryOrderConcurrencyTest`: competing workers can post one Delivery Order only once.
+- These tests explicitly skip unless the active DB connection is MySQL/MariaDB and `proc_open` is available. The default `phpunit.xml` config uses in-memory SQLite, so the MariaDB tests require the dedicated MariaDB test job/configuration.
+
+### Remaining coverage gaps identified from test method inventory
+- No independent-worker concurrency test was found for Stock Transfer receipt; existing transfer concurrency test targets duplicate dispatch.
+- No independent-worker concurrency test was found for reservation release competing with fulfillment; existing reservation concurrency test targets reserve against shared stock.
+- No independent-worker test found for competing Goods Receipt requests using distinct idempotency keys beyond the existing PO quantity contention scenario.
+- Reconciliation functional coverage exists, but its current fixture is a single stock dimension with one transfer dispatch and synthetic reservation/ledger rows; it does not establish multi-transfer/partial-receipt/reversal correctness.
+- No test execution result is inferred from file presence. Current-branch PHPUnit, MariaDB job, lint/build, CI and browser UAT evidence must be checked separately before promoting status.
+
+
+
+## Inventory concurrency follow-up — 2026-12-14
+
+- Added `MariaDbStockTransferReceiptConcurrencyTest`: two independent Laravel worker processes attempt to receive the same in-transit transfer. Assertions cover one accepted receipt, one rejected duplicate, source in-transit returning to zero, destination on-hand increasing once, and exactly two ledger rows, transfer legs and outbox messages across dispatch + receipt.
+- Added `MariaDbStockReservationReleaseFulfillmentConcurrencyTest`: an independent worker releases 2 units while another posts a draft Delivery Order for the other 3 units from a 5-unit reservation. Assertions cover final reservation totals (3 fulfilled + 2 released), zero remaining reserved balance, correct on-hand and Sales Order fulfillment.
+- Both tests require MySQL/MariaDB plus `proc_open`; SQLite execution is expected to skip them. These are committed test sources, not yet runtime-verified.
+- Multi-transfer reconciliation coverage is now added. Partial-receipt and reversal reconciliation remain outstanding because the current transfer API has no such lifecycle operations. No application runtime code or schema was changed.
+
+
+- Added `InventoryReconciliationMultipleTransfersTest`: creates two independent transfers from one source stock dimension, dispatches both, receives one completely, then introduces a controlled +1 in-transit balance discrepancy. The reconciliation endpoint must report 5 operational in-transit versus 4 derived from the two transfer lines, while on-hand and ledger totals remain equal.
+- Scope limitation confirmed from current routes/controller: Stock Transfer exposes draft, dispatch and full receipt only; there is no partial-receipt quantity contract or reversal/cancellation operation. Partial-receipt and reversal reconciliation cannot be asserted through supported business flows until those lifecycles are specified and implemented. No synthetic reversal was introduced.
+
+
+## Documentation consolidation — 2026-12-14
+
+### Governing source documents (inspected)
+
+| Source | Internal version/date | Status stated by source | Governance |
+|---|---|---|---|
+| Master ERP specification, received as `Dokumen_Induk_ERP_Single_Company_Lengkap_dengan_Diagram_Integrasi_v1_2.docx` | Title page: Version 1.0, 11 December 2026 | Draft specification for business and technical validation | Use title-page Version 1.0 as the recorded version until document owner resolves filename v1_2 vs internal v1.0. Do not silently rename or claim v1.2 is approved. |
+| Frontend UI/UX Guide, received as `Pedoman_Design_UI_UX_Frontend_ERP_Single_Company_v1_0.docx` | Title page: Version 1.0, 11 December 2026 | Baseline recommendation; not proof of frontend implementation or production readiness | Governs frontend interaction/layout/accessibility. Master ERP remains authority for business rules, statuses, permissions, API and data. |
+
+The Master ERP source explicitly states the 190-table count is inherited baseline scope, not proof all tables are validated/implemented; the document is not final executable SQL or production-ready before migrations and tests pass.
+
+### Documentation control findings
+
+- Changelog duplicate historical IDs were assigned unique IDs in the 2026-12-14 consolidation entry. Do not reuse retired IDs.
+- Source documents were inspected as conversation uploads. Their binary files have not been added to this repository; repository-only contributors must not assume they can access the uploaded attachments. See `docs/SOURCE_DOCUMENT_REGISTER.md` for the controlled source inventory and required follow-up.
+- PR #10 remains open against `main`; no workflow run was found for its inspected HEAD at the time of this update. Historical CI run IDs are not evidence for current HEAD.
+- No business decision, production schema, API contract, or application behavior was changed by this documentation-only update.
+
+
+## Inventory regression source review — 2026-12-14
+
+| Test source | Static review scope | Evidence state | Remaining gate |
+|---|---|---|---|
+| `MariaDbStockTransferReceiptConcurrencyTest.php` | Two independent PHP workers race the same transfer receipt; source asserts one successful receipt, one validation rejection, single ledger/transfer-leg/outbox effects and expected source/destination balances. | Test source reviewed; authored, not executed. | PHP syntax check; run on MariaDB 10.11 with `proc_open`; confirm no deadlock/worker timeout and assertions pass. |
+| `MariaDbStockReservationReleaseFulfillmentConcurrencyTest.php` | Release 2 units races posting a draft DO for 3 units against a 5-unit reservation; source asserts reservation totals, Sales Order counters, stock and outbox. | Test source reviewed; authored, not executed. | PHP syntax check; run on MariaDB 10.11 with independent workers; confirm assertions and lock behavior pass. |
+| `InventoryReconciliationMultipleTransfersTest.php` | Two transfer documents share a stock dimension; one is received, one remains in transit; a deliberate operational balance discrepancy is checked against transfer-derived quantity. | Test source reviewed; authored, not executed. | PHP syntax check and run under supported test database; confirm reconciliation response contract and expected values. |
+
+**CI status for reviewed HEAD:** no GitHub Actions workflow run was returned for the inspected pull-request HEAD, and the combined commit status endpoint returned no status entries. This is absence of CI evidence, not a passing or failing test result. No connected local development device is available in this session, so PHP/Composer/Node commands could not be executed locally.
+
+
+## PR branch synchronization gate — 2026-12-14
+
+- GitHub compare result: `rebuild/erp-end-to-end` is **54 commits ahead / 26 commits behind** `main`; status `diverged`.
+- Shared files changed on both sides: `docs/CHANGELOG.md`, `docs/DEVELOPMENT_REGISTRY.md`, and `docs/MASTER_EXECUTION_PLAN.md`. Main additionally changes the bootstrap workflow and frontend App/Inventory workspace, while this branch contains backend sequence/financial-year changes and Inventory regression tests.
+- **Do not merge or reset blindly.** Preserve main's newer frontend and workflow work, as well as this branch's backend and test work. Reconcile the three shared docs by retaining both independently authored entries and checking unique Change IDs.
+- This session has no connected local development device or safe Git rebase/merge/conflict-resolution action. Branch synchronization and execution are therefore pending; PR #10 remains open. No claim of mergeability or test success is made.
+- Next required execution: fetch latest `main`, merge/rebase into the work branch in a local Git checkout, resolve conflicts, run PHP syntax checks, Laravel SQLite tests, MariaDB 10.11 tests, frontend lint/build, and inspect CI results for the resulting exact HEAD.
+
+
+## PR #10 review and CI refresh — 2026-12-14
+
+- PR #10 is open, unmerged, and GitHub reports `mergeable=false`. No submitted reviews or inline review threads were returned by the review endpoints.
+- Current PR head `620326f80339f075cc76f2aff35bb170f710cfed0b6ffd11344d29f42c3d9c59`: workflow runs = 0 returned; combined status entries = 0 returned.
+- Current main head `5bfe6980ca0176ce7f44b532e28f69e66ec893edb118318c74192b84eea08bdc`: workflow runs = 0 returned; combined status entries = 0 returned. Historical CI runs on older SHAs are not current-head evidence.
+- Financial-year controller source review confirms intended serialization points: seeded mutex row for year-range inserts and parent-row lock for period inserts. Still require MariaDB 10.11 concurrency tests, including verification that the lock row exists after fresh install/upgrade and that overlapping concurrent requests cannot both commit.
+- No branch sync/rebase, local runtime test, CI pass, review approval or merge has occurred.
+
+
+## PR #10 state revalidation — 2026-12-14
+
+- Latest compare: `rebuild/erp-end-to-end` is 56 commits ahead and 26 commits behind `main`; status remains `diverged`. This supersedes the earlier 50-ahead and 54-ahead snapshots.
+- PR #10 remains open and unmerged; current head is `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`, with 56 commits and 16 changed files. GitHub reports `mergeable=false`.
+- Current PR-head and main-head workflow runs/status checks both returned zero entries. Review submissions and inline review threads are also empty. Absence of results is not a passing CI or review approval.
+- No Desktop Commander device is connected, so local Git sync/conflict resolution and runtime test execution remain blocked. No rebase, merge, reset, or PR merge was attempted.
+
+
+## Documentation branch reconciliation — 2026-12-14
+
+- Compared the three shared documentation paths on `main` and `rebuild/erp-end-to-end`: `docs/CHANGELOG.md`, `docs/DEVELOPMENT_REGISTRY.md`, and `docs/MASTER_EXECUTION_PLAN.md`.
+- Kept the development-branch versions as the working base because they contain the additional audit, test-inventory, synchronization-gate and feature-roadmap sections. Older main-branch change headings that were superseded by globally unique IDs in the development branch were not reintroduced as duplicate records.
+- Preserved the main-branch CI record for run `49148790245` in the Changelog as historical evidence for commit `d15cb982d5caaeb96f496c0468ca80e016baf121`; it is not evidence for either current branch head.
+- Refreshed the PR #10 divergence snapshot to 56 commits ahead / 26 behind and head `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`.
+- This is a documentation-level reconciliation on the development branch only. It does not merge Git histories, resolve code conflicts, or establish test/CI success. A local Git merge and full verification remain required before PR merge.
+
 
 ### Verification follow-up — 2026-12-14
 
@@ -487,3 +639,15 @@ Every source submodule above must eventually be split into independently traceab
 - GitHub Actions run `49148790245` completed successfully on this exact main commit. All three jobs passed: Laravel tests (SQLite), Laravel tests on MariaDB 10.11, and React TypeScript checks (lint + production build).
 - This verifies the repository state at the recorded commit for automated CI. It does not constitute browser UAT, responsive-device acceptance, or production readiness.
 - CHG-MD-001 remains TESTED for automated CI evidence only; browser UAT on desktop/tablet/mobile remains open. Do not mark COMPLETED until that acceptance is recorded.
+
+## CHG-INV-022 ? Inventory Stock Reservation workspace integration
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Frontend route | `/inventory/stock-reservation` now renders a dedicated reservation list inside `InventoryWorkspace`; it no longer falls through to the generic unavailable state. | `frontend/src/features/inventory/InventoryWorkspace.tsx` | IMPLEMENTED; browser UAT pending. |
+| Read API | Uses existing server-paginated `GET /api/v1/inventory/reservations` and optional warehouse filter. | `StockReservationController::index`; existing `StockReservationApiTest::test_reservation_index_is_permission_gated_scoped_and_filterable` | Existing backend API test source; prior CI evidence remains tied to its recorded commit. |
+| Release action | Partial/full release uses existing endpoint and idempotency key. UI checks positive quantity not exceeding outstanding quantity and only renders action for `inventory.stock.reserve`. | `StockReservationController::release`; `StockReservationService::release`; existing reservation API/protection tests | Backend remains authoritative for Gate, branch/warehouse access and transaction invariants. |
+| Business invariants | UI shows reserved, fulfilled, released and outstanding quantities. Reservation does not issue stock or change physical on-hand. | Existing `StockReservationApiTest` assertions | No business rule or API change. |
+| Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
+
+Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.

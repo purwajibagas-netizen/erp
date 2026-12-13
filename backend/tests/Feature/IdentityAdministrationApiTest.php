@@ -40,6 +40,32 @@ class IdentityAdministrationApiTest extends TestCase
         return $user;
     }
 
+
+    public function test_identity_scope_reference_data_is_limited_to_actor_branch_access(): void
+    {
+        $actor = $this->actor();
+        $allowedBranch = Branch::create(['code' => 'JKT', 'name' => 'Jakarta']);
+        $hiddenBranch = Branch::create(['code' => 'SBY', 'name' => 'Surabaya']);
+        $allowedWarehouse = Warehouse::create([
+            'branch_id' => $allowedBranch->id,
+            'code' => 'MAIN',
+            'name' => 'Main Jakarta',
+        ]);
+        $hiddenWarehouse = Warehouse::create([
+            'branch_id' => $hiddenBranch->id,
+            'code' => 'MAIN',
+            'name' => 'Main Surabaya',
+        ]);
+        $actor->branchAccess()->attach($allowedBranch);
+
+        $this->actingAs($actor, 'web')->getJson('/api/v1/identity/scopes')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $allowedBranch->id, 'code' => 'JKT', 'name' => 'Jakarta'])
+            ->assertJsonFragment(['id' => $allowedWarehouse->id, 'branch_id' => $allowedBranch->id, 'code' => 'MAIN', 'name' => 'Main Jakarta'])
+            ->assertJsonCount(1, 'data.branches')
+            ->assertJsonCount(1, 'data.warehouses');
+    }
+
     public function test_identity_admin_can_create_user_with_roles_and_scopes(): void
     {
         $actor = $this->actor();

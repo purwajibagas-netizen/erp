@@ -1,14 +1,34 @@
 # Changelog — ERP Single Company
 
-All material repository changes are recorded here. This log does not replace the detailed Development Registry.
+## 2026-12-14
+
+### CHG-CORE-SEQ-007 — Serialize sequence configuration updates
+- Changed `DocumentSequenceController::update` to run inside a database transaction and lock the current sequence row with `FOR UPDATE` before checking/updating `next_number`.
+- The configuration endpoint now serializes counter edits with `DocumentNumberService::next()`, which already locks the same row inside the caller's business transaction. This prevents an administrator request based on stale route-bound model state from lowering the counter after an allocation.
+- Preserved immutable sequence scope fields and existing validation rules. No document format, fiscal-year policy, or fallback behavior was changed.
+- Updated Development Registry to distinguish the actual OrganizationWorkspace "Nomor dokumen" tab from a separate generic placeholder page file and to retain the outstanding acceptance blockers.
+- Verification: source and existing tests inspected; automated tests and CI have not yet been run for this change. MariaDB 10.11 concurrency behavior remains to be demonstrated in CI or a dedicated concurrency test.
+
 
 ## 2026-12-14
 
-### CHG-MD-001 / CHG-UI-001..003 — Main-branch CI verification follow-up
-- Rechecked GitHub Actions run `49148790245` for main commit `d15cb982d5caaeb96f496c0468ca80e016baf121`.
-- All three jobs passed: Laravel tests on SQLite, Laravel tests on MariaDB 10.11, and React TypeScript checks (lint + production build).
-- This closes the automated CI verification gap for the recorded main-branch state; it does not close browser UAT, responsive-device acceptance, or production-readiness gates.
-- No application code, schema, API contract, permission, or business rule changed in this documentation follow-up.
+### CHG-ROADMAP-001 — Mandatory feature-level roadmap and production gates
+- Extended `docs/WORKING_RULES.md` with mandatory roadmap execution policy: dependency-ordered module delivery, feature-level sequencing, vertical-slice implementation, blocker handling and evidence-based production-readiness gates.
+- Extended `docs/MASTER_EXECUTION_PLAN.md` with ordered feature inventories for Foundation, Core & Organization, Identity & Authorization, Master Data, Shared Services, Inventory & Warehouse, Purchasing, Sales, Finance & Accounting, Tax, Manufacturing, HR & Attendance, Payroll, Fixed Assets, Reports & Dashboard, and System Validation & Go-live.
+- Recorded the recommended immediate execution sequence: verify document numbering; close Core/Organization and Identity acceptance; close Master Data; close Shared Services and Inventory acceptance; complete Purchasing/Sales E2E/UAT; then audit and start Finance & Accounting.
+- Preserved unresolved DEC blockers and clarified that the roadmap is a sequencing plan, not evidence of implementation or authority to invent business rules.
+- Verification: documentation updates committed to `rebuild/erp-end-to-end`; CI, application tests, browser E2E and production deployment were not run as part of this documentation-only change.
+
+
+All material repository changes are recorded here. This log does not replace the detailed Development Registry.
+
+
+
+### CHG-CI-001 — Historical main-branch CI verification record (2026-12-14)
+- Preserved the main-branch record for GitHub Actions run `49148790245`, associated with commit `d15cb982d5caaeb96f496c0468ca80e016baf121`.
+- The recorded run reported successful Laravel tests on SQLite, Laravel tests on MariaDB 10.11, and React TypeScript checks (lint and production build).
+- This is historical evidence for that exact commit only. It does not establish CI status for the current `main` or `rebuild/erp-end-to-end` heads, nor does it close browser UAT or production-readiness gates.
+- No application code, schema, API contract, permission, or business rule changed in that documentation record.
 
 ## 2026-12-12
 
@@ -299,7 +319,7 @@ All material repository changes are recorded here. This log does not replace the
 - No intended API or business-rule changes. CI run #286 passed: 59 Laravel tests / 322 assertions; frontend lint had 10 warnings and 0 errors; TypeScript and Vite production build passed. Browser E2E and visual regression checks remain outstanding.
 
 
-### CHG-FE-006 — Feature data-loading hooks
+### CHG-FE-011 — Feature data-loading hooks (parallel workspace extraction)
 
 - Added feature-local data-loading hooks for Organization, Sales/Purchasing, and Approval.
 - Kept mutation/form behavior in workspaces and shared HTTP transport in `lib/api/client.ts`.
@@ -382,7 +402,7 @@ All material repository changes are recorded here. This log does not replace the
 - CI verification is pending on the latest branch head. Browser E2E, responsive/accessibility checks and MariaDB concurrency verification remain outstanding.
 
 
-### CHG-INV-004 — MariaDB independent-connection lock verification
+### CHG-INV-015 — MariaDB independent-connection lock verification
 
 - Added a MariaDB-only multi-process integration test using two independent PDO connections. It holds a warehouse row lock in one transaction and verifies a second process remains blocked until the first transaction commits.
 - Enabled PHP `pcntl` in CI to run the concurrency test on MariaDB 10.11. The SQLite suite skips this engine-specific test.
@@ -390,7 +410,7 @@ All material repository changes are recorded here. This log does not replace the
 - Scope limitation: this verifies MariaDB/InnoDB row-lock behavior for the warehouse serialization primitive used by inventory commands. It is not yet an end-to-end concurrent API test for competing reservations, Goods Receipts, or Delivery Order posting.
 
 
-### CHG-INV-005 — Inter-warehouse Stock Transfer
+### CHG-INV-020 — Inter-warehouse Stock Transfer
 
 - Added Stock Transfer documents with draft, in-transit and received states, source/destination warehouse validation, and explicit DISPATCH / RECEIPT transfer legs.
 - Dispatch locks the transfer and source warehouse, rechecks available stock against active reservations, decrements source on-hand, increases source-balance `qty_in_transit`, appends immutable `transfer_dispatch` ledger rows, persists the per-line DISPATCH leg linked to its ledger row, and writes `StockTransferDispatched` to the transactional outbox.
@@ -402,7 +422,7 @@ All material repository changes are recorded here. This log does not replace the
 - Reconciliation boundary: the current repository stock ledger uses signed `quantity_delta`, unlike the source baseline's `qty_in`/`qty_out` and stock-dimension model. Transit balances are updated transactionally and traceable through transfer legs, but direct ledger reconciliation across on-hand and in-transit buckets is not yet complete; this needs a separately designed schema alignment.
 
 
-### CHG-INV-004 — Inventory concurrency and idempotency audit
+### CHG-INV-016 — Inventory concurrency and idempotency audit
 
 - Added a code-path audit for Reservation, Goods Receipt, Delivery Order, and Stock Transfer locking and transaction boundaries.
 - Documented acceptance criteria for independent-process API concurrency tests; these tests have not yet been implemented.
@@ -411,7 +431,7 @@ All material repository changes are recorded here. This log does not replace the
 - Audit/design record only; no production runtime behavior or schema changed.
 
 
-### CHG-INV-004 — Idempotency transaction atomicity
+### CHG-INV-017 — Idempotency transaction atomicity
 
 - Updated `IdempotencyMiddleware` so the idempotency-key claim, downstream controller/database work, and successful response snapshot commit in one outer database transaction.
 - Preserved request-payload hash conflict handling and the 24-hour retention period; retained compatibility recovery for legacy incomplete keys.
@@ -422,13 +442,13 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB worker-termination regression test: SIGKILL before transaction commit must roll back both the idempotency claim and a representative business write. Concurrent HTTP requests through the complete middleware stack remain untested.
 
 
-### CHG-INV-004 — Stock Reservation concurrent-worker regression
+### CHG-INV-018 — Stock Reservation concurrent-worker regression
 - Added a MariaDB integration test that runs two independent Laravel worker processes simultaneously against the same stock balance. Competing reservations request 4 units each from 5 units on hand.
 - The invariant is exactly one successful reservation, one domain rejection, reserved quantity 4, unchanged on-hand 5, one reservation row, and no stock-ledger movement.
 - This is service-level concurrency coverage, not full concurrent HTTP/API middleware coverage. Goods Receipt, Delivery Order, and Stock Transfer concurrency tests remain pending CI and implementation.
 
 
-### CHG-INV-004 — Goods Receipt competing-worker regression
+### CHG-INV-019 — Goods Receipt competing-worker regression
 - Added a MariaDB-only multi-process regression test for two simultaneous Goods Receipt posts against the same 10-unit PO line. Each worker attempts to receive 7 units.
 - The test checks that PO locking prevents over-receipt: one post succeeds, one is rejected, and PO received quantity, PO status, GR header/detail, stock balance, stock ledger, and transactional outbox reflect only the committed 7-unit receipt.
 - Workers boot independent Laravel applications and database connections, and invoke the actual Goods Receipt controller with authenticated actors. HTTP routing and IdempotencyMiddleware concurrency remain separate pending coverage.
@@ -577,7 +597,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added `AdministratorSeederTest` (3 tests): full-access user (super-admin role, password check, permission bypass), idempotent re-runs, and the no-users guarantee for the default seeder.
 - Executed locally 2026-12-14 against XAMPP MariaDB `erp_single`: seeder ran and printed credentials; tests 3/3 passed; Pint passed.
 
-### CHG-CORE-SEQ-003/004/005 verification follow-up — 2026-12-14
+### CHG-CORE-SEQ-008 — Verification follow-up for sequence changes (2026-12-14)
 - The regression coverage introduced by SEQ-003 (duplicate global sequence rejection via virtual normalized scope keys), SEQ-004 (global fallback without a branch sequence; overlapping financial-year ambiguity rejection) and SEQ-005 (exception token correction) now executes locally: `DocumentNumberServiceTest` 10/10 on 2026-12-13, full SQLite suite 102 passed / 8 skipped and MariaDB 10.4 full suite 107 passed / 3 skipped on 2026-12-13, and 118 passed / 8 skipped after the configuration API work on 2026-12-14.
 - These entries were previously recorded as IMPLEMENTED, NOT TESTED because GitHub Actions jobs failed before any step initialized. Local execution on the Laravel 12 / PHP 8.2.15 baseline is now the evidence of record; a GitHub Actions run on Laravel 12 remains outstanding.
 
@@ -588,7 +608,7 @@ All material repository changes are recorded here. This log does not replace the
 - Verification: GitHub Actions for the resulting `main` commit is pending.
 
 
-### CHG-MD-001 — Dedicated product creation page and atomic variant creation
+### CHG-MD-009 — Dedicated product creation page and atomic variant creation
 
 - Removed the dedicated product-create route's dependency on the legacy modal visibility state; the form is now rendered by route mode.
 - Initialized submitted product defaults (`product_type=stock`, `tracking_type=none`) so visible select defaults match the request payload.
@@ -599,6 +619,118 @@ All material repository changes are recorded here. This log does not replace the
 
 - Verification follow-up: GitHub Actions run `49148550504` passed Laravel tests on SQLite and MariaDB 10.11 plus React lint/build after removing an invalid test assumption about variant relation ordering. Subsequent UI route-shell/loading refinements are covered by newer CI runs and remain pending at this point. Browser UAT remains pending.
 - Source discrepancy recorded in `docs/changes/CHG-MD-001-product-create-page-and-variants.md`: source detailed schema says `product_variants.variant_name` VARCHAR(190), current migration uses VARCHAR(150); no schema change was made. Barcode remains normalized through `product_barcodes`.
+
+### CHG-FOUNDATION-AUDIT-001 — Foundation baseline audit
+
+- Corrected the Development Registry's stale Laravel 13 label to the verified Laravel 12 / PHP 8.2 runtime and recorded the frontend runtime versions from the package manifest.
+- Recorded evidence-based Foundation findings: API request tracing, the incomplete/undocumented global error envelope, SQLite default test configuration with a separate MariaDB CI job, UTC/en/SQLite framework defaults requiring deployment/business-policy confirmation, and the CI trigger scope for the rebuild branch.
+- No runtime, schema, API behavior, or business logic was changed. No production configuration was inferred or altered.
+- Verification: GitHub source inspection only. No backend tests, frontend lint/build, MariaDB execution, browser UAT, or CI run was executed for this documentation-only commit. CI must be run against the resulting commit before treating it as verified by automation.
+
+### CHG-CORE-ORG-003 — Core & Organization static end-to-end audit
+
+- Audited organization API routes/controllers, core organization migration and models, OrganizationWorkspace, its API client/loader/module configuration, and the inspected organization feature tests.
+- Recorded verified scope/uniqueness controls for company profile, branches, warehouses, currencies, exchange rates, financial years and periods.
+- Recorded incomplete API/UI lifecycle scope: exchange-rate and financial-year update are absent; financial-period close/reopen is absent although lifecycle metadata exists in the schema.
+- Recorded a concurrency risk in financial-year and period overlap checks: query-then-insert validation is not serialized and no database constraint enforces non-overlapping date ranges. No speculative locking or business lifecycle policy was introduced.
+- Updated `docs/DEVELOPMENT_REGISTRY.md` with the audit evidence and acceptance blockers.
+- Verification boundary: GitHub source inspection and documentation update only. No backend tests, migrations, MariaDB runtime checks, frontend lint/build, browser UAT, or CI run were executed for this audit.
+
+### CHG-CORE-ORG-002 — Serialize financial-year and period range creation
+
+- Added `organization_date_range_locks` with a persistent `financial_years` mutex row so concurrent financial-year creations serialize even when no year rows exist yet.
+- Wrapped financial-year overlap check + insert in one transaction and locked the mutex row with `lockForUpdate`.
+- Wrapped period duplicate-code/overlap check + insert in one transaction and locked the parent financial-year row, serializing period creation within that year.
+- Added feature regression coverage for overlapping financial-year and period date ranges.
+- No close/reopen lifecycle or historical update API was added; those still require approved business/audit rules.
+- Verification: source changes committed only. Migration execution, PHPUnit, MariaDB 10.11 concurrency behavior, frontend checks, browser UAT and CI have not yet been run on this commit.
+
+### CHG-IDENTITY-004 — Scope user assignment reference data
+
+- Applied the existing `Branch::visibleTo()` and `Warehouse::visibleTo()` model scopes to `GET /api/v1/identity/scopes`. Before this change, the endpoint exposed all branch and warehouse reference rows to any user holding `identity.users.manage`, even though organization list endpoints were scope-filtered.
+- Added an API regression test confirming a branch-scoped identity administrator receives only the branch and warehouse rows within their branch access.
+- The existing Super Admin behavior remains company-wide through the model scopes.
+- Verification: source and test committed; PHPUnit and runtime checks have not been executed. No test pass is claimed.
+
+
+### CHG-INVENTORY-AUDIT-001 — Inventory transaction end-to-end source audit
+- Inspected Goods Receipt, Stock Transfer, Delivery Order, Stock Reservation, StockDimensionService, StockDimension/StockLedger models, API route registrations and the balance/ledger/reservation/in-transit reconciliation query.
+- Recorded the transactional posting, access-scope and ledger/outbox behaviors, plus test/acceptance gaps in the Development Registry.
+- No application code, schema, permission, API contract or business rule was changed because this source-only review did not establish a defect that could safely be corrected without additional lifecycle policy or executable regression evidence.
+- Verification boundary: GitHub source inspection only. PHPUnit, MariaDB concurrency/runtime, frontend lint/build, browser UAT and CI were not executed.
+
+
+### CHG-INVENTORY-TEST-INVENTORY-001 — Inventory test coverage inventory correction
+- Follow-up inspection enumerated existing functional and MariaDB concurrency tests for Goods Receipt, Stock Transfer, Stock Reservation, Delivery Order, Inventory adjustments, and reconciliation.
+- Corrected the Development Registry to distinguish tests that already exist from unverified runtime results.
+- Recorded remaining concurrency gaps: transfer receipt, reservation release versus fulfillment, and broader reconciliation fixtures for multiple/partial/reversal movements.
+- No application code, schema, API contract, permission or business rule changed.
+- Verification: test source and phpunit.xml inspection only; no tests were executed as part of this documentation update.
+
+
+
+### CHG-INV-013 — Add missing Inventory concurrency regression tests
+- Added a MariaDB independent-worker test for duplicate Stock Transfer receipt. It verifies one successful receipt and one rejected competing receipt, with source in-transit, destination on-hand, ledger, transfer legs and outbox counts checked.
+- Added a MariaDB independent-worker test racing partial reservation release (2 units) against Delivery Order fulfillment (3 units) from the same 5-unit reservation. It verifies the final fulfilled/released split and stock/Sales Order balances.
+- Tests use fresh Laravel application processes and separate database connections, and skip when the configured database is not MySQL/MariaDB or `proc_open` is unavailable.
+- No application code, database schema, API contract or business rule was changed.
+- Verification boundary: test source committed only. PHPUnit syntax/runtime, MariaDB 10.11 execution, CI and reconciliation expansion remain pending.
+
+
+### CHG-INV-014 — Reconciliation aggregation across multiple transfers
+- Added `InventoryReconciliationMultipleTransfersTest` to exercise reconciliation with two distinct Stock Transfer documents sharing one source stock dimension: both dispatched, one fully received, one remaining in transit.
+- The test injects a controlled one-unit in-transit balance difference and asserts the reconciliation API derives the correct four-unit outstanding transit total across both transfer lines, while on-hand and ledger totals agree.
+- Source inspection confirms the current Stock Transfer API supports full receipt only; there is no partial receipt or reversal/cancellation endpoint. Those scenarios remain blocked by missing lifecycle/API support and require explicit business rules before implementation or test expectations can be defined.
+- No application runtime code, schema, API contract or business rule was changed. Test execution remains pending.
+
+
+## Change ID policy and documentation baseline — 2026-12-14
+
+- Change IDs are unique identifiers, not reusable category labels. Each heading in this changelog must identify one change record only.
+- Historical duplicate IDs have been assigned new unique IDs in this changelog; the first occurrence retains its original ID. Where an old ID is cited outside this file, update the reference to the canonical heading ID when the mapping is unambiguous. Do not reuse retired IDs for future changes.
+- Governing source documents as inspected on 2026-12-14:
+  - Master ERP specification: title page states Version 1.0, dated 11 December 2026, status Draft specification for business and technical validation. The received filename contains `v1_2`; filename and internal metadata disagree. Until the owner approves a version correction, cite the internal title-page version (1.0) and record this discrepancy.
+  - Frontend UI/UX Guide: title page states Version 1.0, dated 11 December 2026.
+- The Master ERP specification explicitly states its 190-table count is a prior baseline scope, not evidence that all tables are validated or implemented; it is not final executable SQL or production-ready before migrations and tests pass.
+- The UI/UX Guide explicitly states it is a recommendation baseline, not evidence that frontend implementation or production readiness is complete.
+- No business decision, schema, API contract or production code is changed by this documentation consolidation.
+
+
+### CHG-INV-021 — Static review of added Inventory regression tests
+
+- Reviewed the two independent-worker MariaDB test sources and the multi-transfer reconciliation feature test against the current Stock Reservation, Stock Transfer and Delivery Order service/controller flows.
+- Confirmed the intended scenarios represented by the test source: one receipt winner for duplicate concurrent receipt; release of 2 units racing fulfillment of 3 units from a 5-unit reservation; and aggregation of multiple transfers with one remaining in transit.
+- This is source-level review only. No PHP lint, PHPUnit, MariaDB execution or CI pass is claimed. Current commit has no GitHub workflow run and no combined commit status entries at review time.
+- No production code, schema or business behavior changed.
+
+
+### CHG-ERP-002 — PR #10 branch divergence audit
+
+- Compared `rebuild/erp-end-to-end` with `main` on 2026-12-14. GitHub reports 54 commits ahead and 26 commits behind; comparison status is `diverged`.
+- Main has additional changes in `.github/workflows/bootstrap-erp.yml`, `frontend/src/App.tsx`, `frontend/src/features/inventory/InventoryWorkspace.tsx`, and documentation files including `CHANGELOG.md`, `DEVELOPMENT_REGISTRY.md`, and `MASTER_EXECUTION_PLAN.md`.
+- The branch also changes the three overlapping documentation files and contains backend sequence/financial-year work plus Inventory regression tests. A blind merge or branch reset could discard either side's work.
+- No branch synchronization, rebase, merge or PR merge was performed. This connector session has no safe branch-merge/rebase operation and no local working tree to resolve conflicts or run tests.
+- Required next gate: synchronize from current `main` in a local Git working tree, resolve the three shared documentation files while preserving both sides' entries, review frontend/bootstrap changes against branch backend work, then run the complete CI matrix on the resulting HEAD.
+- No production code, schema, API contract or business rule was changed by this audit.
+
+
+### CHG-ERP-003 — PR review and current CI evidence refresh
+
+- Rechecked PR #10 metadata, changed-file list, review submissions and inline review threads. PR remains open, unmerged and reported non-mergeable; no review submissions or inline threads were returned.
+- Rechecked GitHub Actions workflow runs and combined commit status for the current PR head `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`: no workflow runs and no status entries were returned.
+- Also checked current `main` head `5bfe6980ca0176ce7f44b532e28f69e66ec893edb118318c74192b84eea08bdc`: no workflow runs and no status entries were returned. Previously recorded successful runs on older commits do not verify either current head.
+- Reviewed the FinancialYearController patch: financial-year overlap checks are serialized through the seeded `organization_date_range_locks.financial_years` row; period-code and period-overlap checks serialize on the parent financial-year row. Runtime lock behavior and migration correctness remain unverified until MariaDB tests execute.
+- No review feedback, CI success, runtime verification, branch synchronization or merge is claimed. No production behavior or business policy changed in this audit.
+
+
+### CHG-ERP-004 — PR #10 state revalidation and evidence correction (2026-12-14)
+
+- Re-ran the GitHub compare for `main` versus `rebuild/erp-end-to-end`: status remains `diverged`, now reporting **56 commits ahead / 26 commits behind** (56 commits in the ahead-side comparison). This supersedes the earlier 50-ahead and 54-ahead snapshots in CHG-ERP-002 and the previous CHG-ERP-004 entry.
+- Revalidated PR #10: open, unmerged, 56 commits, 16 changed files, and GitHub reports `mergeable=false`. The current head is `ecbe319c930279a9ba1c5537c483f99005844204d339d1350a50ff54df04e575`.
+- Rechecked current PR-head workflow runs and combined commit status: both returned zero entries. Main-head workflow runs and combined status also returned zero entries. No CI pass or failure is inferred from the absence of entries.
+- Rechecked review submissions and inline review threads: both returned empty lists. No review approval or requested-change feedback is present in those endpoints.
+- Desktop Commander reports no connected development device. Therefore a local Git synchronization, conflict resolution, PHP/Composer/Node execution, database migration, PHPUnit run, and browser verification could not be performed in this stage.
+- No rebase, merge, reset, or PR merge was attempted. Preserve both branches' work; synchronization remains a blocking gate before merge.
 
 
 ## 2026-12-14
@@ -619,3 +751,11 @@ All material repository changes are recorded here. This log does not replace the
 
 - Verification: GitHub Actions run `49149462829` completed successfully for Laravel SQLite tests, Laravel MariaDB 10.11 tests, and React TypeScript/lint/build checks. This evidence covers the route inventory/dashboard change at commit `e8883cf`; subsequent audit-note-only updates require their own latest-head CI confirmation.
 - Security/route review added to CHG-ERP-001: inventory routes currently render one combined workspace; serial-number listing lacks explicit current-warehouse filtering; batch scope needs source-policy confirmation; identity scope assignment behavior is intentionally preserved because existing tests permit it. No unapproved behavior changes were made for these findings.
+
+### CHG-INV-022 ? Inventory Stock Reservation workspace integration
+- Connected `/inventory/stock-reservation` to the existing InventoryWorkspace reservation capability instead of the generic not-implemented state.
+- Added server-paginated reservation listing using the existing `GET /api/v1/inventory/reservations` contract and the existing warehouse filter.
+- Added partial/full release action using the existing `POST /api/v1/inventory/reservations/{reservation}/release` contract, a fresh Idempotency-Key, client-side quantity bounds, and the existing `inventory.stock.reserve` permission; backend Gate and branch/warehouse checks remain authoritative.
+- Displayed reserved, fulfilled, released and outstanding quantities. Physical on-hand is not modified by the UI; it reflects the existing reservation invariant that reservation changes available quantity only.
+- No schema, backend API, permission code, lifecycle status or business rule was changed. Reservation creation remains in Sales Fulfillment, where the required Sales Order line and warehouse context are available.
+- Verification: frontend lint passed with 0 errors and 15 pre-existing warnings; TypeScript/Vite production build passed with the existing >500 kB chunk warning. Existing `StockReservationApiTest` and `StockReservationProtectionTest` cover API list, scope, reserve and release behavior, but no new browser/UI test was added. Browser UAT remains pending.

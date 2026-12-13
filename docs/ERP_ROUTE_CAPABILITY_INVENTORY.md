@@ -72,7 +72,7 @@
 | Stock Adjustment | `/inventory/stock-adjustment` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |
 | Stock Transfer | `/inventory/stock-transfer` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |
 | Stock Opname | `/inventory/stock-opname` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |
-| Stock Reservation | `/inventory/stock-reservation` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |
+| Stock Reservation | `/inventory/stock-reservation` | InventoryWorkspace ? reservation list and permission-gated partial/full release | GET /api/v1/inventory/reservations; POST /api/v1/inventory/reservations/{reservation}/release | inventory.stock.view; inventory.stock.reserve |
 | Batch/Lot Tracking | `/inventory/batch-tracking` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |
 | Serial Number Tracking | `/inventory/serial-tracking` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |
 | Stock Valuation | `/inventory/stock-valuation` | InventoryWorkspace (shared dispatch; per-tab mapping requires audit) | /api/v1/inventory/* | inventory.stock.view; inventory.transfers.view |

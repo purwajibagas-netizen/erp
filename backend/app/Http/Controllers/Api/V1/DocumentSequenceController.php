@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DocumentSequence;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -123,27 +124,39 @@ class DocumentSequenceController extends Controller
         // the stored configuration with a null value.
         $validated = array_filter($validated, static fn ($value): bool => $value !== null);
 
-        if (array_key_exists('next_number', $validated)
-            && $validated['next_number'] < $documentSequence->next_number
-        ) {
-            throw ValidationException::withMessages([
-                'next_number' => 'Nomor berikutnya tidak boleh lebih kecil dari nomor yang sudah terpakai.',
-            ]);
-        }
+        $updatedSequence = DB::transaction(function () use ($documentSequence, $validated): DocumentSequence {
+            // Use the same row lock as DocumentNumberService::next(). This
+            // serializes administrative counter changes with live allocations
+            // and prevents a stale route-bound model from rewinding the counter.
+            $lockedSequence = DocumentSequence::query()
+                ->whereKey($documentSequence->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $scope = array_merge([
-            'document_type' => $documentSequence->document_type,
-            'branch_id' => $documentSequence->branch_id,
-            'financial_year_id' => $documentSequence->financial_year_id,
-        ], $validated);
+            if (array_key_exists('next_number', $validated)
+                && $validated['next_number'] < $lockedSequence->next_number
+            ) {
+                throw ValidationException::withMessages([
+                    'next_number' => 'Nomor berikutnya tidak boleh lebih kecil dari nomor yang sudah terpakai.',
+                ]);
+            }
 
-        $this->ensureScopeIsAvailable($scope, $documentSequence->id);
+            $scope = array_merge([
+                'document_type' => $lockedSequence->document_type,
+                'branch_id' => $lockedSequence->branch_id,
+                'financial_year_id' => $lockedSequence->financial_year_id,
+            ], $validated);
 
-        $documentSequence->update($validated);
+            $this->ensureScopeIsAvailable($scope, $lockedSequence->id);
+
+            $lockedSequence->update($validated);
+
+            return $lockedSequence->fresh();
+        });
 
         return response()->json([
             'success' => true,
-            'data' => ['document_sequence' => $documentSequence->fresh()],
+            'data' => ['document_sequence' => $updatedSequence],
             'meta' => ['timestamp' => now()->toISOString()],
         ]);
     }
