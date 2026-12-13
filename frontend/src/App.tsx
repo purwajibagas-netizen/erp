@@ -40,10 +40,6 @@ function containsPath(item: MenuItem, path: string): boolean {
   return item.path === path || Boolean(item.children?.some(child => containsPath(child, path)))
 }
 
-function flattenLeaves(items: MenuItem[]): MenuItem[] {
-  return items.flatMap(item => item.children ? flattenLeaves(item.children) : [item])
-}
-
 function Login({ onLogin }: { onLogin: (user: ApiUser) => void }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
@@ -78,8 +74,6 @@ function App() {
   const current = useMemo(() => findMenu(path, erpMenu), [path])
   const activeItem = current?.item ?? { label: 'Dashboard', path: '/dashboard' }
   const parentLabel = current?.parents.at(-1) ?? 'Beranda'
-  const allLeaves = useMemo(() => flattenLeaves(erpMenu), [])
-
   function navigate(nextPath: string) {
     if (window.location.pathname !== nextPath) window.history.pushState({}, '', nextPath)
     setPath(nextPath)
@@ -109,7 +103,22 @@ function App() {
   })
 
   const renderPage = (): ReactNode => {
-    if (path === '/dashboard' || path === '/') return <><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Workspace ERP Single Company</h2><p>Pilih modul dan halaman dari navigasi untuk menjalankan pekerjaan operasional perusahaan.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Halaman yang tersedia</h2><p>Akses cepat ke halaman pada struktur menu ERP.</p></div></div><section className="module-grid">{allLeaves.slice(0, 9).map(item=><button className="module-card" key={item.path} onClick={()=>navigate(item.path)}><span className="module-icon">▤</span><span className="module-name">{item.label}</span><span className="module-status">Buka halaman</span><span className="module-arrow">↗</span></button>)}</section></>
+    if (path === '/dashboard' || path === '/') {
+      const quickLinks = [
+        { label: 'Daftar Produk', path: '/master-data/products/list', permissions: ['master-data.products.view'] },
+        { label: 'Daftar Pelanggan', path: '/master-data/customers/list', permissions: ['master-data.customers.view'] },
+        { label: 'Daftar Supplier', path: '/master-data/suppliers/list', permissions: ['master-data.suppliers.view'] },
+        { label: 'Sales Order', path: '/sales/orders', permissions: ['sales.orders.view'] },
+        { label: 'Delivery Order', path: '/sales/delivery-orders', permissions: ['sales.delivery-orders.view'] },
+        { label: 'Purchase Order', path: '/purchasing/orders', permissions: ['purchasing.orders.view'] },
+        { label: 'Goods Receipt', path: '/purchasing/goods-receipts', permissions: ['purchasing.receipts.view'] },
+        { label: 'Stock Overview', path: '/inventory/stock-overview', permissions: ['inventory.stock.view'] },
+        { label: 'Stock Transfer', path: '/inventory/stock-transfer', permissions: ['inventory.transfers.view'] },
+        { label: 'Approval Workflow', path: '/settings/approval-workflow', permissions: ['workflow.definitions.view'] },
+        { label: 'Pengguna', path: '/settings/users', permissions: ['identity.users.view'] },
+      ].filter(item => user.is_super_admin || item.permissions.some(permission => user.permissions.includes(permission)))
+      return <><section className="welcome-panel"><div className="welcome-copy"><span className="welcome-kicker">SELAMAT DATANG</span><h2>Workspace ERP Single Company</h2><p>Pilih modul dan halaman dari navigasi untuk menjalankan pekerjaan operasional perusahaan.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-square square-one"/><div className="art-square square-two"/><div className="art-square square-three"/><div className="art-core">E</div></div></section><div className="section-title"><div><h2>Akses cepat</h2><p>Menampilkan modul aktif yang sesuai dengan hak akses akun Anda.</p></div></div>{quickLinks.length ? <section className="module-grid">{quickLinks.map(item=><button className="module-card" key={item.path} onClick={()=>navigate(item.path)}><span className="module-icon">▤</span><span className="module-name">{item.label}</span><span className="module-status">Buka workspace</span><span className="module-arrow">↗</span></button>)}</section> : <p className="empty-state">Belum ada modul aktif yang tersedia untuk hak akses akun ini.</p>}</>;
+    }
     if (path === '/master-data/products/create') return <MenuPage item={activeItem} parent={parentLabel} implemented><MasterDataWorkspace key={path} user={user} showTabs={false} initialTab='products' productCreatePage onProductSaved={()=>navigate('/master-data/products/list')} onProductCancelled={()=>navigate('/master-data/products/list')}/></MenuPage>;
     if (path === '/master-data/categories' || path === '/master-data/brands' || path === '/master-data/measurement-units' || path === '/master-data/products/list' || path === '/master-data/products/categories' || path === '/master-data/products/brands' || path === '/master-data/products/variants' || path === '/master-data/products/units' || path === '/master-data/products/unit-conversions' || path === '/master-data/products/batch-configuration') return <MenuPage item={activeItem} parent={parentLabel} implemented><MasterDataWorkspace key={path} user={user} showTabs={false} onCreateProduct={()=>navigate('/master-data/products/create')} initialTab={({'/master-data/products/list':'products','/master-data/products/categories':'categories','/master-data/products/brands':'brands','/master-data/products/variants':'variants','/master-data/products/units':'units','/master-data/products/unit-conversions':'conversions','/master-data/products/batch-configuration':'batch','/master-data/categories':'categories','/master-data/brands':'brands','/master-data/measurement-units':'units'} as Record<string,'products'|'categories'|'brands'|'units'|'conversions'|'variants'|'barcodes'|'batch'>)[path] ?? 'products'}/></MenuPage>
     if (path === '/sales/price-lists' || path === '/master-data/customers/list' || path === '/master-data/customers/groups' || path === '/master-data/customers/price-lists' || path === '/master-data/suppliers/list' || path === '/master-data/suppliers/groups' || path === '/master-data/suppliers/products') return <MenuPage item={activeItem} parent={parentLabel} implemented><CommercialMasterDataWorkspace key={path} user={user} showTabs={false} initialTab={({'/master-data/customers/list':'customers','/master-data/customers/groups':'customerGroups','/master-data/customers/price-lists':'priceLists','/master-data/suppliers/list':'suppliers','/master-data/suppliers/groups':'supplierGroups','/master-data/suppliers/products':'supplierProducts','/sales/price-lists':'priceLists'} as Record<string,'customerGroups'|'customers'|'supplierGroups'|'suppliers'|'supplierProducts'|'priceLists'>)[path] ?? 'customers'}/></MenuPage>
