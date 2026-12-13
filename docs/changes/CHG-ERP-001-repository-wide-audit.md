@@ -42,7 +42,14 @@ This change establishes one cross-system audit baseline for the ERP Single Compa
 - Existing migrations must not be rewritten after they may have run. Schema corrections require additive migrations and both fresh-install and upgrade-path testing.
 - Cross-domain financial posting, tax, manufacturing, HR/payroll and fixed-asset behaviors must not be invented while their policy decisions remain open.
 
-### E. Open business decisions
+### E. Authorization and route semantics requiring follow-up
+- The `InventoryWorkspace` is dispatched for every `/inventory/*` route and currently renders a combined screen (balances, reconciliation, batch/serial/location forms, adjustment, stock transfer and ledger) without receiving the current route. This means route presence does not provide page-specific navigation semantics; a route-to-tab redesign is required before treating these routes as individually accepted.
+- `InventoryTrackingController::serialNumbers()` authorizes `inventory.stock.view` but the query currently does not constrain `currentDimension` to warehouses visible to the actor. The related test covers creation/listing in one warehouse only, not cross-warehouse isolation. The correct policy for unassigned serials available for goods receipt must be established before applying a scope filter; record as a security/privacy follow-up, not silently change behavior.
+- `InventoryTrackingController::batches()` is product-level and currently has no warehouse filter. Confirm from the source process whether batch metadata is company-wide or warehouse-scoped before changing it.
+- `UserController::scopes()` returns all branches/warehouses to identity managers. Existing `IdentityAdministrationApiTest::test_identity_admin_can_create_user_with_roles_and_scopes` explicitly allows a manager without assigned branch scope to assign branch/warehouse scopes, so this is current tested behavior and must not be narrowed without an approved policy change.
+- Sales and Purchasing use separate workspaces; the current App route groups Sales Order/Delivery Order and Purchase Order/Goods Receipt. Verify that each workspace selects the correct internal panel and that no route opens an unrelated panel.
+
+### F. Open business decisions
 Preserve the active blockers from `docs/MASTER_EXECUTION_PLAN.md`: DEC-001 costing method; DEC-002 base currency; DEC-003 tax policy; DEC-004 three-way match tolerance; DEC-005 depreciation; DEC-006 payroll/PPh 21/BPJS; DEC-007 attendance source; DEC-008 notification provider; DEC-009 approval thresholds/approvers; DEC-010 retention/backup. Affected implementations must remain blocked until approved decisions exist.
 
 ## Remediation workstreams (cross-module)
@@ -62,4 +69,4 @@ Preserve the active blockers from `docs/MASTER_EXECUTION_PLAN.md`: DEC-001 costi
 - Update `docs/DEVELOPMENT_REGISTRY.md` and `docs/CHANGELOG.md` for each approved change.
 
 ## Current status
-AUDIT BASELINE RECORDED; route inventory added; dashboard quick links now permission-aware and limited to explicit active workspace routes. This file does not claim the whole ERP has been repaired or accepted. The first remediation batch must resolve Wave 0 findings and then deliver integrated Wave 1/2 acceptance work without treating each UI page as an isolated feature.
+AUDIT BASELINE RECORDED; route inventory added; dashboard quick links now permission-aware and limited to explicit active workspace routes. CI run `49149462829` completed successfully for Laravel SQLite tests, Laravel MariaDB 10.11 tests, and React TypeScript/lint/build checks. Browser UAT and the authorization/route-semantic follow-ups listed above remain open. This file does not claim the whole ERP has been repaired or accepted. The first remediation batch must resolve Wave 0 findings and then deliver integrated Wave 1/2 acceptance work without treating each UI page as an isolated feature.
