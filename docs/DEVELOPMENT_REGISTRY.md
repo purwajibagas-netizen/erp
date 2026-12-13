@@ -771,3 +771,12 @@ Every source submodule above must eventually be split into independently traceab
 - Added feature regression cases for excess transfer precision, scientific-notation fee input, and excess statement-line precision.
 - This change does not define fee accounting, transfer posting, reconciliation matching vocabulary, duplicate-match policy, or reconciliation finalization.
 - Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-017 — Draft-only bank reconciliation matching and row locking
+
+- Bank reconciliation matching now locks the reconciliation header and target line inside a database transaction before applying changes. Referenced cash/bank transactions are also locked when checked.
+- Matching updates are rejected with HTTP 422 unless the reconciliation remains in `draft`; this prevents edits through the match endpoint after a non-draft lifecycle state has been assigned.
+- Bank reconciliation creation locks each referenced cash/bank transaction while validating its account and statement-period membership.
+- Added a feature regression case asserting that a non-draft reconciliation cannot have its matching line changed.
+- This change does not define allowed `match_status` values, prevent a transaction from being matched across multiple lines/reconciliations, or implement reconciliation finalization. Those business rules remain unresolved and must not be inferred from the current schema.
+- Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
