@@ -4,6 +4,11 @@ All material repository changes are recorded here. This log does not replace the
 
 ## 2026-12-13
 
+### CHG-FIN-015 — Receipt/payment amount precision
+- Receipt and payment creation now validate decimal-string amounts with up to 16 integer digits and 4 fractional digits; zero, scientific notation and excess precision are rejected before persistence.
+- Added regression coverage for zero, scientific notation and excess fractional precision.
+- Tests were prepared but not executed. No build, runtime check or GitHub Actions workflow was run.
+
 ### CHG-ACC-006 — Chart of Accounts server-side search
 - Added optional server-side search by account code or account name to the existing Chart of Accounts list API, capped at 100 characters, retaining authorization, sort order, parent relation data, and pagination metadata.
 - Added the corresponding Accounting workspace search form, reset action, and distinct no-result message. The frontend requests filtered pages from the backend instead of filtering only the current page in memory.
