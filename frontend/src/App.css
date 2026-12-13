@@ -132,3 +132,24 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .simple-modal-form input,.simple-modal-form select{width:100%;box-sizing:border-box}
 .simple-modal-form .data-form-actions{justify-content:flex-end;margin-top:8px}
 @media(max-width:560px){.workspace-toolbar-actions{flex-wrap:wrap}.simple-modal-form{padding:18px!important}}
+
+/* Refined ERP form presentation */
+.workspace-toolbar-actions{flex-wrap:wrap}
+.data-form{align-items:start;gap:16px}
+.data-form>label{min-width:0;font-size:12px;line-height:1.4;color:#34495e}
+.data-form>label input,.data-form>label select,.data-form>label textarea{min-height:40px;padding:9px 11px;border:1px solid #d4dee8;border-radius:6px;font:13px var(--font-sans);color:#26394d;background:#fff;transition:border-color .15s,box-shadow .15s}
+.data-form>label textarea{min-height:92px;resize:vertical;padding:10px 11px}
+.data-form>label input:focus,.data-form>label select:focus,.data-form>label textarea:focus{outline:0;border-color:#5680a2;box-shadow:0 0 0 3px #245b8318}
+.data-form>label input::placeholder,.data-form>label textarea::placeholder{color:#9aa7b4}
+.data-form-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #e8edf2}
+.data-form-heading h3{font-size:16px;font-weight:700;color:#24384d}
+.data-form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:9px;padding-top:12px;border-top:1px solid #edf1f4}
+.data-form-actions .primary-button,.data-form-actions .secondary-button{height:40px;min-width:104px;justify-self:auto}
+.simple-form-open::before{backdrop-filter:blur(2px);background:rgba(20,36,52,.48)}
+.simple-modal-form{width:min(520px,calc(100vw - 32px));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 16px}
+.simple-modal-form .data-form-heading,.simple-modal-form .data-form-actions{grid-column:1/-1}
+.simple-modal-form>label{display:flex;flex-direction:column;gap:7px}
+.simple-modal-form>label:has(textarea){grid-column:1/-1}
+.simple-modal-form .remember-option{display:flex;flex-direction:row;align-items:center;gap:9px;min-height:40px}
+.simple-modal-form .remember-option input{width:16px;height:16px;min-height:16px;accent-color:#245b83}
+@media(max-width:560px){.simple-modal-form{grid-template-columns:1fr;gap:13px;width:calc(100vw - 24px);padding:18px!important}.simple-modal-form .data-form-heading,.simple-modal-form .data-form-actions{grid-column:1}.data-form-actions{justify-content:stretch;flex-wrap:wrap}.data-form-actions button{flex:1}}
