@@ -89,7 +89,7 @@ class MariaDbStockReservationReleaseFulfillmentConcurrencyTest extends TestCase
             $role->permissions()->attach(Permission::create([
                 'code' => $code,
                 'name' => $code,
-                'module' => 'inventory',
+                'module' => str_starts_with($code, 'sales.') ? 'sales' : 'inventory',
             ]));
         }
         $user->roles()->attach($role, ['assigned_at' => now()]);
@@ -237,7 +237,7 @@ PHP;
             'qty_reserved' => '5.000000',
             'qty_fulfilled' => '3.000000',
             'qty_released' => '2.000000',
-            'status' => 'fulfilled',
+            'status' => 'released',
         ]);
         $this->assertDatabaseCount('stock_ledger', 1);
         $this->assertDatabaseCount('outbox_messages', 2);
