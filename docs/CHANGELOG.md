@@ -508,7 +508,7 @@ All material repository changes are recorded here. This log does not replace the
 - Added additive `document_sequences` migration and `DocumentSequence` model for centralized per-document numbering configuration, including optional branch scope, prefix, period format, reset policy, counter and padding.
 - Added `DocumentNumberService` for caller-transaction-scoped allocation, row locking, branch-specific sequence precedence, and fail-closed behavior when no active sequence exists.
 - Added feature tests for annual-format rendering, branch override, transaction requirement and missing configuration. Tests are authored but not yet executed; no test or CI success is claimed.
-- Remaining: implement calendar-period keyed counter/reset semantics; verify MariaDB concurrency; add configuration API/UI; integrate consumers only after contract review. Journal/Finance integration is not implemented in this change.
+- Superseded by CHG-CORE-SEQ-002 for the approved fiscal-year reset scope. MariaDB concurrency, configuration API/UI and consumer integration remain separate acceptance work. Journal/Finance integration is not implemented in this change.
 - The previously referenced `docs/FINANCE_BANK_TRANSFER_POLICY.md` is not present at that repository path on `main`; no bank transfer or journal integration audit is claimed.
 
 
@@ -520,3 +520,10 @@ All material repository changes are recorded here. This log does not replace the
 - Expanded feature tests for independent counters across adjacent financial years, backdated document dates, branch override, missing/ambiguous financial-year handling, missing sequence, and transaction requirement. Tests have not yet been executed; no CI or MariaDB result is claimed.
 - Existing sequence rows may have a null `financial_year_id`; they are intentionally not guessed or auto-assigned. Such rows are not eligible for allocation until configured against a financial year.
 - Journal, Sales Order, Purchase Order and other document consumers remain unintegrated. Configuration API/UI and MariaDB concurrency verification remain pending.
+
+
+### CHG-CORE-SEQ-002 verification follow-up — 2026-12-13
+- Retried the PR #5 GitHub Actions workflow once. All jobs again failed before recording any steps; runner IDs were zero and job logs were unavailable (404). This is not evidence of application test failures and no test pass is claimed.
+- Database review found that a unique index containing nullable `branch_id` does not enforce uniqueness for global (NULL branch) sequence rows on MariaDB/SQLite. This must be resolved with a tested cross-database scope key before the configuration layer is accepted.
+- Existing sequence rows with null `financial_year_id` are not auto-assigned; rollout/backfill policy remains open.
+- The allocator does not implement financial-period open/closed enforcement. Consumers that post financial documents must enforce the Master ERP Document's period controls.
