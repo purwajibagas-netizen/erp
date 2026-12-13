@@ -728,3 +728,12 @@ Every source submodule above must eventually be split into independently traceab
 - Do not patch by guessing a status enum or setting a default base amount. DEC-002 (company base currency), FX policy, posting lifecycle and automatic account mapping must be resolved/design-confirmed before implementing financial posting.
 - Required follow-up: inspect Finance UI payloads, receipt/payment models and migrations; define draft-only create contracts; implement authorized posting commands with transaction locks, journal generation, ledger movement, outbox and idempotency; add regression tests for prohibited caller-controlled fields and lifecycle transitions.
 - Verification: source-code inspection only. No tests, builds, GitHub Actions or runtime checks were run.
+
+
+### CHG-FIN-012 — Server-owned draft lifecycle for bank transfers and reconciliation
+
+- Removed caller-supplied `status` from bank transfer and bank reconciliation create request contracts. Both creation paths now assign `draft` server-side; clients cannot create a transfer or reconciliation directly in a caller-selected state.
+- Updated Finance workspace forms to stop collecting/submitting those status values and to explain that posting/finalization are not yet available.
+- Extended `FinanceCashBankApiTest` with malicious-input regression coverage: requests attempting to create these records as `posted` must persist as `draft`.
+- Scope deliberately excludes cash/bank transaction `base_amount`, `journal_entry_id`, and `status`: their safe replacement depends on the confirmed IDR base currency plus a still-unresolved FX rate direction/policy and transaction posting contract. Those fields remain an open high-priority finding, not considered fixed.
+- Tests prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run.
