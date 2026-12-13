@@ -16,11 +16,22 @@
 | API + frontend foundation | Passed | Actions run \`48735347966\` |
 | Business modules | In progress | Core & Organization schema on feature branch |
 
+## Foundation audit — 2026-12-14
+
+| Area | Verified repository evidence | Assessment / next action |
+|---|---|---|
+| Runtime versions | `backend/composer.json`: PHP `^8.2`, Laravel `^12.0`; `frontend/package.json`: React `^19.3.1`, TypeScript `~7.0.2`, Vite `^8.4.0` | Registry's former Laravel 13 label was stale and is corrected above. Runtime stack is not to be upgraded as part of this documentation correction. |
+| API routing and tracing | `bootstrap/app.php` sets API prefix `api/v1`, stateful API middleware, request-ID middleware and idempotency alias; `AssignRequestId` creates a UUID, adds it to log context and returns `X-Request-ID` | Implemented in source. Verify correlation behavior on thrown exceptions and ensure request ID is retained in error responses during API contract testing. |
+| API error contract | `bootstrap/app.php` requests JSON rendering for API paths; no project-wide exception renderer/envelope is registered there. `GET /api/v1/status` has a success/data/meta envelope. | A consistent error envelope is not established by these inspected files. Keep this as an open Foundation contract item; map existing controller responses and frontend error handling before designing a change. |
+| Test database coverage | `backend/phpunit.xml` defaults the suite to SQLite in-memory; CI workflow defines separate SQLite and MariaDB 10.11 backend jobs. | Local/default PHPUnit execution alone is not MariaDB evidence. Retain both CI database jobs and verify them on the current rebuild commit/PR. |
+| Environment defaults | `backend/config/app.php` defaults timezone to UTC and locale to en; `backend/config/database.php` defaults DB connection to SQLite. | These are framework defaults, not automatically defects. Confirm deployment environment and approved business timezone/locale policy before changing; do not assume Asia/Jakarta or Indonesian locale globally. |
+| CI trigger scope | `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. | A rebuild branch without a PR has no automatic push-triggered CI under this workflow. Run workflow manually on the branch or open a PR when ready; historical run IDs are not evidence for current HEAD. |
+
 ## Phase and feature registry
 
 | Phase | Module / Feature | Requirement scope | Status | Database | Backend | Frontend | Tests / Evidence | Next action |
 |---|---|---|---|---|---|---|---|---|
-| 01 | Foundation — project skeleton | Laravel 13, React TS/Vite, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions \`48734383070\`; CI \`48734758489\` passed | — |
+| 01 | Foundation — project skeleton | Laravel 12 (PHP ^8.2), React 19 + TypeScript 7 + Vite 8, workspace baseline | COMPLETED | Scaffold only | Scaffold only | Scaffold only | Bootstrap Actions \`48734383070\`; CI \`48734758489\` passed | — |
 | 01 | Foundation — API conventions and request tracing | API v1 status envelope and request correlation ID | COMPLETED | N/A | Implemented | N/A | CI run \`48735347966\` passed | Error envelope/auth remain separate decisions |
 | 01 | Foundation — ERP frontend shell | Indonesian shell, responsive navigation, empty states | COMPLETED | N/A | N/A | Implemented | CI run \`48735347966\` passed | Replace module placeholders as features become available |
 | 02 | Core & Organization — initial schema and organization APIs | Company profile, currencies, exchange rates, branches, warehouses, financial years and periods | FOUNDATION COMPLETED | Initial migration and Eloquent models | Protected profile/branch/warehouse/currency/exchange-rate/year/period APIs | Organization/profile, branch, warehouse, currency, exchange-rate, financial-year and period screens; profile update, branch/warehouse/currency edit, reference dropdowns, server pagination | API milestone CI `48738185804`; UI refinement CI `48790829152` passed; MariaDB 10.11 full-suite CI `48854988860` passed: 73 Laravel tests / 410 assertions; React lint and production build | Browser integration; MariaDB verification; add exchange-rate/financial-year update only after API semantics are designed; add period close/reopen only with audit/posting controls |
