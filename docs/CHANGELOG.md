@@ -22,6 +22,14 @@
 
 All material repository changes are recorded here. This log does not replace the detailed Development Registry.
 
+
+
+### CHG-CI-001 — Historical main-branch CI verification record (2026-12-14)
+- Preserved the main-branch record for GitHub Actions run `49148790245`, associated with commit `d15cb982d5caaeb96f496c0468ca80e016baf121`.
+- The recorded run reported successful Laravel tests on SQLite, Laravel tests on MariaDB 10.11, and React TypeScript checks (lint and production build).
+- This is historical evidence for that exact commit only. It does not establish CI status for the current `main` or `rebuild/erp-end-to-end` heads, nor does it close browser UAT or production-readiness gates.
+- No application code, schema, API contract, permission, or business rule changed in that documentation record.
+
 ## 2026-12-12
 
 ### CHG-SO-002 — Sales and Purchasing draft maintenance
@@ -709,7 +717,7 @@ All material repository changes are recorded here. This log does not replace the
 ### CHG-ERP-003 — PR review and current CI evidence refresh
 
 - Rechecked PR #10 metadata, changed-file list, review submissions and inline review threads. PR remains open, unmerged and reported non-mergeable; no review submissions or inline threads were returned.
-- Rechecked GitHub Actions workflow runs and combined commit status for the current PR head `ecbe319c930279a9ba1c5537c483f99005844204d339d1350a50ff54df04e575`: no workflow runs and no status entries were returned.
+- Rechecked GitHub Actions workflow runs and combined commit status for the current PR head `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`: no workflow runs and no status entries were returned.
 - Also checked current `main` head `5bfe6980ca0176ce7f44b532e28f69e66ec893edb118318c74192b84eea08bdc`: no workflow runs and no status entries were returned. Previously recorded successful runs on older commits do not verify either current head.
 - Reviewed the FinancialYearController patch: financial-year overlap checks are serialized through the seeded `organization_date_range_locks.financial_years` row; period-code and period-overlap checks serialize on the parent financial-year row. Runtime lock behavior and migration correctness remain unverified until MariaDB tests execute.
 - No review feedback, CI success, runtime verification, branch synchronization or merge is claimed. No production behavior or business policy changed in this audit.
@@ -717,8 +725,8 @@ All material repository changes are recorded here. This log does not replace the
 
 ### CHG-ERP-004 — PR #10 state revalidation and evidence correction (2026-12-14)
 
-- Re-ran the GitHub compare for `main` versus `rebuild/erp-end-to-end`: status remains `diverged`, now reporting **54 commits ahead / 26 commits behind** (54 commits in the ahead-side comparison). This supersedes the earlier 50-ahead snapshot in CHG-ERP-002.
-- Revalidated PR #10: open, unmerged, 54 commits, 16 changed files, and GitHub reports `mergeable=false`. The current head is `ecbe319c930279a9ba1c5537c483f99005844204d339d1350a50ff54df04e575`.
+- Re-ran the GitHub compare for `main` versus `rebuild/erp-end-to-end`: status remains `diverged`, now reporting **56 commits ahead / 26 commits behind** (56 commits in the ahead-side comparison). This supersedes the earlier 50-ahead and 54-ahead snapshots in CHG-ERP-002 and the previous CHG-ERP-004 entry.
+- Revalidated PR #10: open, unmerged, 56 commits, 16 changed files, and GitHub reports `mergeable=false`. The current head is `ecbe319c930279a9ba1c5537c483f99005844204d339d1350a50ff54df04e575`.
 - Rechecked current PR-head workflow runs and combined commit status: both returned zero entries. Main-head workflow runs and combined status also returned zero entries. No CI pass or failure is inferred from the absence of entries.
 - Rechecked review submissions and inline review threads: both returned empty lists. No review approval or requested-change feedback is present in those endpoints.
 - Desktop Commander reports no connected development device. Therefore a local Git synchronization, conflict resolution, PHP/Composer/Node execution, database migration, PHPUnit run, and browser verification could not be performed in this stage.
