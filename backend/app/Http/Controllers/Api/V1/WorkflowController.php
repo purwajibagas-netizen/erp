@@ -255,10 +255,6 @@ class WorkflowController extends Controller
                 throw ValidationException::withMessages(['workflow' => 'Tidak ada approval step yang cocok dengan cabang, nominal, dan mata uang dokumen.']);
             }
             if ($source instanceof BankTransfer) {
-                $assigneeKeys = array_map(
-                    fn (array $row): string => $row['step_no'].':'.$row['approver_user_id'],
-                    $resolved
-                );
                 $assigneeUsers = array_column($resolved, 'approver_user_id');
                 if (count($assigneeUsers) !== count(array_unique($assigneeUsers))) {
                     throw ValidationException::withMessages(['workflow' => 'Bank Transfer memerlukan approver berbeda untuk setiap step approval.']);
