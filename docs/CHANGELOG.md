@@ -629,3 +629,9 @@ All material repository changes are recorded here. This log does not replace the
 - Cash/bank transaction creation now stores server-owned drafts, derives base amount from amount only for IDR accounts, and rejects client-controlled lifecycle, journal, base amount and exchange-rate fields.
 - Non-IDR cash/bank transaction creation is blocked pending approved FX policy; draft creation does not post journals or mutate balances.
 - Added regression coverage; tests/builds were not run and no GitHub Actions workflow was triggered.
+
+
+## [Unreleased] — Receipt/payment IDR draft boundary
+
+- Customer Receipt and Supplier Payment draft endpoints reject caller-provided exchange rates and non-IDR cash/bank accounts pending approved FX policy.
+- Removed exchange-rate inputs from the Finance UI for receipt/payment creation and added regression coverage. Tests/builds were not run; no GitHub Actions workflow was triggered.
