@@ -348,7 +348,7 @@ class WorkflowController extends Controller
             $source = $this->lockOrderSourceForApproval($approvalReference);
             $approval = ApprovalRequest::query()->lockForUpdate()->findOrFail($approvalRequest->id);
             abort_unless($approval->status === 'pending_approval', 409, 'Approval request tidak lagi menunggu keputusan.');
-            $currentHash = $source instanceof BankTransfer ? $this->bankTransferHash($source) : ($source ? $this->orderSourceHash($source) : null);\n            if ($source && ! hash_equals($approval->document_hash, $currentHash)) {
+            if ($source && ! hash_equals($approval->document_hash, $this->orderSourceHash($source))) {
                 $approval->update(['status' => 'invalidated', 'completed_at' => now()]);
                 $source->status = 'approval_invalidated';
                 $source->save();
@@ -364,7 +364,7 @@ class WorkflowController extends Controller
                 return null;
             }
 
-            $scopedBranchIds = $approval->branchScopes()->pluck('branch_id')->map(fn ($id): int => (int) $id)->all();\n            foreach ($scopedBranchIds as $branchId) {\n                abort_unless($request->user()->canAccessBranch($branchId), 403, 'Approver harus memiliki akses ke seluruh cabang dalam scope approval.');\n            }\n            $workflowVersion = WorkflowVersion::query()->findOrFail($approval->workflow_version_id);\n            abort_unless(! $workflowVersion->prevent_self_approval || (int) $approval->submitted_by !== (int) $request->user()->id, 403, 'Maker tidak dapat menyetujui dokumennya sendiri.');\n\n            $step = ApprovalRequestStep::query()
+            $step = ApprovalRequestStep::query()
                 ->where('approval_request_id', $approval->id)
                 ->where('approver_user_id', $request->user()->id)
                 ->where('status', 'pending')
