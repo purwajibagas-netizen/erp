@@ -1,93 +1,137 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use App\Models\Branch;
-use App\Models\DocumentSequence;
-use App\Services\DocumentNumberService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Tests\TestCase;
+use App\\Models\\Branch;
+use App\\Models\\DocumentSequence;
+use App\\Models\\FinancialYear;
+use App\\Services\\DocumentNumberService;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Carbon;
+use Illuminate\\Support\\Facades\\DB;
+use Tests\\TestCase;
 
 class DocumentNumberServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_allocates_numbers_using_the_configured_annual_format(): void
+    private function createFinancialYear(string $name, string $start, string $end): FinancialYear
     {
-        DocumentSequence::query()->create([
-            'document_type' => 'journal',
-            'prefix' => 'JRN',
+        return FinancialYear::query()->create([
+            'name' => $name,
+            'start_date' => $start,
+            'end_date' => $end,
+            'status' => 'open',
+        ]);
+    }
+
+    private function createSequence(
+        string $documentType,
+        int $financialYearId,
+        ?int $branchId = null,
+        int $nextNumber = 1,
+        string $prefix = 'JRN',
+        int $padding = 6,
+    ): DocumentSequence {
+        return DocumentSequence::query()->create([
+            'document_type' => $documentType,
+            'branch_id' => $branchId,
+            'financial_year_id' => $financialYearId,
+            'prefix' => $prefix,
             'period_format' => 'year',
             'reset_policy' => 'year',
-            'next_number' => 1,
-            'padding' => 6,
+            'next_number' => $nextNumber,
+            'padding' => $padding,
             'is_active' => true,
         ]);
+    }
+
+    public function test_allocates_numbers_within_the_financial_year(): void
+    {
+        $financialYear = $this->createFinancialYear('FY2026/2027', '2026-04-01', '2027-03-31');
+        $this->createSequence('journal', $financialYear->id);
 
         $number = DB::transaction(
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
         );
 
-        $this->assertSame('JRN/2026/000001', $number);
+        $this->assertSame('JRN/FY2026/2027/000001', $number);
         $this->assertDatabaseHas('document_sequences', [
             'document_type' => 'journal',
+            'financial_year_id' => $financialYear->id,
             'next_number' => 2,
         ]);
     }
 
+    public function test_each_financial_year_has_an_independent_counter(): void
+    {
+        $firstYear = $this->createFinancialYear('FY2025/2026', '2025-04-01', '2026-03-31');
+        $secondYear = $this->createFinancialYear('FY2026/2027', '2026-04-01', '2027-03-31');
+        $this->createSequence('journal', $firstYear->id, nextNumber: 9);
+        $this->createSequence('journal', $secondYear->id, nextNumber: 1);
+
+        $first = DB::transaction(
+            fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-03-31'))
+        );
+        $second = DB::transaction(
+            fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-04-01'))
+        );
+
+        $this->assertSame('JRN/FY2025/2026/000009', $first);
+        $this->assertSame('JRN/FY2026/2027/000001', $second);
+    }
+
+    public function test_backdated_document_uses_the_financial_year_of_its_document_date(): void
+    {
+        $oldYear = $this->createFinancialYear('FY2025/2026', '2025-04-01', '2026-03-31');
+        $currentYear = $this->createFinancialYear('FY2026/2027', '2026-04-01', '2027-03-31');
+        $this->createSequence('journal', $oldYear->id, nextNumber: 12);
+        $this->createSequence('journal', $currentYear->id, nextNumber: 4);
+
+        $number = DB::transaction(
+            fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-03-15'))
+        );
+
+        $this->assertSame('JRN/FY2025/2026/000012', $number);
+    }
+
     public function test_branch_specific_sequence_takes_precedence_over_global_sequence(): void
     {
+        $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
         $branch = Branch::query()->create(['code' => 'JKT', 'name' => 'Jakarta']);
-
-        DocumentSequence::query()->create([
-            'document_type' => 'journal',
-            'branch_id' => null,
-            'prefix' => 'JRN',
-            'period_format' => 'year',
-            'reset_policy' => 'year',
-            'next_number' => 10,
-            'padding' => 6,
-            'is_active' => true,
-        ]);
-        DocumentSequence::query()->create([
-            'document_type' => 'journal',
-            'branch_id' => $branch->id,
-            'prefix' => 'JKT-JRN',
-            'period_format' => 'month',
-            'reset_policy' => 'month',
-            'next_number' => 4,
-            'padding' => 4,
-            'is_active' => true,
-        ]);
+        $this->createSequence('journal', $financialYear->id, nextNumber: 10, prefix: 'JRN');
+        $this->createSequence('journal', $financialYear->id, $branch->id, 4, 'JKT-JRN', 4);
 
         $number = DB::transaction(
             fn () => app(DocumentNumberService::class)->next('journal', $branch->id, Carbon::parse('2026-12-13'))
         );
 
-        $this->assertSame('JKT-JRN/202612/0004', $number);
+        $this->assertSame('JKT-JRN/FY2026/0004', $number);
+    }
+
+    public function test_document_date_must_belong_to_exactly_one_financial_year(): void
+    {
+        $this->expectException(\\RuntimeException::class);
+
+        DB::transaction(
+            fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
+        );
     }
 
     public function test_allocation_requires_the_callers_transaction(): void
     {
-        DocumentSequence::query()->create([
-            'document_type' => 'journal',
-            'prefix' => 'JRN',
-            'period_format' => 'year',
-            'reset_policy' => 'year',
-            'next_number' => 1,
-            'padding' => 6,
-            'is_active' => true,
-        ]);
+        $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
+        $this->createSequence('journal', $financialYear->id);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(\\RuntimeException::class);
         app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'));
     }
 
     public function test_missing_sequence_fails_closed(): void
     {
-        $this->expectException(\RuntimeException::class);
+        $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
+
+        $this->expectException(\\RuntimeException::class);
         DB::transaction(
             fn () => app(DocumentNumberService::class)->next('journal', null, Carbon::parse('2026-12-13'))
         );
