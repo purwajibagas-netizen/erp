@@ -116,8 +116,8 @@ class FinanceCashBankController extends Controller
             'to_account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'transfer_date' => ['required', 'date_format:Y-m-d'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'amount' => ['required', 'numeric', 'gt:0'],
-            'fee_amount' => ['sometimes', 'numeric', 'min:0'],
+            'amount' => ['required', 'string', 'regex:/^\\d{1,16}(?:\\.\\d{1,4})?$/', 'not_regex:/^0+(?:\\.0{1,4})?$/'],
+            'fee_amount' => ['sometimes', 'string', 'regex:/^\\d{1,16}(?:\\.\\d{1,4})?$/'],
         ]);
         $transfer = DB::transaction(function () use ($data, $request): BankTransfer {
             $accounts = CashBankAccount::query()->whereIn('id', [$data['from_account_id'], $data['to_account_id']])
@@ -156,13 +156,13 @@ class FinanceCashBankController extends Controller
             'account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'statement_start' => ['required', 'date_format:Y-m-d'],
             'statement_end' => ['required', 'date_format:Y-m-d', 'after_or_equal:statement_start'],
-            'opening_balance' => ['required', 'numeric'],
-            'closing_balance' => ['required', 'numeric'],
+            'opening_balance' => ['required', 'string', 'regex:/^-?\\d{1,16}(?:\\.\\d{1,4})?$/'],
+            'closing_balance' => ['required', 'string', 'regex:/^-?\\d{1,16}(?:\\.\\d{1,4})?$/'],
             'lines' => ['sometimes', 'array'],
             'lines.*.bank_transaction_id' => ['nullable', 'integer', 'exists:cash_bank_transactions,id'],
             'lines.*.statement_date' => ['required', 'date_format:Y-m-d'],
             'lines.*.statement_ref' => ['nullable', 'string', 'max:120'],
-            'lines.*.statement_amount' => ['required', 'numeric'],
+            'lines.*.statement_amount' => ['required', 'string', 'regex:/^-?\\d{1,16}(?:\\.\\d{1,4})?$/'],
             'lines.*.match_status' => ['required', 'string', 'max:20'],
         ]);
         $account = CashBankAccount::query()->findOrFail($data['account_id']);
