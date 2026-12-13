@@ -9,7 +9,7 @@ class BankTransfer extends Model
 {
     protected $fillable = [
         'transfer_no', 'from_account_id', 'to_account_id', 'transfer_date', 'currency_id',
-        'amount', 'fee_amount', 'status', 'approval_request_id', 'journal_entry_id',
+        'amount', 'fee_amount', 'status', 'external_bank_reference', 'approval_request_id', 'journal_entry_id',
         'reversal_journal_entry_id', 'external_bank_reference', 'posted_at',
         'settlement_confirmed_at', 'settlement_confirmed_by', 'reversed_at',
         'reversed_by', 'reversal_reason',
