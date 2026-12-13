@@ -558,7 +558,7 @@ A follow-up repository inspection found existing feature and MariaDB concurrency
 - Added `MariaDbStockTransferReceiptConcurrencyTest`: two independent Laravel worker processes attempt to receive the same in-transit transfer. Assertions cover one accepted receipt, one rejected duplicate, source in-transit returning to zero, destination on-hand increasing once, and exactly two ledger rows, transfer legs and outbox messages across dispatch + receipt.
 - Added `MariaDbStockReservationReleaseFulfillmentConcurrencyTest`: an independent worker releases 2 units while another posts a draft Delivery Order for the other 3 units from a 5-unit reservation. Assertions cover final reservation totals (3 fulfilled + 2 released), zero remaining reserved balance, correct on-hand and Sales Order fulfillment.
 - Both tests require MySQL/MariaDB plus `proc_open`; SQLite execution is expected to skip them. These are committed test sources, not yet runtime-verified.
-- Reconciliation expansion for multiple transfers, partial receipt and reversal remains outstanding. No application runtime code or schema was changed.
+- Multi-transfer reconciliation coverage is now added. Partial-receipt and reversal reconciliation remain outstanding because the current transfer API has no such lifecycle operations. No application runtime code or schema was changed.
 
 
 - Added `InventoryReconciliationMultipleTransfersTest`: creates two independent transfers from one source stock dimension, dispatches both, receives one completely, then introduces a controlled +1 in-transit balance discrepancy. The reconciliation endpoint must report 5 operational in-transit versus 4 derived from the two transfer lines, while on-hand and ledger totals remain equal.
