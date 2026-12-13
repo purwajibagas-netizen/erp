@@ -622,3 +622,10 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded business decision DEC-002 as resolved: the company base currency is IDR, confirmed by the process owner on 2026-12-13.
 - This does not define foreign-currency quote direction, rate source/effective-date selection, rounding/precision, or realized/unrealized FX treatment; those remain explicit design dependencies.
 - No company-profile data or currency IDs were changed by this documentation update.
+
+
+## [Unreleased] — Cash/bank transaction draft boundary
+
+- Cash/bank transaction creation now stores server-owned drafts, derives base amount from amount only for IDR accounts, and rejects client-controlled lifecycle, journal, base amount and exchange-rate fields.
+- Non-IDR cash/bank transaction creation is blocked pending approved FX policy; draft creation does not post journals or mutate balances.
+- Added regression coverage; tests/builds were not run and no GitHub Actions workflow was triggered.
