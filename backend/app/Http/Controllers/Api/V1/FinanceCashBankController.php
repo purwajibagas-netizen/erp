@@ -73,18 +73,22 @@ class FinanceCashBankController extends Controller
             'transaction_type' => ['required', 'string', 'max:40'],
             'transaction_date' => ['required', 'date_format:Y-m-d'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => ['prohibited'],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'base_amount' => ['required', 'numeric', 'gt:0'],
+            'base_amount' => ['prohibited'],
             'source_type' => ['nullable', 'string', 'max:100'],
             'source_id' => ['nullable', 'integer'],
-            'status' => ['required', 'string', 'max:20'],
-            'journal_entry_id' => ['nullable', 'integer', 'exists:journal_entries,id'],
+            'status' => ['prohibited'],
+            'journal_entry_id' => ['prohibited'],
         ]);
         $account = CashBankAccount::query()->findOrFail($data['account_id']);
         abort_unless($account->is_active, 422, 'Akun kas/bank tidak aktif.');
         abort_unless($account->currency_id === (int) $data['currency_id'], 422, 'Mata uang transaksi harus sama dengan mata uang akun kas/bank.');
+        abort_unless($account->currency?->code === 'IDR', 422, 'Pencatatan transaksi mata uang non-IDR ditahan sampai kebijakan kurs disahkan.');
         abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
+        $data['base_amount'] = $data['amount'];
+        $data['status'] = 'draft';
+        $data['journal_entry_id'] = null;
         $transaction = DB::transaction(fn () => CashBankTransaction::query()->create($data));
         return $this->success($transaction->load(['account', 'currency', 'journalEntry']), status: 201);
     }
