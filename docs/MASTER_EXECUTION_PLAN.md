@@ -157,3 +157,308 @@ Use these statuses consistently:
 ## 8. Change control
 
 This plan is updated as delivery evidence changes. It does not authorize changing business requirements. A conflict between the Master ERP Document, UI/UX Guide, database and code must be reported and resolved before the affected implementation continues.
+
+
+## 9. Feature-level execution roadmap (mandatory sequence)
+
+The following is the execution breakdown for planning and tracking. It does not add business requirements beyond the governing Master ERP source. Exact fields, calculations, lifecycle statuses, permission codes and acceptance rules must be verified against that source and current repository contracts before implementation.
+
+### 01 — Foundation
+1. Runtime/environment/dependency baseline.
+2. API versioning and success response contract.
+3. Global exception and error response contract.
+4. Request ID, structured logging and correlation.
+5. Authentication middleware and API security baseline.
+6. Validation error contract.
+7. Idempotency and transaction conventions.
+8. Frontend API client and error handling.
+9. Frontend route guard and permission integration.
+10. CI: backend, MariaDB, lint, typecheck and production build.
+
+### 02 — Core & Organization
+1. Company profile.
+2. Branch management.
+3. Warehouse management.
+4. Currency management.
+5. Exchange rates.
+6. Financial years.
+7. Financial periods.
+8. Period close/reopen controls, only with approved audit/posting rules.
+9. Document numbering configuration.
+10. Document numbering integration with approved transaction consumers.
+
+### 03 — Identity & Authorization
+1. User management.
+2. Employee-user relationship.
+3. Role management.
+4. Permission management.
+5. Role-permission assignment.
+6. Branch access.
+7. Warehouse access.
+8. Login/logout/password reset lifecycle.
+9. MFA/TOTP and recovery, according to approved policy.
+10. Session listing and revocation.
+11. Login/security audit.
+12. Authorization, object-level access and IDOR regression.
+
+### 04 — Master Data
+**Catalog:** categories -> brands -> UOM -> UOM conversions -> product -> variants -> barcodes -> product UOM conversions -> batch/serial tracking configuration -> costing configuration.
+
+**Commercial:** customer groups -> customers -> supplier groups -> suppliers -> supplier-product relationship -> preferred supplier -> customer price-list headers -> price-list items -> duplicate/overlap validation policy.
+
+Product and variants must use the approved parent/child model and supported API save flow. Costing/valuation behavior remains blocked by DEC-001. Do not invent catalog or commercial fields.
+
+### 05 — Shared Services / Workflow
+1. Workflow definition.
+2. Workflow versioning.
+3. Approval routing.
+4. Approval request creation.
+5. Sequential/parallel approval where specified.
+6. Approve/reject/revise/resubmit lifecycle.
+7. Delegation and escalation after policy approval.
+8. Notification inbox.
+9. Notification preferences.
+10. Notification delivery/provider integration after DEC-008.
+11. Attachment management.
+12. Audit log.
+13. Transactional outbox.
+14. Retry, dead-letter/failure handling and worker operations.
+
+### 06 — Inventory & Warehouse
+1. Stock dimensions.
+2. Stock ledger.
+3. Stock balance.
+4. Stock availability.
+5. Batch management.
+6. Serial number management.
+7. Stock reservation.
+8. Reservation release/expiry.
+9. Goods Receipt posting.
+10. Delivery Order posting.
+11. Stock adjustment.
+12. Stock opname.
+13. Stock opname approval and posting.
+14. Stock transfer dispatch.
+15. Stock transfer receipt.
+16. Partial receipt and discrepancy handling.
+17. Warehouse locations.
+18. Putaway.
+19. Picking.
+20. Packing.
+21. Warehouse task management.
+22. Stock valuation.
+23. Cost adjustment.
+24. Ledger-to-balance reconciliation.
+
+Valuation and costing-dependent steps must wait for DEC-001. Tracked-item flows must carry batch/serial identity end-to-end; a master-data screen alone is not operational support.
+
+### 07 — Purchasing
+1. Purchase Request.
+2. Purchase Request approval.
+3. Request for Quotation.
+4. Supplier invitation.
+5. Supplier quotation.
+6. Quotation comparison.
+7. Purchase Order.
+8. Purchase Order approval.
+9. Purchase Order revision.
+10. Goods Receipt.
+11. Partial receipt.
+12. Purchase Invoice.
+13. Three-way matching.
+14. Matching dispute handling.
+15. Purchase Return.
+16. Supplier Credit Note.
+17. Supplier Payment.
+18. Payment allocation.
+19. AP integration.
+20. Purchasing reconciliation.
+
+Three-way matching tolerance is blocked by DEC-004. Invoice/payment posting must integrate with approved Finance contracts.
+
+### 08 — Sales
+1. Sales quotation.
+2. Quotation revision.
+3. Quotation approval.
+4. Sales Order.
+5. Sales Order approval.
+6. Stock availability check.
+7. Stock reservation.
+8. Delivery Order.
+9. Partial delivery.
+10. Sales Invoice.
+11. Invoice source allocation.
+12. Sales Return.
+13. Credit Note.
+14. Customer Receipt.
+15. Payment allocation.
+16. Sales commission.
+17. Commission rules.
+18. AR integration.
+19. Sales reconciliation.
+
+Preserve current SO/DO contracts and complete only verified gaps. Direct delivery and commercial policy must follow the approved source.
+
+### 09 — Finance & Accounting
+1. Chart of Accounts.
+2. Accounting periods.
+3. Accounting configuration.
+4. Cash accounts.
+5. Bank accounts.
+6. Cash transactions.
+7. Bank transactions.
+8. Bank transfers.
+9. Bank reconciliation.
+10. Journal entry.
+11. Journal approval.
+12. Journal posting.
+13. Journal reversal/correction.
+14. General Ledger.
+15. Accounts Receivable.
+16. AR open items and allocation.
+17. Accounts Payable.
+18. AP open items and allocation.
+19. Accounting mapping.
+20. Period closing.
+21. Trial Balance.
+22. Financial statements.
+23. Subledger reconciliation.
+
+DEC-002 base currency and applicable posting/period policies must be resolved before finalizing dependent behavior. Enforce balanced journals, source traceability, idempotency and immutable posted records as required by the source.
+
+### 10 — Tax
+1. Tax profiles.
+2. Tax types.
+3. Tax codes.
+4. Tax rates.
+5. Effective-dated tax rules.
+6. Tax determination.
+7. Sales tax transactions.
+8. Purchase tax transactions.
+9. Tax adjustments.
+10. Tax periods.
+11. Tax reporting.
+12. Tax reconciliation.
+
+DEC-003 is a blocker. Verify Indonesian rules and effective dates at implementation time; do not hardcode assumed rates.
+
+### 11 — Manufacturing
+1. Bill of Materials.
+2. BOM versions.
+3. Work centers.
+4. Routing.
+5. Operations.
+6. Production planning.
+7. Production Order.
+8. Material requirements.
+9. Material issue.
+10. Work in Process.
+11. Production receipt.
+12. Scrap.
+13. Actual production costing.
+14. Cost variance.
+15. Production reconciliation.
+
+Manufacturing depends on Inventory, costing and Finance. Costing-dependent behavior waits for DEC-001.
+
+### 12 — HR & Attendance
+1. Department.
+2. Position.
+3. Employee.
+4. Employee documents.
+5. Employee contract.
+6. Employee assignment.
+7. Shift management.
+8. Work schedules.
+9. Attendance source/device after DEC-007.
+10. Raw attendance logs.
+11. Attendance processing.
+12. Attendance correction.
+13. Leave management.
+14. Overtime.
+15. Holiday/calendar.
+16. Attendance reporting.
+
+Apply sensitive-data access controls and audit to employee and attendance records.
+
+### 13 — Payroll
+1. Salary components.
+2. Salary structures.
+3. Payroll periods.
+4. Payroll configuration.
+5. Payroll calculation.
+6. PPh 21 rules.
+7. BPJS rules.
+8. Payroll run.
+9. Payroll adjustment.
+10. Payroll approval.
+11. Payslip.
+12. Payroll payment.
+13. Payroll journal posting.
+14. Payroll reconciliation.
+
+DEC-006 and applicable current statutory rules must be resolved and verified before production calculation.
+
+### 14 — Fixed Assets
+1. Asset categories.
+2. Asset register.
+3. Asset acquisition.
+4. Asset capitalization.
+5. Depreciation configuration.
+6. Depreciation run.
+7. Depreciation approval/posting.
+8. Asset transfer.
+9. Asset disposal.
+10. Gain/loss journal.
+11. Asset reconciliation.
+
+DEC-005 depreciation policy must be approved before final calculation behavior.
+
+### 15 — Reports & Dashboard
+1. Role/branch-aware dashboard.
+2. Operational dashboard.
+3. Inventory reports.
+4. Purchasing reports.
+5. Sales reports.
+6. Finance reports.
+7. Accounting reports.
+8. Tax reports.
+9. Manufacturing reports.
+10. HR reports.
+11. Payroll reports.
+12. Fixed Asset reports.
+13. Report filters and exports.
+14. Snapshot/data freshness controls.
+
+Every KPI requires an approved definition, source, calculation, permission scope and reconciliation. Do not fabricate dashboard data.
+
+### 16 — System Validation & Go-live
+1. Full regression testing.
+2. Cross-module integration testing.
+3. End-to-end business scenarios.
+4. Authorization/security/IDOR testing.
+5. Concurrency and idempotency testing.
+6. MariaDB fresh-install and upgrade migration testing.
+7. Performance/load testing.
+8. Responsive/accessibility testing.
+9. Backup and restore rehearsal.
+10. Monitoring and alerting.
+11. Deployment automation and configuration review.
+12. User Acceptance Testing.
+13. Data migration/cutover rehearsal.
+14. Go-live checklist.
+15. Explicit production release approval.
+16. Post-go-live monitoring.
+
+## 10. Immediate execution recommendation
+
+Start with verification, not a broad rewrite:
+1. Verify document numbering migration/service, uniqueness, financial-year edge cases, MariaDB concurrency and SO/PO consumers.
+2. Close Core & Organization browser and operational acceptance.
+3. Close Identity & Authorization session, scope and browser acceptance.
+4. Close Master Data catalog/commercial acceptance, including product-variant save flow and MariaDB/browser checks.
+5. Close Shared Services operational controls and Inventory stock opname, tracked-item lifecycle and reconciliation.
+6. Complete Purchasing and Sales browser E2E/UAT.
+7. Begin Finance & Accounting only after its detailed scope/dependencies and relevant decisions are audited.
+
+This sequence is a recommendation based on the current registry and dependency plan, not a claim that these work items have been completed. Update status only from current evidence.
