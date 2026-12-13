@@ -840,9 +840,9 @@ Every source submodule above must eventually be split into independently traceab
 | `ApprovalRequest` model | Added `branchScopes()` and `scopedBranches()` relations | Existing workflow submission still scopes one branch until a separate backward-compatible workflow increment |
 | `ApprovalRequestBranchScope` | New model for unique approval-request/branch pairs | No rows are populated automatically |
 | `BankTransferAccountMapping` | New model for configurable mapping key to Chart of Accounts | No default COA IDs/codes or mapping rows are assumed |
-| `BankTransferSchemaTest.php` | Added schema-column, nullable/unique external-reference and mapping-relation regression coverage | Tests are prepared but not executed |
+| `BankTransferSchemaTest.php` | Added schema-column, repeatable external-reference and mapping-relation regression coverage | Tests are prepared but not executed |
 
-**Important:** the unique external-reference index is `(from_account_id, external_bank_reference)`. MariaDB 10.11 is the project target and supports multiple NULL values in a unique index, but no migration or runtime test was executed against MariaDB in this increment. Deployment-engine verification remains pending.
+**Historical note:** CHG-FIN-023 initially added a unique external-reference index on `(from_account_id, external_bank_reference)`. CHG-FIN-025 supersedes that choice through a later additive migration so repeated references can be warned on and audited overrides can be recorded. The original migration remains unchanged.
 
 **Status:** additive schema/model foundation committed. Approval resolver integration, permissions, mapping administration, duplicate warnings/overrides, journal creation/posting, settlement, reversal orchestration and frontend remain outstanding. Tests/build/runtime checks and GitHub Actions were not run.
 
@@ -859,3 +859,21 @@ Every source submodule above must eventually be split into independently traceab
 | Regression coverage | Added success, submitter-scope denial and approver-scope denial scenarios in `ApprovalWorkflowApiTest.php` | Tests were added but not executed |
 
 **Status:** CHG-FIN-024 implementation and test authoring committed. Existing one-branch Sales/Purchase Order/generic workflow contract retained. Tests/build/runtime checks and GitHub Actions were not run.
+
+
+## Latest increment — CHG-FIN-025 Bank Transfer duplicate detection and audited override
+
+| File/component | Change | Boundary |
+|---|---|---|
+| `2026_12_13_110000_allow_audited_bank_transfer_external_reference_duplicates.php` | Additive migration removes the external-reference unique index; rollback recreates it | Original CHG-FIN-023 migration remains unchanged; rollback can fail if repeated references have been stored |
+| `FinanceCashBankController::storeTransfer` | Searches same-source candidates by exact transfer signature OR matching external reference; returns HTTP 409 warning unless override is requested | Transfer remains draft; no posting/settlement semantics added |
+| `BankTransferDuplicateOverrideAudit` and migration | Stores actor, candidate IDs, matched criteria, reason and timestamp; Eloquent update/delete operations are rejected | Append-only enforced at application model layer, not against privileged direct SQL |
+| Permission seeder | Adds `finance.bank-transfers.duplicate.override` | No Finance role assignment or user provisioning is assumed |
+| `BankTransfer` model | Exposes duplicate override audit relation and removes duplicate fillable declaration | No lifecycle behavior added |
+| Feature/schema tests | Covers warning, authorized override/audit, permission denial and repeatable external reference | Tests are authored but not executed |
+
+**Consistency and concurrency:** source and destination account rows are locked in ascending ID order before duplicate lookup and transfer creation. This serializes same-source creation where the database honors row locks. MariaDB concurrency behavior has not been exercised. Existing idempotency middleware wraps the operation; rejected 4xx responses release the key, while successful responses are replayed for the same key/payload. Use a fresh key for the override request.
+
+**Decision:** external bank reference is a duplicate signal scoped to the source account, not a hard uniqueness constraint. Repeated references are permitted only after warning review and, when duplicates are detected, explicit permission plus a mandatory reason and audit.
+
+**Status:** implementation and regression test authoring committed. Tests, migrations, build/runtime checks and GitHub Actions were not run. MariaDB 10.11 migration and concurrency validation remain pending.
