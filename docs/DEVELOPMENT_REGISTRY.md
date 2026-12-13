@@ -615,7 +615,16 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 
 ## PR #10 state revalidation — 2026-12-14
 
-- Latest compare: `rebuild/erp-end-to-end` is 54 commits ahead and 26 commits behind `main`; status remains `diverged`. This supersedes the earlier 50-ahead snapshot.
-- PR #10 remains open and unmerged; current head is `ecbe319c930279a9ba1c5537c483f99005844204d339d1350a50ff54df04e575`, with 54 commits and 16 changed files. GitHub reports `mergeable=false`.
+- Latest compare: `rebuild/erp-end-to-end` is 56 commits ahead and 26 commits behind `main`; status remains `diverged`. This supersedes the earlier 50-ahead and 54-ahead snapshots.
+- PR #10 remains open and unmerged; current head is `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`, with 56 commits and 16 changed files. GitHub reports `mergeable=false`.
 - Current PR-head and main-head workflow runs/status checks both returned zero entries. Review submissions and inline review threads are also empty. Absence of results is not a passing CI or review approval.
 - No Desktop Commander device is connected, so local Git sync/conflict resolution and runtime test execution remain blocked. No rebase, merge, reset, or PR merge was attempted.
+
+
+## Documentation branch reconciliation — 2026-12-14
+
+- Compared the three shared documentation paths on `main` and `rebuild/erp-end-to-end`: `docs/CHANGELOG.md`, `docs/DEVELOPMENT_REGISTRY.md`, and `docs/MASTER_EXECUTION_PLAN.md`.
+- Kept the development-branch versions as the working base because they contain the additional audit, test-inventory, synchronization-gate and feature-roadmap sections. Older main-branch change headings that were superseded by globally unique IDs in the development branch were not reintroduced as duplicate records.
+- Preserved the main-branch CI record for run `49148790245` in the Changelog as historical evidence for commit `d15cb982d5caaeb96f496c0468ca80e016baf121`; it is not evidence for either current branch head.
+- Refreshed the PR #10 divergence snapshot to 56 commits ahead / 26 behind and head `803e915e4f672cd82065d2469aaf3e2efa9a788e00669b11cfd3c003c2f97e05`.
+- This is a documentation-level reconciliation on the development branch only. It does not merge Git histories, resolve code conflicts, or establish test/CI success. A local Git merge and full verification remain required before PR merge.
