@@ -215,11 +215,7 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 @media(max-width:760px){.product-create-page .product-page-form{grid-template-columns:1fr;gap:14px}.product-create-page .product-page-form .data-form-heading,.product-create-page .product-page-form .data-form-actions{grid-column:1}}
 
 
-/* Dedicated product page heading and explicit permission feedback */
-.product-create-header{display:flex;align-items:flex-start;justify-content:space-between;margin:0 0 18px;padding:0 0 15px;border-bottom:1px solid #e5ebf0}
-.product-create-header h2{margin:4px 0 6px;color:#24384d;font-size:22px;font-weight:750}
-.product-create-header p{margin:0;color:#718397;font-size:12px;line-height:1.55}
-.product-create-header .product-create-breadcrumb{color:#718397;font-size:11px}
+/* Explicit permission feedback on dedicated product page */
 .product-create-access-message{padding:18px 20px;border:1px solid #ead9b5;border-radius:8px;background:#fffaf0;color:#76551d;font-size:13px}
 .product-create-access-message strong{display:block;margin-bottom:5px;color:#674916}
 .product-create-access-message p{margin:0;line-height:1.6}
