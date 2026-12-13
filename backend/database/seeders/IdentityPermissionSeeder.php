@@ -65,6 +65,7 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'accounting.journals.reverse', 'name' => 'Membalik jurnal umum', 'module' => 'accounting'],
             ['code' => 'finance.cash-bank.view', 'name' => 'Melihat akun dan transaksi kas bank', 'module' => 'finance'],
             ['code' => 'finance.cash-bank.manage', 'name' => 'Mengelola akun dan transaksi kas bank', 'module' => 'finance'],
+            ['code' => 'finance.bank-transfers.duplicate.override', 'name' => 'Menyetujui override duplikasi Bank Transfer', 'module' => 'finance'],
             ['code' => 'finance.bank-reconciliation.view', 'name' => 'Melihat rekonsiliasi bank', 'module' => 'finance'],
             ['code' => 'finance.bank-reconciliation.manage', 'name' => 'Mengelola rekonsiliasi bank', 'module' => 'finance'],
             ['code' => 'finance.receipts-payments.view', 'name' => 'Melihat receipt dan supplier payment', 'module' => 'finance'],
