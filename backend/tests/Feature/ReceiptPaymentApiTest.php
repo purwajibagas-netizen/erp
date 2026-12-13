@@ -148,7 +148,7 @@ class ReceiptPaymentApiTest extends TestCase
     public function test_receipt_and_payment_reject_client_exchange_rates_and_non_idr_accounts(): void
     {
         $user = $this->actor();
-        $branch = \\App\\Models\\Branch::query()->create(['code' => 'FIN-FX', 'name' => 'Finance FX Branch']);
+        $branch = \App\Models\Branch::query()->create(['code' => 'FIN-FX', 'name' => 'Finance FX Branch']);
         $user->branchAccess()->attach($branch, ['assigned_at' => now()]);
         $idr = Currency::query()->create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 2]);
         $usd = Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
