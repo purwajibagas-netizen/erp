@@ -719,14 +719,13 @@ Every source submodule above must eventually be split into independently traceab
 
 ## CHG-FIN-AUDIT-001 — Finance lifecycle input trust boundary
 
-- Initial change-impact audit of `FinanceCashBankController` identified that create endpoints currently accept caller-supplied lifecycle/accounting fields:
-  - Cash/bank transaction: `status`, `base_amount`, and `journal_entry_id`.
-  - Bank transfer: `status`.
-  - Bank reconciliation: `status`.
-- The current API persists these fields from the validated request. This means the caller can request lifecycle values and supply base-currency amounts or journal references without a backend posting command proving those values.
-- This is a security and accounting-integrity finding, not a claim that a specific posted status is currently accepted by a database constraint; allowed status values and schema constraints still require a full migration/model/UI audit.
+- Initial change-impact audit identified caller-controlled lifecycle/accounting inputs. Follow-up hardening is now applied to all three create endpoints:
+  - Cash/bank transaction: caller-supplied `status`, `base_amount`, `exchange_rate`, and `journal_entry_id` are prohibited; backend assigns `draft`, sets journal reference null, and derives base amount only for IDR.
+  - Bank transfer and bank reconciliation: caller-supplied `status` is removed; backend assigns `draft`.
+- Cash/bank transaction, bank transfer and bank reconciliation creation are now draft-only at the API boundary. Cash/bank transaction creation rejects non-IDR accounts until FX policy is defined. Draft records do not post journals or mutate ledger balances.
+- Regression coverage was added for caller-controlled fields and server-owned draft state; tests remain unexecuted.
 - Do not guess FX quote direction, rate source/effective date, rounding, posting lifecycle or automatic account mapping. DEC-002 is resolved as IDR; FX policy, posting lifecycle and versioned account mapping must be design-confirmed before implementing non-IDR financial posting.
-- Required follow-up: inspect Finance UI payloads, receipt/payment models and migrations; define draft-only create contracts; implement authorized posting commands with transaction locks, journal generation, ledger movement, outbox and idempotency; add regression tests for prohibited caller-controlled fields and lifecycle transitions.
+- Remaining follow-up: implement authorized posting commands with transaction locks, journal generation, ledger movement, outbox and idempotency. Foreign-currency support also requires approved quote direction, rate source/effective date and rounding policy.
 - Verification: source-code inspection only. No tests, builds, GitHub Actions or runtime checks were run.
 
 
@@ -735,7 +734,7 @@ Every source submodule above must eventually be split into independently traceab
 - Removed caller-supplied `status` from bank transfer and bank reconciliation create request contracts. Both creation paths now assign `draft` server-side; clients cannot create a transfer or reconciliation directly in a caller-selected state.
 - Updated Finance workspace forms to stop collecting/submitting those status values and to explain that posting/finalization are not yet available.
 - Extended `FinanceCashBankApiTest` with malicious-input regression coverage: requests attempting to create these records as `posted` must persist as `draft`.
-- Scope deliberately excludes cash/bank transaction `base_amount`, `journal_entry_id`, and `status`: their safe replacement depends on the confirmed IDR base currency plus a still-unresolved FX rate direction/policy and transaction posting contract. Those fields remain an open high-priority finding, not considered fixed.
+- Cash/bank transaction lifecycle and base amount are now server-owned for IDR draft creation. Posting and non-IDR conversion remain out of scope pending complete accounting and FX policy.
 - Tests prepared but **not executed**. No frontend build, browser test, GitHub Actions workflow, or runtime verification was run.
 
 
