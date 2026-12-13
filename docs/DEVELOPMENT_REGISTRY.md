@@ -559,3 +559,7 @@ A follow-up repository inspection found existing feature and MariaDB concurrency
 - Added `MariaDbStockReservationReleaseFulfillmentConcurrencyTest`: an independent worker releases 2 units while another posts a draft Delivery Order for the other 3 units from a 5-unit reservation. Assertions cover final reservation totals (3 fulfilled + 2 released), zero remaining reserved balance, correct on-hand and Sales Order fulfillment.
 - Both tests require MySQL/MariaDB plus `proc_open`; SQLite execution is expected to skip them. These are committed test sources, not yet runtime-verified.
 - Reconciliation expansion for multiple transfers, partial receipt and reversal remains outstanding. No application runtime code or schema was changed.
+
+
+- Added `InventoryReconciliationMultipleTransfersTest`: creates two independent transfers from one source stock dimension, dispatches both, receives one completely, then introduces a controlled +1 in-transit balance discrepancy. The reconciliation endpoint must report 5 operational in-transit versus 4 derived from the two transfer lines, while on-hand and ledger totals remain equal.
+- Scope limitation confirmed from current routes/controller: Stock Transfer exposes draft, dispatch and full receipt only; there is no partial-receipt quantity contract or reversal/cancellation operation. Partial-receipt and reversal reconciliation cannot be asserted through supported business flows until those lifecycles are specified and implemented. No synthetic reversal was introduced.
