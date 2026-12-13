@@ -582,3 +582,14 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 - Source documents were inspected as conversation uploads. Their binary files have not been added to this repository; repository-only contributors must not assume they can access the uploaded attachments. See `docs/SOURCE_DOCUMENT_REGISTER.md` for the controlled source inventory and required follow-up.
 - PR #10 remains open against `main`; no workflow run was found for its inspected HEAD at the time of this update. Historical CI run IDs are not evidence for current HEAD.
 - No business decision, production schema, API contract, or application behavior was changed by this documentation-only update.
+
+
+## Inventory regression source review — 2026-12-14
+
+| Test source | Static review scope | Evidence state | Remaining gate |
+|---|---|---|---|
+| `MariaDbStockTransferReceiptConcurrencyTest.php` | Two independent PHP workers race the same transfer receipt; source asserts one successful receipt, one validation rejection, single ledger/transfer-leg/outbox effects and expected source/destination balances. | Test source reviewed; authored, not executed. | PHP syntax check; run on MariaDB 10.11 with `proc_open`; confirm no deadlock/worker timeout and assertions pass. |
+| `MariaDbStockReservationReleaseFulfillmentConcurrencyTest.php` | Release 2 units races posting a draft DO for 3 units against a 5-unit reservation; source asserts reservation totals, Sales Order counters, stock and outbox. | Test source reviewed; authored, not executed. | PHP syntax check; run on MariaDB 10.11 with independent workers; confirm assertions and lock behavior pass. |
+| `InventoryReconciliationMultipleTransfersTest.php` | Two transfer documents share a stock dimension; one is received, one remains in transit; a deliberate operational balance discrepancy is checked against transfer-derived quantity. | Test source reviewed; authored, not executed. | PHP syntax check and run under supported test database; confirm reconciliation response contract and expected values. |
+
+**CI status for reviewed HEAD:** no GitHub Actions workflow run was returned for the inspected pull-request HEAD, and the combined commit status endpoint returned no status entries. This is absence of CI evidence, not a passing or failing test result. No connected local development device is available in this session, so PHP/Composer/Node commands could not be executed locally.
