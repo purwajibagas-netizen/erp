@@ -145,39 +145,64 @@ class FinanceCashBankController extends Controller
                 abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
             }
 
-            if (! empty($data['external_bank_reference'])) {
-                $externalReferenceExists = BankTransfer::query()
-                    ->where('from_account_id', $from->id)
-                    ->where('external_bank_reference', $data['external_bank_reference'])
-                    ->exists();
-                if ($externalReferenceExists) {
-                    return response()->json([
-                        'message' => 'Referensi bank eksternal sudah digunakan pada rekening sumber dan tidak dapat di-override.',
-                        'code' => 'BANK_TRANSFER_EXTERNAL_REFERENCE_DUPLICATE',
-                    ], 409);
-                }
-            }
-
             $feeAmount = $data['fee_amount'] ?? '0.0000';
-            $duplicates = BankTransfer::query()
+            $duplicatesQuery = BankTransfer::query()
                 ->where('from_account_id', $from->id)
-                ->where('to_account_id', $to->id)
-                ->whereDate('transfer_date', $data['transfer_date'])
-                ->where('currency_id', $data['currency_id'])
-                ->where('amount', $data['amount'])
-                ->where('fee_amount', $feeAmount)
+                ->where(function ($query) use ($data): void {
+                    $query->where(function ($exact) use ($data): void {
+                        $exact->where('to_account_id', $data['to_account_id'])
+                            ->whereDate('transfer_date', $data['transfer_date'])
+                            ->where('currency_id', $data['currency_id'])
+                            ->where('amount', $data['amount'])
+                            ->where('fee_amount', $data['fee_amount'] ?? '0.0000');
+                    });
+
+                    if (! empty($data['external_bank_reference'])) {
+                        $query->orWhere('external_bank_reference', $data['external_bank_reference']);
+                    }
+                })
                 ->orderBy('id')
-                ->lockForUpdate()
-                ->get(['id', 'transfer_no']);
+                ->lockForUpdate();
+
+            $duplicates = $duplicatesQuery->get([
+                'id', 'transfer_no', 'to_account_id', 'transfer_date', 'currency_id',
+                'amount', 'fee_amount', 'external_bank_reference',
+            ]);
+
+            $matchedCriteria = $duplicates->mapWithKeys(function (BankTransfer $item) use ($data): array {
+                $criteria = [];
+                if ((int) $item->to_account_id === (int) $data['to_account_id']) {
+                    $criteria[] = 'destination_account';
+                }
+                if ($item->transfer_date->format('Y-m-d') === $data['transfer_date']) {
+                    $criteria[] = 'transfer_date';
+                }
+                if ((int) $item->currency_id === (int) $data['currency_id']) {
+                    $criteria[] = 'currency';
+                }
+                if (bccomp((string) $item->amount, (string) $data['amount'], 4) === 0) {
+                    $criteria[] = 'principal_amount';
+                }
+                if (bccomp((string) $item->fee_amount, (string) ($data['fee_amount'] ?? '0.0000'), 4) === 0) {
+                    $criteria[] = 'fee_amount';
+                }
+                if (! empty($data['external_bank_reference'])
+                    && $item->external_bank_reference === $data['external_bank_reference']) {
+                    $criteria[] = 'external_bank_reference';
+                }
+
+                return [(string) $item->id => $criteria];
+            })->all();
 
             if ($duplicates->isNotEmpty() && ! $overrideRequested) {
                 return response()->json([
-                    'message' => 'Ditemukan transfer dengan karakteristik yang sama. Periksa daftar kandidat sebelum melanjutkan.',
+                    'message' => 'Ditemukan transfer dengan karakteristik yang sama. Periksa kandidat sebelum melanjutkan; override memerlukan izin khusus dan alasan.',
                     'code' => 'BANK_TRANSFER_POTENTIAL_DUPLICATE',
                     'requires_override' => true,
                     'duplicates' => $duplicates->map(fn (BankTransfer $item): array => [
                         'id' => $item->id,
                         'transfer_no' => $item->transfer_no,
+                        'matched_criteria' => $matchedCriteria[(string) $item->id] ?? [],
                     ])->values(),
                 ], 409);
             }
@@ -191,11 +216,7 @@ class FinanceCashBankController extends Controller
                     'duplicate_transfer_ids' => $duplicates->pluck('id')->map(fn ($id): int => (int) $id)->all(),
                     'matched_criteria' => [
                         'from_account_id' => (int) $from->id,
-                        'to_account_id' => (int) $to->id,
-                        'transfer_date' => $data['transfer_date'],
-                        'currency_id' => (int) $data['currency_id'],
-                        'amount' => $data['amount'],
-                        'fee_amount' => $feeAmount,
+                        'matches_by_transfer_id' => $matchedCriteria,
                     ],
                     'reason' => $overrideReason,
                 ]);
