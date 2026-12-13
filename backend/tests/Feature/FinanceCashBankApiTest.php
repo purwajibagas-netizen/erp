@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BankReconciliation;
+use App\Models\BankTransfer;
 use App\Models\CashBankAccount;
 use App\Models\ChartOfAccount;
 use App\Models\Currency;
@@ -16,11 +17,15 @@ class FinanceCashBankApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function actor(): User
+    private function actor(bool $withDuplicateOverride = false): User
     {
         $user = User::create(['name' => 'Treasury Operator', 'email' => 'treasury@example.test', 'password' => 'StrongPassword!123']);
         $role = Role::create(['code' => 'TREASURY', 'name' => 'Treasury']);
-        foreach (['finance.cash-bank.view', 'finance.cash-bank.manage', 'finance.bank-reconciliation.view', 'finance.bank-reconciliation.manage'] as $code) {
+        $permissionCodes = ['finance.cash-bank.view', 'finance.cash-bank.manage', 'finance.bank-reconciliation.view', 'finance.bank-reconciliation.manage'];
+        if ($withDuplicateOverride) {
+            $permissionCodes[] = 'finance.bank-transfers.duplicate.override';
+        }
+        foreach ($permissionCodes as $code) {
             $permission = Permission::create(['code' => $code, 'name' => $code, 'module' => 'finance']);
             $role->permissions()->attach($permission);
         }
@@ -325,6 +330,107 @@ $this->postJson('/api/v1/finance/bank-transfers', [
         ])->assertUnprocessable();
 
         $this->assertDatabaseMissing('cash_bank_transactions', ['transaction_no' => 'CB-USD-001']);
+    }
+
+
+    public function test_duplicate_external_bank_reference_returns_warning_without_override(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-DUP-01', 'name' => 'Duplicate Target', 'account_type' => 'bank',
+            'currency_id' => $account->currency_id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+        $existing = BankTransfer::query()->create([
+            'transfer_no' => 'BT-EXISTING-REF', 'from_account_id' => $account->id,
+            'to_account_id' => $other->id, 'transfer_date' => '2027-01-11',
+            'currency_id' => $account->currency_id, 'amount' => '20.0000',
+            'fee_amount' => '0.0000', 'external_bank_reference' => 'EXT-REF-001', 'status' => 'draft',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'bank-transfer-duplicate-warning-01')
+            ->postJson('/api/v1/finance/bank-transfers', [
+                'transfer_no' => 'BT-DUP-WARN', 'from_account_id' => $account->id,
+                'to_account_id' => $other->id, 'transfer_date' => '2027-01-12',
+                'currency_id' => $account->currency_id, 'amount' => '35.0000',
+                'fee_amount' => '0.0000', 'external_bank_reference' => 'EXT-REF-001',
+            ])
+            ->assertConflict()
+            ->assertJsonPath('code', 'BANK_TRANSFER_POTENTIAL_DUPLICATE')
+            ->assertJsonPath('duplicates.0.id', $existing->id);
+
+        $this->assertDatabaseMissing('bank_transfers', ['transfer_no' => 'BT-DUP-WARN']);
+    }
+
+    public function test_authorized_duplicate_override_creates_transfer_and_append_only_audit(): void
+    {
+        $this->actingAs($this->actor(withDuplicateOverride: true), 'web');
+        $account = $this->account();
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-DUP-02', 'name' => 'Duplicate Target', 'account_type' => 'bank',
+            'currency_id' => $account->currency_id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+        $existing = BankTransfer::query()->create([
+            'transfer_no' => 'BT-EXISTING-OVERRIDE', 'from_account_id' => $account->id,
+            'to_account_id' => $other->id, 'transfer_date' => '2027-01-11',
+            'currency_id' => $account->currency_id, 'amount' => '20.0000',
+            'fee_amount' => '0.0000', 'external_bank_reference' => 'EXT-REF-002', 'status' => 'draft',
+        ]);
+
+        $response = $this->withHeader('Idempotency-Key', 'bank-transfer-duplicate-override-01')
+            ->postJson('/api/v1/finance/bank-transfers', [
+                'transfer_no' => 'BT-DUP-OVERRIDE', 'from_account_id' => $account->id,
+                'to_account_id' => $other->id, 'transfer_date' => '2027-01-12',
+                'currency_id' => $account->currency_id, 'amount' => '35.0000',
+                'fee_amount' => '0.0000', 'external_bank_reference' => 'EXT-REF-002',
+                'duplicate_override' => true,
+                'duplicate_override_reason' => 'Konfirmasi mutasi bank menunjukkan transaksi ini berbeda.',
+            ])->assertCreated();
+
+        $this->assertDatabaseHas('bank_transfers', [
+            'id' => $response->json('data.id'),
+            'transfer_no' => 'BT-DUP-OVERRIDE',
+            'external_bank_reference' => 'EXT-REF-002',
+            'status' => 'draft',
+        ]);
+        $this->assertDatabaseHas('bank_transfer_duplicate_override_audits', [
+            'bank_transfer_id' => $response->json('data.id'),
+            'actor_id' => auth()->id(),
+            'reason' => 'Konfirmasi mutasi bank menunjukkan transaksi ini berbeda.',
+        ]);
+        $this->assertDatabaseHas('bank_transfer_duplicate_override_audits', [
+            'bank_transfer_id' => $response->json('data.id'),
+            'duplicate_transfer_ids' => json_encode([(int) $existing->id]),
+        ]);
+    }
+
+    public function test_duplicate_override_requires_dedicated_permission(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-DUP-03', 'name' => 'Duplicate Target', 'account_type' => 'bank',
+            'currency_id' => $account->currency_id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+        BankTransfer::query()->create([
+            'transfer_no' => 'BT-EXISTING-DENIED', 'from_account_id' => $account->id,
+            'to_account_id' => $other->id, 'transfer_date' => '2027-01-11',
+            'currency_id' => $account->currency_id, 'amount' => '20.0000',
+            'fee_amount' => '0.0000', 'external_bank_reference' => 'EXT-REF-003', 'status' => 'draft',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'bank-transfer-duplicate-denied-01')
+            ->postJson('/api/v1/finance/bank-transfers', [
+                'transfer_no' => 'BT-DUP-DENIED', 'from_account_id' => $account->id,
+                'to_account_id' => $other->id, 'transfer_date' => '2027-01-12',
+                'currency_id' => $account->currency_id, 'amount' => '35.0000',
+                'fee_amount' => '0.0000', 'external_bank_reference' => 'EXT-REF-003',
+                'duplicate_override' => true,
+                'duplicate_override_reason' => 'Alasan uji otorisasi.',
+            ])->assertForbidden();
+
+        $this->assertDatabaseMissing('bank_transfers', ['transfer_no' => 'BT-DUP-DENIED']);
+        $this->assertDatabaseCount('bank_transfer_duplicate_override_audits', 0);
     }
 
 }
