@@ -710,3 +710,14 @@ All material repository changes are recorded here. This log does not replace the
 - Synchronizes existing workflow outcomes to the Bank Transfer status and retains transactional outbox and append-only approval action behavior.
 - Added regression test cases for successful multi-branch approval, submitter destination-branch denial, and approver destination-branch scope mismatch. Tests were not executed.
 - No journal posting, settlement, transit clearing, reversal orchestration, new permission codes, role provisioning or frontend actions were implemented. No tests/build/runtime checks or GitHub Actions were run.
+
+
+## [Unreleased] — CHG-FIN-025 Bank Transfer duplicate detection and audited override
+
+- Removed the source-account-scoped unique index on `external_bank_reference` through a new additive migration; the original lifecycle migration was not rewritten. Internal transfer number remains unique.
+- Bank Transfer creation now searches for potential duplicates within the locked source account when either the external reference matches or the complete transfer signature matches (destination, date, currency, principal and fee).
+- Without override, the API returns HTTP 409 with candidate IDs/numbers and matched criteria and does not create a transfer.
+- Added dedicated `finance.bank-transfers.duplicate.override` permission and mandatory override reason. Authorized override creates the draft transfer and append-only audit record atomically with actor, candidate IDs, matching criteria, reason and timestamp.
+- Added the audit model/migration, Bank Transfer audit relationship, and feature/schema regression coverage for duplicate warning, authorized override, permission denial and repeatable external references.
+- Source and destination account rows remain locked in ascending ID order before duplicate lookup/create to serialize same-source requests on databases honoring row locks. Existing idempotency middleware remains in force; use a fresh key for the override submission.
+- Tests and migrations were authored but not executed. MariaDB 10.11 migration/concurrency behavior, runtime/API integration and browser acceptance remain unverified. No build/runtime checks or GitHub Actions were run.
