@@ -2,6 +2,16 @@
 
 ## 2026-12-14
 
+### CHG-CORE-SEQ-007 — Serialize sequence configuration updates
+- Changed `DocumentSequenceController::update` to run inside a database transaction and lock the current sequence row with `FOR UPDATE` before checking/updating `next_number`.
+- The configuration endpoint now serializes counter edits with `DocumentNumberService::next()`, which already locks the same row inside the caller's business transaction. This prevents an administrator request based on stale route-bound model state from lowering the counter after an allocation.
+- Preserved immutable sequence scope fields and existing validation rules. No document format, fiscal-year policy, or fallback behavior was changed.
+- Updated Development Registry to distinguish the actual OrganizationWorkspace "Nomor dokumen" tab from a separate generic placeholder page file and to retain the outstanding acceptance blockers.
+- Verification: source and existing tests inspected; automated tests and CI have not yet been run for this change. MariaDB 10.11 concurrency behavior remains to be demonstrated in CI or a dedicated concurrency test.
+
+
+## 2026-12-14
+
 ### CHG-ROADMAP-001 — Mandatory feature-level roadmap and production gates
 - Extended `docs/WORKING_RULES.md` with mandatory roadmap execution policy: dependency-ordered module delivery, feature-level sequencing, vertical-slice implementation, blocker handling and evidence-based production-readiness gates.
 - Extended `docs/MASTER_EXECUTION_PLAN.md` with ordered feature inventories for Foundation, Core & Organization, Identity & Authorization, Master Data, Shared Services, Inventory & Warehouse, Purchasing, Sales, Finance & Accounting, Tax, Manufacturing, HR & Attendance, Payroll, Fixed Assets, Reports & Dashboard, and System Validation & Go-live.
