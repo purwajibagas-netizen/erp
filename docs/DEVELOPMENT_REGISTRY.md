@@ -476,3 +476,11 @@ Every source submodule above must eventually be split into independently traceab
 - Existing API endpoints, payload construction, permission checks, and backend validation calls are retained.
 - Complex product, variant, barcode, and batch forms remain inline pending a dedicated page-form migration; they are not classified as simple modals.
 - Verification: GitHub Actions for the current main commit is pending; no local build/test claim.
+
+
+### Verification follow-up — 2026-12-14
+
+- Main commit: `d15cb982d5caaeb96f496c0468ca80e016baf121` (`docs(master-data): update verification registry`).
+- GitHub Actions run `49148790245` completed successfully on this exact main commit. All three jobs passed: Laravel tests (SQLite), Laravel tests on MariaDB 10.11, and React TypeScript checks (lint + production build).
+- This verifies the repository state at the recorded commit for automated CI. It does not constitute browser UAT, responsive-device acceptance, or production readiness.
+- CHG-MD-001 remains TESTED for automated CI evidence only; browser UAT on desktop/tablet/mobile remains open. Do not mark COMPLETED until that acceptance is recorded.
