@@ -651,3 +651,13 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## Finance & Accounting integration readiness — 2026-12-14
+
+- CHG-ERP-005 maps reusable platform capabilities before Accounting implementation: API request ID, idempotency middleware/records, transactional outbox, workflow approval, fiscal-year document numbering, currency/exchange-rate masters and financial-period masters.
+- These are shared foundations only; they do not establish COA, journal posting, GL, Trial Balance, AP/AR, payment/receipt allocation or bank reconciliation. Finance & Accounting remains NOT STARTED / DECISIONS PENDING.
+- Route inspection of `backend/routes/api.php` found no Finance/Accounting route group. Existing transactional routes already use idempotency middleware in Sales, Purchasing, Inventory and Workflow; accounting-specific source-event uniqueness and concurrent posting semantics remain to be designed and tested.
+- Financial year/period CRUD is not period-close enforcement. Period lock and posting must share a concurrency-safe boundary. Outbox delivery is not a substitute for journal atomicity or accounting invariants.
+- Next: approve CHG-ERP-004, resolve DEC-002 and relevant DEC-003/009 policies, then verify exact middleware/outbox/numbering/period/audit contracts before additive schema work. Do not integrate Goods Receipt to accounting until recognition timing, valuation basis and account mapping are approved.
+- Evidence and limitations: `docs/changes/CHG-ERP-005-accounting-integration-readiness.md`. Documentation-only; no code/schema/API changes and no tests/CI/UAT run.
