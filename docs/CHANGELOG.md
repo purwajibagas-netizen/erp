@@ -524,7 +524,7 @@ All material repository changes are recorded here. This log does not replace the
 
 ### CHG-CORE-SEQ-002 verification follow-up — 2026-12-13
 - Retried the PR #5 GitHub Actions workflow once. All jobs again failed before recording any steps; runner IDs were zero and job logs were unavailable (404). This is not evidence of application test failures and no test pass is claimed.
-- Database review found that a unique index containing nullable `branch_id` does not enforce uniqueness for global (NULL branch) sequence rows on MariaDB/SQLite. This must be resolved with a tested cross-database scope key before the configuration layer is accepted.
+- Database review found that a unique index containing nullable `branch_id` does not enforce uniqueness for global (NULL branch) sequence rows on MariaDB/SQLite. CHG-CORE-SEQ-003 adds normalized virtual scope keys and a replacement unique index; cross-database execution remains pending.
 - Existing sequence rows with null `financial_year_id` are not auto-assigned; rollout/backfill policy remains open.
 - The allocator does not implement financial-period open/closed enforcement. Consumers that post financial documents must enforce the Master ERP Document's period controls.
 
