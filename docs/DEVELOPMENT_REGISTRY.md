@@ -496,3 +496,12 @@ Every source submodule above must eventually be split into independently traceab
 - Existing API endpoints, payload construction, permission checks, and backend validation calls are retained.
 - Complex product, variant, barcode, and batch forms remain inline pending a dedicated page-form migration; they are not classified as simple modals.
 - Verification: GitHub Actions for the current main commit is pending; no local build/test claim.
+
+### Identity & Authorization — scoped assignment reference correction
+
+- Audit confirmed that `GET /api/v1/identity/scopes` required `identity.users.manage` but returned all company branches and warehouses, unlike the organization list endpoints which apply `visibleTo($user)`.
+- Updated the reference endpoint to apply `Branch::visibleTo()` and `Warehouse::visibleTo()`, limiting assignment options to the actor's accessible branches and warehouses (Super Admin retains company-wide visibility through the existing model scopes).
+- Added `test_identity_scope_reference_data_is_limited_to_actor_branch_access` to assert inaccessible branch/warehouse records are absent.
+- Other audit evidence: Gate permission resolution is registered in `AppServiceProvider::boot()` via `Gate::before`; branch and warehouse models provide `visibleTo()`; the inspected inventory balance, sales order, purchase order and workflow endpoints apply relevant branch/warehouse scope checks.
+- Remaining audit risks: batch and serial tracking list endpoints were observed without warehouse visibility predicates; these require relationship-aware scope filtering before Identity & Authorization can be considered complete. User administration index/show and role/permission catalogs are company-wide and require confirmation that the intended administrative model is company-wide rather than branch delegated.
+- Verification: source changes and regression test committed; PHPUnit, frontend checks, MariaDB, CI and browser UAT have not been run for this change. Status remains IMPLEMENTED, NOT TESTED.
