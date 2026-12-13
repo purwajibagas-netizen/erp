@@ -202,6 +202,41 @@ $this->postJson('/api/v1/finance/bank-transfers', [
         $this->assertDatabaseHas('bank_reconciliation_lines', ['id' => $line->id, 'bank_transaction_id' => null, 'match_status' => 'unmatched']);
     }
 
+    public function test_bank_operations_reject_amounts_outside_four_decimal_places(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-PRECISION', 'name' => 'Precision Bank', 'account_type' => 'bank',
+            'currency_id' => $account->currency_id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+
+        $this->postJson('/api/v1/finance/bank-transfers', [
+            'transfer_no' => 'BT-EXCESS-PRECISION', 'from_account_id' => $account->id, 'to_account_id' => $other->id,
+            'transfer_date' => '2027-01-11', 'currency_id' => $account->currency_id,
+            'amount' => '10.00001', 'fee_amount' => '0.0000',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/bank-transfers', [
+            'transfer_no' => 'BT-SCIENTIFIC-FEE', 'from_account_id' => $account->id, 'to_account_id' => $other->id,
+            'transfer_date' => '2027-01-11', 'currency_id' => $account->currency_id,
+            'amount' => '10.0000', 'fee_amount' => '1e2',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/bank-reconciliations', [
+            'account_id' => $account->id, 'statement_start' => '2027-01-01', 'statement_end' => '2027-01-31',
+            'opening_balance' => '0.0000', 'closing_balance' => '10.0000',
+            'lines' => [[
+                'statement_date' => '2027-01-10', 'statement_ref' => 'INVALID-PRECISION',
+                'statement_amount' => '10.00001', 'match_status' => 'unmatched',
+            ]],
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('bank_transfers', ['transfer_no' => 'BT-EXCESS-PRECISION']);
+        $this->assertDatabaseMissing('bank_transfers', ['transfer_no' => 'BT-SCIENTIFIC-FEE']);
+        $this->assertDatabaseMissing('bank_reconciliations', ['account_id' => $account->id, 'statement_start' => '2027-01-01']);
+    }
+
     public function test_cash_bank_api_requires_permissions(): void
     {
         $user = User::create(['name' => 'No access', 'email' => 'noaccess@example.test', 'password' => 'StrongPassword!123']);
