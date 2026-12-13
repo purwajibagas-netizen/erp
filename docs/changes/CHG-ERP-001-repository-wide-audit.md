@@ -22,7 +22,9 @@ This change establishes one cross-system audit baseline for the ERP Single Compa
 ### A. Delivery coverage and misleading completion risk
 - The menu catalog is materially broader than the active API/workspace coverage.
 - `MenuPage` correctly labels a page as waiting for implementation unless the caller passes `implemented`; however, the route catalog and placeholder components need a single auditable coverage matrix so that route existence is never mistaken for business capability.
-- The Dashboard currently shows the first nine flattened menu leaves as quick links without filtering by backend permission or implementation status. This needs a permission-aware, implementation-aware navigation decision before the dashboard is accepted.
+- The Dashboard previously showed the first nine flattened menu leaves as quick links without filtering by backend permission or implementation status. CHG-ERP-001 now replaces that behavior with an explicit allowlist of currently dispatched workspaces and filters each shortcut by the authenticated user's corresponding seeded view permission (super-admin bypass remains consistent with current frontend conventions).
+- The full 196-leaf route inventory is recorded in `docs/ERP_ROUTE_CAPABILITY_INVENTORY.md`. It differentiates App workspace dispatch from generic `MenuPage` fallback; it explicitly warns that a shared workspace dispatch does not prove every tab or business process is complete.
+- The current identity permission seeder contains 47 codes. Domains such as Finance, Accounting, Tax, Manufacturing, Fixed Assets, HR/Payroll and Reports do not yet have corresponding seeded permission families in that seeder. No speculative permission codes were added.
 
 ### B. Source and repository version mismatch
 - Master ERP Document v1.2 states Laravel 12 and a React TypeScript/Vite frontend.
@@ -60,4 +62,4 @@ Preserve the active blockers from `docs/MASTER_EXECUTION_PLAN.md`: DEC-001 costi
 - Update `docs/DEVELOPMENT_REGISTRY.md` and `docs/CHANGELOG.md` for each approved change.
 
 ## Current status
-AUDIT BASELINE RECORDED. This file does not claim the whole ERP has been repaired or accepted. The first remediation batch must resolve Wave 0 findings and then deliver integrated Wave 1/2 acceptance work without treating each UI page as an isolated feature.
+AUDIT BASELINE RECORDED; route inventory added; dashboard quick links now permission-aware and limited to explicit active workspace routes. This file does not claim the whole ERP has been repaired or accepted. The first remediation batch must resolve Wave 0 findings and then deliver integrated Wave 1/2 acceptance work without treating each UI page as an isolated feature.
