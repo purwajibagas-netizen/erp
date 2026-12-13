@@ -651,3 +651,13 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## Accounting Core build specification — 2026-12-14
+
+- CHG-ERP-007 converts the proposed Accounting Core contract into bounded implementation slices: COA, journal draft, centralized posting/period guard, reversal, GL/TB, then separately approved operational integrations.
+- Logical records and transaction boundaries are specified without asserting physical schema names/types or seeding speculative COA codes/mappings.
+- Posting requires durable database uniqueness for source/effect identity independent of HTTP idempotency TTL; journal, source link, audit and outbox must commit atomically.
+- Period close and posting require a shared MariaDB-tested lock protocol. FinancialPeriod master status alone is not a posting guard.
+- Explicit blockers remain: COA taxonomy, DEC-002 base currency, precision/rounding/FX precision, journal numbering, period close/reopen and reversal policy, and relevant DEC-003/009 decisions. DEC-001 blocks inventory valuation integration; DEC-004 blocks automated three-way match policy.
+- CHG-ERP-007 is proposal-only. No application code, migration, API, permission or UI changed; no tests/CI/UAT run.
