@@ -651,3 +651,12 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## COA Slice A readiness audit — 2026-12-14
+
+- CHG-ERP-008 reviewed company/branch context, identity and permission conventions, master-data CRUD/API/test patterns, financial period and numbering foundations, and bounded audit evidence.
+- Reusable foundations exist: CompanyProfile singleton with optional base currency; branch/warehouse access helpers; Permission/Role/Gate/seeder pattern; API v1 response/pagination conventions; master-data code uniqueness and active flags; financial-year/period serialization; transaction-bound DocumentNumberService.
+- No COA model, migration, controller/route or Accounting permission codes were found in the inspected main tree. No dedicated accounting audit facility was identified in the bounded review; this is not proof no external/framework audit sink exists.
+- COA taxonomy, code format/uniqueness scope, hierarchy, control-account restrictions, company/branch scope, reporting classification and permission matrix remain unresolved. DEC-002 remains open for monetary journal implementation.
+- Slice A implementation has not started. No code/schema/API/permission/UI changes or tests/CI/UAT were performed.
