@@ -608,3 +608,6 @@ All material repository changes are recorded here. This log does not replace the
 - Replaced dashboard's first-nine-menu-leaves shortcut list with an explicit allowlist of currently dispatched workspaces, filtered by the user's seeded view permission (or super-admin status). The empty state is rendered when the account has no eligible shortcuts.
 - No business rules, API contracts, database schema or permission codes were invented or changed.
 - Verification pending on CI for this branch; browser UAT and full per-route/per-controller authorization audit remain pending.
+
+- Verification: GitHub Actions run `49149462829` completed successfully for Laravel SQLite tests, Laravel MariaDB 10.11 tests, and React TypeScript/lint/build checks. This evidence covers the route inventory/dashboard change at commit `e8883cf`; subsequent audit-note-only updates require their own latest-head CI confirmation.
+- Security/route review added to CHG-ERP-001: inventory routes currently render one combined workspace; serial-number listing lacks explicit current-warehouse filtering; batch scope needs source-policy confirmation; identity scope assignment behavior is intentionally preserved because existing tests permit it. No unapproved behavior changes were made for these findings.
