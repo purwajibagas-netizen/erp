@@ -175,3 +175,40 @@ Implementation gate:
 - First implement additive schema and approval-scope integration, plus configurable account mappings and explicit lifecycle contract.
 - Then implement submission/approval, posting/settlement, reversal, and duplicate warning in separate reviewable increments.
 - Do not expose posting until all required COA mappings and workflow configuration are present and valid.
+
+## 9. Technical implementation audit — CHG-FIN-022
+
+Source inspection of the current branch confirms the following implementation constraints:
+
+### 9.1 Database and migration compatibility
+- The master architecture and Development Registry identify MariaDB 10.11 as the target database; the backend example environment defaults to SQLite for local development.
+- Laravel database configuration also defines MySQL, MariaDB, PostgreSQL and SQL Server connections. Their presence in configuration is not evidence that the Bank Transfer migrations have been validated on all four engines.
+- Any nullable external-reference uniqueness rule must be implemented and verified against the actual supported deployment engine. Do not claim cross-engine compatibility from the configuration file alone.
+
+### 9.2 Existing workflow contract
+- `WorkflowController::submit` currently accepts one required `branch_id`, validates access to that branch, filters workflow steps against that single branch, and resolves role approvers within that branch context.
+- Approval requests snapshot the selected workflow version and resolved approver users. Approval decisions are handled through the existing workflow request/step/action model.
+- Consequently, simply submitting a Bank Transfer with its source branch would omit destination-branch scope. The approved policy requires both account branches to be authorized and represented in the approval context.
+- The existing workflow resolver must be extended through a backward-compatible, explicit multi-branch context. Do not modify existing Sales/Purchase Order submission semantics as an incidental side effect.
+
+### 9.3 Existing journal posting contract
+- `JournalPostingService::post` locks a draft journal, checks the linked financial period is open and contains the journal date, validates at least two lines, checks active accounts, compares base-currency debit/credit totals, and changes the journal to posted.
+- `JournalPostingService::reverse` creates and posts a reversing journal and records the original/reversal relationship. It requires the original period to remain open.
+- The service does not create Bank Transfer journals, cash/bank transaction rows, settlement events, or transfer-in-transit clearing. Bank Transfer integration must create a complete draft journal and all source-ledger records atomically before invoking the existing posting service in the same transaction.
+- The current posting service's period and reversal rules must be treated as the existing contract. Do not bypass them or mutate posted journals/transfers.
+
+### 9.4 Authorization and role configuration
+- User branch access is exposed through `canAccessBranch`; Finance transfer creation already checks both account branches.
+- Existing permission seeding includes generic Finance cash/bank management and generic workflow submit/decide permissions. No Bank Transfer-specific submit, approve, post, settle or reverse permission codes were found in the inspected permission seeder.
+- The inspected seeder defines permission codes, not the existence or assignment of Finance Supervisor, Finance Manager or Finance Director roles. Those role records and assignments must be provisioned/configured explicitly; role names must not be assumed to exist.
+- Bank Transfer maker/approver separation must be enforced by the approval command, not merely by hiding UI controls.
+
+### 9.5 Implementation sequence
+1. Define an additive multi-branch approval context that preserves the existing required `approval_requests.branch_id` contract and verifies access to both account branches.
+2. Add Bank Transfer lifecycle persistence and configurable fee/transit COA mappings with FK, model, API-consumer and migration compatibility review.
+3. Integrate approval submission and decisions through the existing workflow engine without changing existing order workflows.
+4. Implement duplicate warnings and audited overrides.
+5. Implement explicit posting, settlement/in-transit clearing and reversal as separate transactional commands.
+6. Add frontend actions only after backend contracts and permissions are established.
+
+No application schema or runtime behavior was changed by this audit. Tests, builds, runtime checks and GitHub Actions were not executed.
