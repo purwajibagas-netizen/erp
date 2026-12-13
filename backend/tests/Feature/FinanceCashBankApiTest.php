@@ -284,6 +284,30 @@ $this->postJson('/api/v1/finance/bank-transfers', [
         $this->assertDatabaseMissing('cash_bank_transactions', ['transaction_no' => 'CB-MALICIOUS']);
     }
 
+    public function test_bank_transfer_rejects_non_idr_until_fx_policy_is_defined(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $eur = Currency::query()->create(['code' => 'EUR', 'name' => 'Euro', 'decimal_places' => 2]);
+        $account->update(['currency_id' => $eur->id]);
+        $other = CashBankAccount::query()->create([
+            'code' => 'BANK-EUR-02', 'name' => 'Euro Reserve', 'account_type' => 'bank',
+            'currency_id' => $eur->id, 'gl_account_id' => $account->gl_account_id,
+        ]);
+
+        $this->postJson('/api/v1/finance/bank-transfers', [
+            'transfer_no' => 'BT-EUR-001',
+            'from_account_id' => $account->id,
+            'to_account_id' => $other->id,
+            'transfer_date' => '2027-01-11',
+            'currency_id' => $eur->id,
+            'amount' => '10.0000',
+            'fee_amount' => '0.0000',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('bank_transfers', ['transfer_no' => 'BT-EUR-001']);
+    }
+
     public function test_cash_bank_transaction_rejects_non_idr_until_fx_policy_is_defined(): void
     {
         $this->actingAs($this->actor(), 'web');
