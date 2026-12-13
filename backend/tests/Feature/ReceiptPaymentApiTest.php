@@ -63,9 +63,9 @@ class ReceiptPaymentApiTest extends TestCase
         $this->postJson('/api/v1/finance/customer-receipts', [
             'document_no' => 'CR-0001', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
             'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $account->id,
-            'currency_id' => $currency->id, 'exchange_rate' => '1.25000000', 'amount' => '150.0000',
-        ])->assertCreated()->assertJsonPath('data.status', 'draft')->assertJsonPath('data.exchange_rate', '1.25000000');
-        $this->assertDatabaseHas('customer_receipts', ['document_no' => 'CR-0001', 'exchange_rate' => '1.25000000']);
+            'currency_id' => $currency->id, 'amount' => '150.0000',
+        '])->assertCreated()->assertJsonPath('data.status', 'draft');
+        $this->assertDatabaseHas('customer_receipts', ['document_no' => 'CR-0001', 'status' => 'draft', 'exchange_rate' => null]);
 
         $salesInvoice = SalesInvoice::query()->create([
             'document_no' => 'SI-ALLOC-01', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
@@ -145,4 +145,51 @@ class ReceiptPaymentApiTest extends TestCase
         $user = User::create(['name' => 'No finance access', 'email' => 'no-finance@example.test', 'password' => 'StrongPassword!123']);
         $this->actingAs($user, 'web')->getJson('/api/v1/finance/customer-receipts')->assertForbidden();
     }
+    public function test_receipt_and_payment_reject_client_exchange_rates_and_non_idr_accounts(): void
+    {
+        $user = $this->actor();
+        $branch = \\App\\Models\\Branch::query()->create(['code' => 'FIN-FX', 'name' => 'Finance FX Branch']);
+        $user->branchAccess()->attach($branch, ['assigned_at' => now()]);
+        $idr = Currency::query()->create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 2]);
+        $usd = Currency::query()->create(['code' => 'USD', 'name' => 'US Dollar', 'decimal_places' => 2]);
+        $customerGroup = CustomerGroup::query()->create(['code' => 'CG-FX', 'name' => 'Customer FX']);
+        $supplierGroup = SupplierGroup::query()->create(['code' => 'SG-FX', 'name' => 'Supplier FX']);
+        $customer = Customer::query()->create(['code' => 'C-FX', 'name' => 'Customer FX', 'customer_group_id' => $customerGroup->id]);
+        $supplier = Supplier::query()->create(['code' => 'S-FX', 'name' => 'Supplier FX', 'supplier_group_id' => $supplierGroup->id]);
+        $gl = ChartOfAccount::query()->create(['account_code' => '1002', 'account_name' => 'Cash FX', 'account_type' => 'asset', 'normal_balance' => 'debit']);
+        $idrAccount = CashBankAccount::query()->create(['branch_id' => $branch->id, 'code' => 'CASH-FX-IDR', 'name' => 'Cash IDR', 'account_type' => 'cash', 'currency_id' => $idr->id, 'gl_account_id' => $gl->id]);
+        $usdAccount = CashBankAccount::query()->create(['branch_id' => $branch->id, 'code' => 'CASH-FX-USD', 'name' => 'Cash USD', 'account_type' => 'cash', 'currency_id' => $usd->id, 'gl_account_id' => $gl->id]);
+        $method = PaymentMethod::query()->create(['code' => 'FX-TRANSFER', 'name' => 'Transfer FX', 'method_type' => 'bank']);
+        $this->actingAs($user, 'web');
+
+        $this->postJson('/api/v1/finance/customer-receipts', [
+            'document_no' => 'CR-FX-RATE', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
+            'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $idrAccount->id,
+            'currency_id' => $idr->id, 'exchange_rate' => '1.25000000', 'amount' => '10.0000',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/supplier-payments', [
+            'document_no' => 'SP-FX-RATE', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+            'payment_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $idrAccount->id,
+            'currency_id' => $idr->id, 'exchange_rate' => '1.25000000', 'amount' => '10.0000',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/customer-receipts', [
+            'document_no' => 'CR-FX-USD', 'branch_id' => $branch->id, 'customer_id' => $customer->id,
+            'receipt_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $usdAccount->id,
+            'currency_id' => $usd->id, 'amount' => '10.0000',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/finance/supplier-payments', [
+            'document_no' => 'SP-FX-USD', 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+            'payment_date' => '2027-01-10', 'payment_method_id' => $method->id, 'cash_bank_account_id' => $usdAccount->id,
+            'currency_id' => $usd->id, 'amount' => '10.0000',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('customer_receipts', ['document_no' => 'CR-FX-RATE']);
+        $this->assertDatabaseMissing('supplier_payments', ['document_no' => 'SP-FX-RATE']);
+        $this->assertDatabaseMissing('customer_receipts', ['document_no' => 'CR-FX-USD']);
+        $this->assertDatabaseMissing('supplier_payments', ['document_no' => 'SP-FX-USD']);
+    }
+
 }
