@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationLine;
 use App\Models\BankTransfer;
+use App\Models\BankTransferDuplicateOverrideAudit;
 use App\Models\CashBankAccount;
 use App\Models\CashBankTransaction;
 use Illuminate\Http\JsonResponse;
@@ -116,10 +117,22 @@ class FinanceCashBankController extends Controller
             'to_account_id' => ['required', 'integer', 'exists:cash_bank_accounts,id'],
             'transfer_date' => ['required', 'date_format:Y-m-d'],
             'currency_id' => ['required', 'integer', 'exists:currencies,id'],
-            'amount' => ['required', 'string', 'regex:/^\\d{1,16}(?:\\.\\d{1,4})?$/', 'not_regex:/^0+(?:\\.0{1,4})?$/'],
-            'fee_amount' => ['sometimes', 'string', 'regex:/^\\d{1,16}(?:\\.\\d{1,4})?$/'],
+            'amount' => ['required', 'string', 'regex:/^\d{1,16}(?:\.\d{1,4})?$/', 'not_regex:/^0+(?:\.0{1,4})?$/'],
+            'fee_amount' => ['sometimes', 'string', 'regex:/^\d{1,16}(?:\.\d{1,4})?$/'],
+            'external_bank_reference' => ['nullable', 'string', 'max:120'],
+            'duplicate_override' => ['sometimes', 'boolean'],
+            'duplicate_override_reason' => ['required_if:duplicate_override,true', 'nullable', 'string', 'max:500'],
         ]);
-        $transfer = DB::transaction(function () use ($data, $request): BankTransfer {
+
+        $overrideRequested = (bool) ($data['duplicate_override'] ?? false);
+        $overrideReason = trim((string) ($data['duplicate_override_reason'] ?? ''));
+        unset($data['duplicate_override'], $data['duplicate_override_reason']);
+        if ($overrideRequested) {
+            Gate::authorize('finance.bank-transfers.duplicate.override');
+            abort_if($overrideReason === '', 422, 'Alasan override duplikasi wajib diisi.');
+        }
+
+        $result = DB::transaction(function () use ($data, $request, $overrideRequested, $overrideReason): BankTransfer|JsonResponse {
             $accounts = CashBankAccount::query()->whereIn('id', [$data['from_account_id'], $data['to_account_id']])
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             abort_if($accounts->count() !== 2, 422);
@@ -127,14 +140,75 @@ class FinanceCashBankController extends Controller
             $to = $accounts[$data['to_account_id']];
             abort_unless($from->is_active && $to->is_active, 422, 'Kedua akun harus aktif.');
             abort_unless((int) $from->currency_id === (int) $to->currency_id && (int) $from->currency_id === (int) $data['currency_id'], 422, 'Transfer harus menggunakan mata uang yang sama pada kedua akun.');
-            abort_unless(\\App\\Models\\Currency::query()->whereKey($data['currency_id'])->value('code') === 'IDR', 422, 'Transfer mata uang non-IDR ditahan sampai kebijakan kurs disahkan.');
+            abort_unless(\App\Models\Currency::query()->whereKey($data['currency_id'])->value('code') === 'IDR', 422, 'Transfer mata uang non-IDR ditahan sampai kebijakan kurs disahkan.');
             foreach ([$from, $to] as $account) {
                 abort_unless($account->branch_id === null || $request->user()->canAccessBranch((int) $account->branch_id), 403);
             }
+
+            if (! empty($data['external_bank_reference'])) {
+                $externalReferenceExists = BankTransfer::query()
+                    ->where('from_account_id', $from->id)
+                    ->where('external_bank_reference', $data['external_bank_reference'])
+                    ->exists();
+                if ($externalReferenceExists) {
+                    return response()->json([
+                        'message' => 'Referensi bank eksternal sudah digunakan pada rekening sumber dan tidak dapat di-override.',
+                        'code' => 'BANK_TRANSFER_EXTERNAL_REFERENCE_DUPLICATE',
+                    ], 409);
+                }
+            }
+
+            $feeAmount = $data['fee_amount'] ?? '0.0000';
+            $duplicates = BankTransfer::query()
+                ->where('from_account_id', $from->id)
+                ->where('to_account_id', $to->id)
+                ->whereDate('transfer_date', $data['transfer_date'])
+                ->where('currency_id', $data['currency_id'])
+                ->where('amount', $data['amount'])
+                ->where('fee_amount', $feeAmount)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id', 'transfer_no']);
+
+            if ($duplicates->isNotEmpty() && ! $overrideRequested) {
+                return response()->json([
+                    'message' => 'Ditemukan transfer dengan karakteristik yang sama. Periksa daftar kandidat sebelum melanjutkan.',
+                    'code' => 'BANK_TRANSFER_POTENTIAL_DUPLICATE',
+                    'requires_override' => true,
+                    'duplicates' => $duplicates->map(fn (BankTransfer $item): array => [
+                        'id' => $item->id,
+                        'transfer_no' => $item->transfer_no,
+                    ])->values(),
+                ], 409);
+            }
+
             $data['status'] = 'draft';
-            return BankTransfer::query()->create($data);
+            $transfer = BankTransfer::query()->create($data);
+            if ($duplicates->isNotEmpty()) {
+                BankTransferDuplicateOverrideAudit::query()->create([
+                    'bank_transfer_id' => $transfer->id,
+                    'actor_id' => $request->user()->id,
+                    'duplicate_transfer_ids' => $duplicates->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+                    'matched_criteria' => [
+                        'from_account_id' => (int) $from->id,
+                        'to_account_id' => (int) $to->id,
+                        'transfer_date' => $data['transfer_date'],
+                        'currency_id' => (int) $data['currency_id'],
+                        'amount' => $data['amount'],
+                        'fee_amount' => $feeAmount,
+                    ],
+                    'reason' => $overrideReason,
+                ]);
+            }
+
+            return $transfer;
         });
-        return $this->success($transfer->load(['fromAccount', 'toAccount', 'currency']), status: 201);
+
+        if ($result instanceof JsonResponse) {
+            return $result;
+        }
+
+        return $this->success($result->load(['fromAccount', 'toAccount', 'currency']), status: 201);
     }
 
     public function reconciliations(): JsonResponse
