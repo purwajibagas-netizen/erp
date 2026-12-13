@@ -601,3 +601,10 @@ All material repository changes are recorded here. This log does not replace the
 - Updated Finance bank reconciliation tests to remove a duplicate PHPUnit method declaration and cover statement-line date-range rollback.
 - Added Journal Entry lifecycle assertions for duplicate posting and duplicate reversal.
 - Tests are prepared but not executed; no GitHub Actions workflow was run.
+
+
+## [Unreleased] — Finance lifecycle trust-boundary audit
+
+- Audited `FinanceCashBankController` and identified caller-controlled status fields on cash/bank transactions, bank transfers and bank reconciliations, plus caller-supplied `base_amount` and `journal_entry_id` on cash/bank transaction creation.
+- Recorded the issue and required remediation path in `DEVELOPMENT_REGISTRY.md`. No business behavior was changed because lifecycle states, base-currency policy and posting semantics must not be guessed.
+- Source inspection only; tests/builds were not run and no GitHub Actions workflow was triggered.
