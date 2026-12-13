@@ -524,3 +524,29 @@ Every source submodule above must eventually be split into independently traceab
 - The source uses transaction locks for the main posting paths, but this inspection does not prove MariaDB lock behavior or concurrent correctness.
 - Required next acceptance evidence: tests for Goods Receipt partial/full receipt and over-receipt; transfer dispatch/receipt including serial and partial receipt policy; reservation concurrency and duplicate fulfillment; Delivery Order retry/idempotency; balance-ledger-reservation-in-transit reconciliation; authorization across source/destination warehouses.
 - No PHPUnit, MariaDB runtime, frontend build, browser UAT, or CI run was executed as part of this audit. Do not mark these flows tested or production-ready.
+
+
+## Inventory regression test inventory — follow-up 2026-12-14
+
+A follow-up repository inspection found existing feature and MariaDB concurrency tests that were not enumerated in the initial source audit. This section supersedes any implication that these test files do not exist; it does not claim they have been executed on the current branch head.
+
+### Existing functional coverage
+- `GoodsReceiptApiTest`: partial receipt followed by completion, replay with the same idempotency key, over-receipt rejection, and serial receipt into distinct stock dimensions.
+- `StockTransferApiTest`: stock dispatch/in-transit/receipt, rejection when dispatch would consume reserved stock, and serial dimension movement from source to destination.
+- `StockReservationApiTest`: available quantity, release, over-reservation rejection, wrong-order-line rejection, scoped/filterable listing, batch dimensions, and serial reservation.
+- `DeliveryOrderApiTest`: batch and serial fulfillment, one-time stock/reservation consumption, over-reservation fulfillment rejection, multi-line transaction rollback, prevention of multiple draft DOs overallocating one reservation, and protection against releasing already allocated reservation quantity.
+- `InventoryStockApiTest`: adjustment in/out, negative-stock rejection, immutable ledger, warehouse scope/permission checks, canonical dimensions, and a reconciliation fixture that independently creates on-hand, reservation, and transfer-dispatch discrepancies and asserts the API reports all three without mutating stock.
+
+### Existing MariaDB concurrency coverage
+- `MariaDbGoodsReceiptConcurrencyTest`: competing workers cannot receive more than the PO quantity.
+- `MariaDbStockTransferConcurrencyTest`: competing workers cannot dispatch the same transfer twice.
+- `MariaDbStockReservationConcurrencyTest`: competing workers cannot reserve more than shared on-hand stock.
+- `MariaDbDeliveryOrderConcurrencyTest`: competing workers can post one Delivery Order only once.
+- These tests explicitly skip unless the active DB connection is MySQL/MariaDB and `proc_open` is available. The default `phpunit.xml` config uses in-memory SQLite, so the MariaDB tests require the dedicated MariaDB test job/configuration.
+
+### Remaining coverage gaps identified from test method inventory
+- No independent-worker concurrency test was found for Stock Transfer receipt; existing transfer concurrency test targets duplicate dispatch.
+- No independent-worker concurrency test was found for reservation release competing with fulfillment; existing reservation concurrency test targets reserve against shared stock.
+- No independent-worker test found for competing Goods Receipt requests using distinct idempotency keys beyond the existing PO quantity contention scenario.
+- Reconciliation functional coverage exists, but its current fixture is a single stock dimension with one transfer dispatch and synthetic reservation/ledger rows; it does not establish multi-transfer/partial-receipt/reversal correctness.
+- No test execution result is inferred from file presence. Current-branch PHPUnit, MariaDB job, lint/build, CI and browser UAT evidence must be checked separately before promoting status.
