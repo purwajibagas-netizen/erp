@@ -202,6 +202,28 @@ $this->postJson('/api/v1/finance/bank-transfers', [
         $this->assertDatabaseHas('bank_reconciliation_lines', ['id' => $line->id, 'bank_transaction_id' => null, 'match_status' => 'unmatched']);
     }
 
+    public function test_non_draft_reconciliation_cannot_be_changed_by_match_endpoint(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $account = $this->account();
+        $reconciliation = BankReconciliation::query()->create([
+            'account_id' => $account->id, 'statement_start' => '2027-01-01', 'statement_end' => '2027-01-31',
+            'opening_balance' => '0.0000', 'closing_balance' => '75.0000', 'status' => 'reconciled',
+        ]);
+        $line = $reconciliation->lines()->create([
+            'statement_date' => '2027-01-12', 'statement_ref' => 'LOCKED-RECON',
+            'statement_amount' => '75.0000', 'match_status' => 'unmatched',
+        ]);
+
+        $this->patchJson("/api/v1/finance/bank-reconciliation-lines/{$line->id}/match", [
+            'bank_transaction_id' => null, 'match_status' => 'matched',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseHas('bank_reconciliation_lines', [
+            'id' => $line->id, 'bank_transaction_id' => null, 'match_status' => 'unmatched',
+        ]);
+    }
+
     public function test_bank_operations_reject_amounts_outside_four_decimal_places(): void
     {
         $this->actingAs($this->actor(), 'web');
