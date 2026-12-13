@@ -539,3 +539,8 @@ All material repository changes are recorded here. This log does not replace the
 ### CHG-CORE-SEQ-004 — Expand numbering fallback and ambiguity regression coverage
 - Added feature tests confirming that a global sequence is selected when a branch-specific sequence is absent, and that overlapping financial-year date ranges are rejected as ambiguous.
 - Tests are authored only; execution remains blocked by GitHub Actions jobs failing before steps initialize. No test pass is claimed.
+
+
+### CHG-CORE-SEQ-005 — Correct regression test syntax
+- Corrected the fully qualified exception class token in the overlapping-financial-year regression test. The merged test file contained an extra namespace separator, which would prevent PHP from parsing that test file.
+- This is a source-level correction only; PHP parsing, test execution, SQLite migration behavior, and MariaDB verification remain pending.
