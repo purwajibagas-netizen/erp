@@ -787,3 +787,13 @@ Every source submodule above must eventually be split into independently traceab
 - Added a feature regression case proving a same-currency EUR transfer is rejected and no transfer header is persisted.
 - Transfer remains draft-only; no cash/bank ledger movement, fee posting, journal generation, or balance mutation is introduced.
 - Tests were prepared but **not executed**. No build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-019 — Bank Transfer lifecycle audit and fee visibility
+
+- Audited the Bank Transfer controller, model, migration, route middleware, feature tests and Finance workspace.
+- Confirmed the create endpoint locks both account rows in ascending ID order, rejects identical source/destination accounts through request validation, requires both accounts active, enforces matching account/transfer currencies, checks access to both account branches, forces server-owned draft status, and relies on a unique database constraint for transfer number.
+- Confirmed the route uses the existing idempotency middleware. This protects retries that reuse the same actor/route/key/payload; it does not establish a business-level duplicate-transfer detection policy for new keys or different document numbers.
+- No same-branch-only restriction was introduced: current authorization permits a transfer when the actor can access both account branches, and the reviewed source does not establish a prohibition on cross-branch transfers.
+- Finance workspace now displays the stored transfer fee and explicitly communicates that transfer creation is IDR-only and draft-only; fee accounting, balance movement and journal posting are not implemented.
+- Fee expense mapping, fee treatment, cross-branch accounting, posting/reversal lifecycle and semantic duplicate detection remain unresolved business decisions. No behavior was invented for these areas.
+- Tests were prepared but **not executed**. No frontend build, runtime check or GitHub Actions workflow was run.
