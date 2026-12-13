@@ -81,7 +81,7 @@
 - `stock_ledger` carries branch/dimension IDs, unique transaction UUID, qty_in/qty_out, source document/line IDs, transaction/posted timestamps and nullable cost columns. Posted ledger rows reject Eloquent update/delete; corrections must be new movements.
 - Available quantity is on-hand minus quarantine, damaged and reserved quantities. In-transit remains separate from on-hand.
 - DEC-001: default product valuation method (FIFO or Moving Weighted Average). Product costing configuration is deliberately not exposed until Finance + Inventory approve the method and effective-dated change policy.
-- DEC-002: company base currency.
+- DEC-002: **RESOLVED — IDR (Indonesian Rupiah)** as company base currency, confirmed by the process owner on 2026-12-13. Remaining FX design is tracked separately: quote direction (base per foreign unit), rate source, effective-date selection, precision/rounding, and realized/unrealized FX treatment.
 - DEC-003: tax policy and reporting period.
 - DEC-004: three-way matching tolerance.
 - DEC-005: fixed-asset depreciation method.
@@ -139,7 +139,7 @@
 - Workflow submission and decision events are persisted to the transactional outbox. Event names: `ApprovalRequestSubmitted`, `ApprovalDecisionRecorded`.
 - Approval requests reference source records through document_type/document_id without a polymorphic FK. `sales_order` and `purchase_order` now have source adapters: they lock and validate source existence, branch, currency, amount and state; compute a server-side hash over header/detail; synchronize source status through approval decisions; and invalidate a pending request if the source hash changes before a decision. Other document types still require their own source adapters.
 - Approval-to-posting integration is not complete: approved SO/PO records remain approved, not posted, reserved, delivered or received. Department routing is not implemented because the current identity schema has no department model. SLA, escalation, delegation/substitution and hybrid policy remain process-owner decisions.
-- Amount thresholds compare transaction currency amounts; base-currency conversion remains blocked by DEC-002.
+- Amount thresholds currently compare transaction-currency amounts. Base currency is now IDR, but threshold conversion for non-IDR documents remains blocked until FX quote direction/source/effective-date and rounding rules are specified.
 - Rejected requests are terminal; only revision_required requests can be resubmitted as a new request. Notification listeners remain outstanding.
 
 ### CHG-SS-002 — Approval notification inbox and outbox consumer
@@ -345,7 +345,7 @@
 | Sales | Quotation, SO, reservation, DO, Sales Invoice, invoice source allocation, Sales Return, Credit Note, Customer Receipt, Payment Allocation, Sales Commission/Rules | PARTIAL | SO, reservation, DO draft/post tersedia dalam scope terbatas. Quotation, invoice, returns/credit, receipt/allocation, commission belum terbukti tersedia. Direct DO policy belum diputuskan; DO saat ini SO-linked. |
 | Purchasing | Purchase Request, RFQ, supplier invitation/quotation, quotation comparison, PO, GR, Purchase Invoice, three-way match/dispute, Purchase Return, Supplier Credit Note, Supplier Payment/Allocation | PARTIAL | PO dan GR awal tersedia. PR/RFQ/quotation comparison, invoice/matching/dispute, return/credit note, supplier payment/allocation belum terbukti tersedia. |
 | Inventory & Warehouse | Stock ledger/balance/dimensions, reservation, adjustment, opname, batch/serial, valuation/cost adjustment, transfer, warehouse tasks, pick/pack | PARTIAL | Ledger, balance, adjustment, reservation, transfer dispatch/receive tersedia dalam batasan saat ini. Schema dan canonical resolver stock dimension sudah tersedia; posting Goods Receipt/DO/Stock Transfer/manual adjustment masih membatasi tracking_type=none. Batch/serial posting integration, valuation, cost adjustment, Stock Opname lifecycle, warehouse tasks, picking dan packing belum lengkap. Transfer mendukung tracking_type=none dan full receipt; partial/discrepancy belum didefinisikan. |
-| Finance & Accounting | Cash/bank accounts & transactions, bank transfer/reconciliation, COA, journal/lines/source links/reversal, accounting mappings, period closing, AR/AP open items | NOT STARTED / DECISIONS PENDING | Belum ada milestone implementasi domain yang terverifikasi pada registry. Base currency DEC-002 dan accounting/valuation dependencies harus diselesaikan sebelum posting finansial. |
+| Finance & Accounting | Cash/bank accounts & transactions, bank transfer/reconciliation, COA, journal/lines/source links/reversal, accounting mappings, period closing, AR/AP open items | FOUNDATION / PARTIAL | COA, journal lifecycle, GL, Trial Balance, cash/bank header, reconciliation matching, receipt/payment draft, allocation dan AR/AP outstanding telah memiliki implementasi. Posting receipt/payment, transfer ledger movement, reconciliation finalization, automatic journal mapping/posting, period close dan FX remain incomplete. Base currency IDR resolved; FX and valuation dependencies remain open. |
 | Tax | Tax profiles, tax types/codes/rates/rules, tax transactions, tax periods/reports | NOT STARTED / DEC-003 | Kebijakan pajak dan periode pelaporan belum disetujui. |
 | Manufacturing | BOM/version, work centers, routing/operations, production orders, material requirements/issues, WIP, production receipts, production cost/variance, scrap | NOT STARTED | Belum ada milestone implementasi yang terverifikasi. Bergantung pada Inventory, costing, dan Accounting. |
 | HR, Attendance & Payroll | Departments, positions, employees/documents/contracts/assignments, salary components, schedules/shifts, devices/raw logs/attendance/corrections, leave/overtime/holidays/locations, payroll periods/runs/items/approvals/payslips, PPh 21/BPJS | NOT STARTED / DECISIONS PENDING | Belum ada milestone implementasi yang terverifikasi. Attendance source DEC-007 dan payroll/tax/BPJS DEC-006 masih terbuka. Data HR/payroll memerlukan akses dan confidentiality controls. |
@@ -369,7 +369,7 @@ Pedoman UI/UX mengatur tampilan untuk Dashboard, Master Data, Sales, Purchasing,
 ### Open decisions mapped to affected domains
 
 - DEC-001 valuation method: Master Data costing configuration, Inventory valuation, Manufacturing costing, Accounting mapping.
-- DEC-002 base currency: Core & Organization, Finance, Accounting, AR/AP, reporting.
+- DEC-002 base currency: **RESOLVED — IDR**. Company Profile must reference the `IDR` currency record. FX policy remains a separate open dependency for non-IDR transactions across Finance, Accounting, AR/AP and reporting.
 - DEC-003 tax policy/period: Sales, Purchasing, Tax, invoice and journal posting.
 - DEC-004 three-way match tolerance: Purchasing invoice matching and dispute workflow.
 - DEC-005 depreciation method: Fixed Assets and Accounting.
@@ -725,7 +725,7 @@ Every source submodule above must eventually be split into independently traceab
   - Bank reconciliation: `status`.
 - The current API persists these fields from the validated request. This means the caller can request lifecycle values and supply base-currency amounts or journal references without a backend posting command proving those values.
 - This is a security and accounting-integrity finding, not a claim that a specific posted status is currently accepted by a database constraint; allowed status values and schema constraints still require a full migration/model/UI audit.
-- Do not patch by guessing a status enum or setting a default base amount. DEC-002 (company base currency), FX policy, posting lifecycle and automatic account mapping must be resolved/design-confirmed before implementing financial posting.
+- Do not guess FX quote direction, rate source/effective date, rounding, posting lifecycle or automatic account mapping. DEC-002 is resolved as IDR; FX policy, posting lifecycle and versioned account mapping must be design-confirmed before implementing non-IDR financial posting.
 - Required follow-up: inspect Finance UI payloads, receipt/payment models and migrations; define draft-only create contracts; implement authorized posting commands with transaction locks, journal generation, ledger movement, outbox and idempotency; add regression tests for prohibited caller-controlled fields and lifecycle transitions.
 - Verification: source-code inspection only. No tests, builds, GitHub Actions or runtime checks were run.
 
