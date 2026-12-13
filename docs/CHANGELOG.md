@@ -694,3 +694,13 @@ All material repository changes are recorded here. This log does not replace the
 - Confirmed the intended scenarios represented by the test source: one receipt winner for duplicate concurrent receipt; release of 2 units racing fulfillment of 3 units from a 5-unit reservation; and aggregation of multiple transfers with one remaining in transit.
 - This is source-level review only. No PHP lint, PHPUnit, MariaDB execution or CI pass is claimed. Current commit has no GitHub workflow run and no combined commit status entries at review time.
 - No production code, schema or business behavior changed.
+
+
+### CHG-ERP-002 — PR #10 branch divergence audit
+
+- Compared `rebuild/erp-end-to-end` with `main` on 2026-12-14. GitHub reports 50 commits ahead and 26 commits behind; comparison status is `diverged`.
+- Main has additional changes in `.github/workflows/bootstrap-erp.yml`, `frontend/src/App.tsx`, `frontend/src/features/inventory/InventoryWorkspace.tsx`, and documentation files including `CHANGELOG.md`, `DEVELOPMENT_REGISTRY.md`, and `MASTER_EXECUTION_PLAN.md`.
+- The branch also changes the three overlapping documentation files and contains backend sequence/financial-year work plus Inventory regression tests. A blind merge or branch reset could discard either side's work.
+- No branch synchronization, rebase, merge or PR merge was performed. This connector session has no safe branch-merge/rebase operation and no local working tree to resolve conflicts or run tests.
+- Required next gate: synchronize from current `main` in a local Git working tree, resolve the three shared documentation files while preserving both sides' entries, review frontend/bootstrap changes against branch backend work, then run the complete CI matrix on the resulting HEAD.
+- No production code, schema, API contract or business rule was changed by this audit.
