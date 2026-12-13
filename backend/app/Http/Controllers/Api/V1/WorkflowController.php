@@ -506,6 +506,7 @@ class WorkflowController extends Controller
             $transfer->setRelation('toAccount', $accounts[$transfer->to_account_id]);
             abort_unless($transfer->fromAccount->is_active && $transfer->toAccount->is_active, 422, 'Kedua rekening harus aktif.');
             abort_unless((int) $transfer->fromAccount->currency_id === (int) $transfer->toAccount->currency_id, 422, 'Mata uang rekening sumber dan tujuan harus sama.');
+            abort_unless((int) $transfer->currency_id === (int) $transfer->fromAccount->currency_id, 422, 'Mata uang transfer harus sama dengan mata uang kedua rekening.');
             return $transfer;
         }
         if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true)) {
