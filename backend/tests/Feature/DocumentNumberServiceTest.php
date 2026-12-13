@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\DocumentSequence;
 use App\Models\FinancialYear;
 use App\Services\DocumentNumberService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,15 @@ class DocumentNumberServiceTest extends TestCase
             'financial_year_id' => $financialYear->id,
             'next_number' => 2,
         ]);
+    }
+
+    public function test_database_rejects_duplicate_global_sequence_for_the_same_financial_year_scope(): void
+    {
+        $financialYear = $this->createFinancialYear('FY2026', '2026-01-01', '2026-12-31');
+        $this->createSequence('journal', $financialYear->id);
+
+        $this->expectException(QueryException::class);
+        $this->createSequence('journal', $financialYear->id);
     }
 
     public function test_each_financial_year_has_an_independent_counter(): void
