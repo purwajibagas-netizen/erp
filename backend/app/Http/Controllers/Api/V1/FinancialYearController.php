@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\\Http\\Controllers\\Api\\V1;
 
-use App\Http\Controllers\Controller;
-use App\Models\FinancialYear;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\FinancialYear;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Gate;
+use Illuminate\\Validation\\ValidationException;
 
 class FinancialYearController extends Controller
 {
@@ -42,18 +43,26 @@ class FinancialYearController extends Controller
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ]);
 
-        $overlap = FinancialYear::query()
-            ->whereDate('start_date', '<=', $validated['end_date'])
-            ->whereDate('end_date', '>=', $validated['start_date'])
-            ->exists();
+        $year = DB::transaction(function () use ($validated): FinancialYear {
+            // A persistent mutex row serializes all year-range writes, including the empty-table case.
+            DB::table('organization_date_range_locks')
+                ->where('lock_key', 'financial_years')
+                ->lockForUpdate()
+                ->first();
 
-        if ($overlap) {
-            throw ValidationException::withMessages([
-                'start_date' => ['Rentang tahun buku bertumpang tindih dengan tahun buku yang sudah terdaftar.'],
-            ]);
-        }
+            $overlap = FinancialYear::query()
+                ->whereDate('start_date', '<=', $validated['end_date'])
+                ->whereDate('end_date', '>=', $validated['start_date'])
+                ->exists();
 
-        $year = FinancialYear::query()->create($validated);
+            if ($overlap) {
+                throw ValidationException::withMessages([
+                    'start_date' => ['Rentang tahun buku bertumpang tindih dengan tahun buku yang sudah terdaftar.'],
+                ]);
+            }
+
+            return FinancialYear::query()->create($validated);
+        });
 
         return response()->json([
             'success' => true,
@@ -85,28 +94,33 @@ class FinancialYearController extends Controller
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$financialYear->end_date->format('Y-m-d')],
         ]);
 
-        $periodExists = $financialYear->periods()
-            ->where('period_code', $validated['period_code'])
-            ->exists();
+        $period = DB::transaction(function () use ($financialYear, $validated) {
+            // Lock the parent year so concurrent period inserts for this year serialize.
+            $lockedYear = FinancialYear::query()->whereKey($financialYear->getKey())->lockForUpdate()->firstOrFail();
 
-        if ($periodExists) {
-            throw ValidationException::withMessages([
-                'period_code' => ['Kode periode sudah digunakan pada tahun buku ini.'],
-            ]);
-        }
+            $periodExists = $lockedYear->periods()
+                ->where('period_code', $validated['period_code'])
+                ->exists();
 
-        $overlap = $financialYear->periods()
-            ->whereDate('start_date', '<=', $validated['end_date'])
-            ->whereDate('end_date', '>=', $validated['start_date'])
-            ->exists();
+            if ($periodExists) {
+                throw ValidationException::withMessages([
+                    'period_code' => ['Kode periode sudah digunakan pada tahun buku ini.'],
+                ]);
+            }
 
-        if ($overlap) {
-            throw ValidationException::withMessages([
-                'start_date' => ['Rentang periode bertumpang tindih dengan periode lain dalam tahun buku ini.'],
-            ]);
-        }
+            $overlap = $lockedYear->periods()
+                ->whereDate('start_date', '<=', $validated['end_date'])
+                ->whereDate('end_date', '>=', $validated['start_date'])
+                ->exists();
 
-        $period = $financialYear->periods()->create($validated);
+            if ($overlap) {
+                throw ValidationException::withMessages([
+                    'start_date' => ['Rentang periode bertumpang tindih dengan periode lain dalam tahun buku ini.'],
+                ]);
+            }
+
+            return $lockedYear->periods()->create($validated);
+        });
 
         return response()->json([
             'success' => true,
