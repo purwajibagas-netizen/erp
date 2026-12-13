@@ -650,3 +650,11 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded the transactional posting, access-scope and ledger/outbox behaviors, plus test/acceptance gaps in the Development Registry.
 - No application code, schema, permission, API contract or business rule was changed because this source-only review did not establish a defect that could safely be corrected without additional lifecycle policy or executable regression evidence.
 - Verification boundary: GitHub source inspection only. PHPUnit, MariaDB concurrency/runtime, frontend lint/build, browser UAT and CI were not executed.
+
+
+### CHG-INVENTORY-TEST-INVENTORY-001 — Inventory test coverage inventory correction
+- Follow-up inspection enumerated existing functional and MariaDB concurrency tests for Goods Receipt, Stock Transfer, Stock Reservation, Delivery Order, Inventory adjustments, and reconciliation.
+- Corrected the Development Registry to distinguish tests that already exist from unverified runtime results.
+- Recorded remaining concurrency gaps: transfer receipt, reservation release versus fulfillment, and broader reconciliation fixtures for multiple/partial/reversal movements.
+- No application code, schema, API contract, permission or business rule changed.
+- Verification: test source and phpunit.xml inspection only; no tests were executed as part of this documentation update.
