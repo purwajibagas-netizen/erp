@@ -16,7 +16,7 @@ export function MasterDataWorkspace({user,initialTab='products',showTabs=true}:{
  const canView=user.is_super_admin||user.permissions.includes(permission+'.view');const canManage=user.is_super_admin||user.permissions.includes(permission+'.manage')
  const load=useMasterDataLoader({tab,pageNumber,setRows,setProductOptions,setCategories,setBrands,setUnits,setPagination,setLoading,setError})
  function set(key:string,value:string){setForm(v=>({...v,[key]:value}))}
- function updateVariant(index:number,key:'sku'|'variant_name'|'color'|'size'|'is_active',value:string|boolean){setProductVariants(items=>items.map((item,i)=>i===index?{...item,[key]:value}:item))}
+ function updateVariant(index:number,key:'sku'|'variant_name'|'color'|'size'|'is_active',value:string|boolean){setProductVariants(items=>items.map((item,i)=>{if(i!==index)return item;if(key==='is_active')return {...item,is_active:Boolean(value)};return {...item,[key]:String(value)}}))}
  function addProductVariant(){setProductVariants(items=>[...items,{sku:'',variant_name:'',color:'',size:'',is_active:true}])}
  function removeProductVariant(index:number){setProductVariants(items=>items.filter((_,i)=>i!==index))}
  async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('')
