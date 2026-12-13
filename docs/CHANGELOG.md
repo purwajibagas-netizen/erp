@@ -636,3 +636,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added feature regression coverage for overlapping financial-year and period date ranges.
 - No close/reopen lifecycle or historical update API was added; those still require approved business/audit rules.
 - Verification: source changes committed only. Migration execution, PHPUnit, MariaDB 10.11 concurrency behavior, frontend checks, browser UAT and CI have not yet been run on this commit.
+
+### CHG-IDENTITY-004 — Scope user assignment reference data
+
+- Applied the existing `Branch::visibleTo()` and `Warehouse::visibleTo()` model scopes to `GET /api/v1/identity/scopes`. Before this change, the endpoint exposed all branch and warehouse reference rows to any user holding `identity.users.manage`, even though organization list endpoints were scope-filtered.
+- Added an API regression test confirming a branch-scoped identity administrator receives only the branch and warehouse rows within their branch access.
+- The existing Super Admin behavior remains company-wide through the model scopes.
+- Verification: source and test committed; PHPUnit and runtime checks have not been executed. No test pass is claimed.
