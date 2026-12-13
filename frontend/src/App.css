@@ -187,3 +187,17 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 
 .data-table-wrap:focus-within{outline:2px solid #9bbbd2;outline-offset:2px}
 .pagination button:focus-visible,.workspace-toolbar-actions button:focus-visible{outline:2px solid #245b83;outline-offset:2px}
+
+
+/* Product variant editor inside the product creation form */
+.product-variants-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+.product-variants-heading>div{min-width:0}
+.product-variants-heading .primary-button{flex:0 0 auto;white-space:nowrap}
+.variant-table-wrap{width:100%;overflow-x:auto}
+.variant-entry-table{width:100%;min-width:780px;border-collapse:collapse;text-align:left}
+.variant-entry-table th,.variant-entry-table td{padding:9px 8px;border-bottom:1px solid #e7edf2;font-size:11px;vertical-align:middle}
+.variant-entry-table th{background:#f1f5f9;color:#40566b;font-weight:700;white-space:nowrap}
+.variant-entry-table input,.variant-entry-table select{width:100%;min-width:90px;min-height:34px;padding:7px 8px;border:1px solid #d5dfe8;border-radius:6px;background:#fff;color:#26394c;font:inherit}
+.variant-remove-button{border:1px solid #f0caca;border-radius:6px;background:#fff7f7;color:#b42318;padding:7px 9px;font:600 11px var(--font-sans);cursor:pointer}
+.variant-empty-note{margin:0;color:#718397;font-size:11px;padding:8px 2px}
+@media(max-width:760px){.product-variants-heading{align-items:flex-start;flex-direction:column}.product-variants-heading .primary-button{width:100%}}
