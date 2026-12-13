@@ -797,3 +797,12 @@ Every source submodule above must eventually be split into independently traceab
 - Finance workspace now displays the stored transfer fee and explicitly communicates that transfer creation is IDR-only and draft-only; fee accounting, balance movement and journal posting are not implemented.
 - Fee expense mapping, fee treatment, cross-branch accounting, posting/reversal lifecycle and semantic duplicate detection remain unresolved business decisions. No behavior was invented for these areas.
 - Tests were prepared but **not executed**. No frontend build, runtime check or GitHub Actions workflow was run.
+
+### CHG-FIN-020 — Proposed Bank Transfer business policy
+
+- Added `docs/FINANCE_BANK_TRANSFER_POLICY.md` to consolidate five proposed decisions: inter-branch scope, fee treatment, approval/SoD, posting/journal/reversal and duplicate prevention.
+- Distinguished source-supported requirements from proposals. The source document supports versioned approval snapshots, granular branch scope, explicit business commands, posted-document immutability and traceable journal reversal; it does not set Bank Transfer thresholds, fee COA mapping, Bank Transfer journal semantics, accounting transfer-in-transit treatment or business duplicate keys.
+- Proposal: permit inter-branch transfer within one legal entity subject to access to both branches; treat fee separately as source-account expense through configurable COA mapping; use configurable versioned approval without hardcoded thresholds; post through an explicit atomic command; use reversal rather than editing posted data; combine request idempotency with business duplicate warnings.
+- Transfer-in-transit accounting is explicitly conditional and requires Finance/Treasury confirmation; inventory in-transit rules are not assumed to define bank-transfer accounting.
+- **Status: PROPOSED / NOT APPROVED.** Business-owner decisions remain required before migration, workflow, posting, journal, balance, reversal or duplicate-block implementation.
+- Documentation-only change. No application code, schema or API behavior changed. Tests/build/runtime checks and GitHub Actions were not run.
