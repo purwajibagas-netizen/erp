@@ -563,3 +563,22 @@ A follow-up repository inspection found existing feature and MariaDB concurrency
 
 - Added `InventoryReconciliationMultipleTransfersTest`: creates two independent transfers from one source stock dimension, dispatches both, receives one completely, then introduces a controlled +1 in-transit balance discrepancy. The reconciliation endpoint must report 5 operational in-transit versus 4 derived from the two transfer lines, while on-hand and ledger totals remain equal.
 - Scope limitation confirmed from current routes/controller: Stock Transfer exposes draft, dispatch and full receipt only; there is no partial-receipt quantity contract or reversal/cancellation operation. Partial-receipt and reversal reconciliation cannot be asserted through supported business flows until those lifecycles are specified and implemented. No synthetic reversal was introduced.
+
+
+## Documentation consolidation — 2026-12-14
+
+### Governing source documents (inspected)
+
+| Source | Internal version/date | Status stated by source | Governance |
+|---|---|---|---|
+| Master ERP specification, received as `Dokumen_Induk_ERP_Single_Company_Lengkap_dengan_Diagram_Integrasi_v1_2.docx` | Title page: Version 1.0, 11 December 2026 | Draft specification for business and technical validation | Use title-page Version 1.0 as the recorded version until document owner resolves filename v1_2 vs internal v1.0. Do not silently rename or claim v1.2 is approved. |
+| Frontend UI/UX Guide, received as `Pedoman_Design_UI_UX_Frontend_ERP_Single_Company_v1_0.docx` | Title page: Version 1.0, 11 December 2026 | Baseline recommendation; not proof of frontend implementation or production readiness | Governs frontend interaction/layout/accessibility. Master ERP remains authority for business rules, statuses, permissions, API and data. |
+
+The Master ERP source explicitly states the 190-table count is inherited baseline scope, not proof all tables are validated/implemented; the document is not final executable SQL or production-ready before migrations and tests pass.
+
+### Documentation control findings
+
+- Changelog duplicate historical IDs were assigned unique IDs in the 2026-12-14 consolidation entry. Do not reuse retired IDs.
+- Source documents were inspected as conversation uploads. Their binary files have not been added to this repository; repository-only contributors must not assume they can access the uploaded attachments. See `docs/SOURCE_DOCUMENT_REGISTER.md` for the controlled source inventory and required follow-up.
+- PR #10 remains open against `main`; no workflow run was found for its inspected HEAD at the time of this update. Historical CI run IDs are not evidence for current HEAD.
+- No business decision, production schema, API contract, or application behavior was changed by this documentation-only update.
