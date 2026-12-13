@@ -61,7 +61,7 @@
 ## Core & Organization design notes
 
 - Single-company design: no generic \`company_id\` or \`tenant_id\` columns are introduced.
-- \`company_profile\` uses a unique singleton key. \`base_currency_id\` is nullable while DEC-002 remains unresolved.
+- \`company_profile\` uses a unique singleton key. \`base_currency_id\` is nullable in the current schema. DEC-002 is resolved: company base currency is IDR. Company setup must select the Currency record with code \`IDR\`; no database ID is hardcoded. Existing company-profile configuration and deployment data still require verification. Foreign-currency rate direction, source, effective-date selection, precision/rounding and revaluation policy remain open.
 - Currency values use ISO-like three-character codes, decimal precision metadata, and DECIMAL exchange rates.
 - Branch code is unique company-wide; warehouse code is unique within its branch.
 - Warehouse ownership is enforced by a non-null branch foreign key with restricted deletion.
