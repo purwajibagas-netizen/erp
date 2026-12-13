@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   backend:
-    name: Laravel 13 tests
+    name: Laravel tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,7 +35,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
+          php-version: "8.2"
           extensions: mbstring, bcmath, ctype, fileinfo, openssl, pdo, tokenizer, xml, curl, mysql, sqlite3, pcntl
           coverage: none
           tools: composer:v2
@@ -84,7 +84,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
+          php-version: "8.2"
           extensions: mbstring, bcmath, ctype, fileinfo, openssl, pdo, pdo_mysql, tokenizer, xml, curl, pcntl
           coverage: none
           tools: composer:v2
