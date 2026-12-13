@@ -721,3 +721,12 @@ All material repository changes are recorded here. This log does not replace the
 - Corrected the existing audit model/migration namespace declarations and wired the audit relation into the transactional create flow. Added feature/schema regression coverage for external-reference warning, exact-signature warning, authorized override, permission denial and repeatable external references.
 - Source and destination account rows remain locked in ascending ID order before duplicate lookup/create to serialize same-source requests on databases honoring row locks. Existing idempotency middleware remains in force; use a fresh key for the override submission.
 - Tests and migrations were authored but not executed. MariaDB 10.11 migration/concurrency behavior, runtime/API integration and browser acceptance remain unverified. No build/runtime checks or GitHub Actions were run.
+
+
+## [Unreleased] — CHG-FIN-026 Bank Transfer journal integration audit
+
+- Audited the existing `JournalPostingService::post` and `reverse` contracts and the journal entry/line/source-link schema for Bank Transfer integration.
+- Confirmed reusable open-period, active-COA, balanced-base-currency posting and traceable journal reversal behavior; no parallel journal posting mechanism is proposed.
+- Recorded blockers: no journal number generator/sequence contract; no approved/seeded fee-expense or transfer-in-transit mapping keys; no settlement journal reference; no Bank Transfer-specific posting/settlement permission contract; and no `JournalSourceLink` model (the database table exists).
+- No posting endpoint, lifecycle behavior or schema was changed because these contracts must be explicitly defined before implementation. Detailed findings are in `docs/FINANCE_BANK_TRANSFER_POLICY.md` section 13.
+- Source inspection only. Tests, migrations, build/runtime checks and GitHub Actions were not run.
