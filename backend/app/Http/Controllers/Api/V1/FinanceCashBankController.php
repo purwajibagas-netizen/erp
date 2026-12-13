@@ -177,7 +177,7 @@ class FinanceCashBankController extends Controller
             foreach ($data['lines'] ?? [] as $line) {
                 abort_unless($line['statement_date'] >= $data['statement_start'] && $line['statement_date'] <= $data['statement_end'], 422, 'Tanggal baris rekening koran di luar rentang rekonsiliasi.');
                 if (!empty($line['bank_transaction_id'])) {
-                    $transaction = CashBankTransaction::query()->findOrFail($line['bank_transaction_id']);
+                    $transaction = CashBankTransaction::query()->whereKey($line['bank_transaction_id'])->lockForUpdate()->firstOrFail();
                     abort_unless($transaction->account_id === $account->id, 422, 'Transaksi harus berasal dari akun yang direkonsiliasi.');
                     abort_unless($transaction->transaction_date >= $data['statement_start'] && $transaction->transaction_date <= $data['statement_end'], 422, 'Transaksi di luar rentang rekening koran.');
                 }
@@ -195,15 +195,22 @@ class FinanceCashBankController extends Controller
             'bank_transaction_id' => ['nullable', 'integer', 'exists:cash_bank_transactions,id'],
             'match_status' => ['required', 'string', 'max:20'],
         ]);
-        $reconciliation = $line->reconciliation()->with('account')->firstOrFail();
-        abort_unless($reconciliation->account->branch_id === null || $request->user()->canAccessBranch((int) $reconciliation->account->branch_id), 403);
-        if (!empty($data['bank_transaction_id'])) {
-            $transaction = CashBankTransaction::query()->findOrFail($data['bank_transaction_id']);
-            abort_unless($transaction->account_id === $reconciliation->account_id, 422);
-            abort_unless($transaction->transaction_date >= $reconciliation->statement_start && $transaction->transaction_date <= $reconciliation->statement_end, 422);
-        }
-        $line->update($data);
-        return $this->success($line->fresh('bankTransaction'));
+        $updated = DB::transaction(function () use ($data, $line, $request): BankReconciliationLine {
+            $reconciliation = BankReconciliation::query()->whereKey($line->reconciliation_id)
+                ->with('account')->lockForUpdate()->firstOrFail();
+            abort_unless($reconciliation->account->branch_id === null || $request->user()->canAccessBranch((int) $reconciliation->account->branch_id), 403);
+            abort_unless($reconciliation->status === 'draft', 422, 'Rekonsiliasi yang bukan draft tidak dapat diubah.');
+
+            $lockedLine = BankReconciliationLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+            if (!empty($data['bank_transaction_id'])) {
+                $transaction = CashBankTransaction::query()->whereKey($data['bank_transaction_id'])->lockForUpdate()->firstOrFail();
+                abort_unless($transaction->account_id === $reconciliation->account_id, 422);
+                abort_unless($transaction->transaction_date >= $reconciliation->statement_start && $transaction->transaction_date <= $reconciliation->statement_end, 422);
+            }
+            $lockedLine->update($data);
+            return $lockedLine->fresh('bankTransaction');
+        });
+        return $this->success($updated);
     }
 
     private function pagination($rows): array
