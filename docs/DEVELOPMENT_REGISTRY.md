@@ -651,3 +651,15 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## Inventory Stock Opname audit — CHG-INV-024
+
+- Status: AUDIT COMPLETE — IMPLEMENTATION BLOCKED BY MISSING BUSINESS CONTRACT.
+- Verified on main baseline `565c182c`: menu entry `/inventory/stock-opname` exists but route capability registry classifies it as `MenuPage fallback`.
+- No Stock Opname API route, controller, model, migration or feature test was found in the inspected repository surface.
+- Do not implement by aliasing Stock Adjustment or Stock Reconciliation. Reconciliation is read-only and adjustment is a separate stock movement command.
+- Required business decisions before implementation: document lifecycle/transitions; count dimension/scope; stock movement handling during count; blind/single/recount policy; variance baseline and cut-off; approval threshold; posting/ledger/idempotency behavior; cancellation/reopen and concurrency policy.
+- Audit details: `docs/changes/CHG-INV-024-stock-opname-gap-analysis.md`.
+- Verification boundary: GitHub source inspection only; no application tests or browser UAT were run.
+- Next action: obtain explicit Inventory/Operations owner approval for the Stock Opname contract, then implement database → backend → frontend and add lifecycle, authorization, warehouse-scope, idempotency and concurrency tests.
