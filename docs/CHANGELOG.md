@@ -1,5 +1,15 @@
 # Changelog — ERP Single Company
 
+## 2026-12-14
+
+### CHG-ROADMAP-001 — Mandatory feature-level roadmap and production gates
+- Extended `docs/WORKING_RULES.md` with mandatory roadmap execution policy: dependency-ordered module delivery, feature-level sequencing, vertical-slice implementation, blocker handling and evidence-based production-readiness gates.
+- Extended `docs/MASTER_EXECUTION_PLAN.md` with ordered feature inventories for Foundation, Core & Organization, Identity & Authorization, Master Data, Shared Services, Inventory & Warehouse, Purchasing, Sales, Finance & Accounting, Tax, Manufacturing, HR & Attendance, Payroll, Fixed Assets, Reports & Dashboard, and System Validation & Go-live.
+- Recorded the recommended immediate execution sequence: verify document numbering; close Core/Organization and Identity acceptance; close Master Data; close Shared Services and Inventory acceptance; complete Purchasing/Sales E2E/UAT; then audit and start Finance & Accounting.
+- Preserved unresolved DEC blockers and clarified that the roadmap is a sequencing plan, not evidence of implementation or authority to invent business rules.
+- Verification: documentation updates committed to `rebuild/erp-end-to-end`; CI, application tests, browser E2E and production deployment were not run as part of this documentation-only change.
+
+
 All material repository changes are recorded here. This log does not replace the detailed Development Registry.
 
 ## 2026-12-12
