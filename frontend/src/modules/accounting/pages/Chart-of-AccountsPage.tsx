@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../../lib/api/client'
 
@@ -16,15 +16,18 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[parentLoading,setParentLoading]=useState(false),[error,setError]=useState(''),[parentError,setParentError]=useState(''),[notice,setNotice]=useState('')
  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<number|null>(null),[form,setForm]=useState<FormState>(blank)
  const [detail,setDetail]=useState<Account|null>(null)
+ const loadSequence=useRef(0)
  const canView=!!user&&(user.is_super_admin||user.permissions.includes('accounting.coa.view'))
  const canManage=!!user&&(user.is_super_admin||user.permissions.includes('accounting.coa.manage'))
 
- const load=useCallback(async()=>{if(!canView)return;setLoading(true);setError('');try{
+ const load=useCallback(async()=>{if(!canView)return;const request=++loadSequence.current;setLoading(true);setError('');try{
   const q=new URLSearchParams({page:String(page),per_page:String(perPage)});if(search)q.set('search',search);if(type)q.set('account_type',type);if(active)q.set('is_active',active)
-  const r=await api('/api/v1/accounting/chart-of-accounts?'+q.toString());setRows((r.data as Account[])??[])
+  const r=await api('/api/v1/accounting/chart-of-accounts?'+q.toString())
+  if(request!==loadSequence.current)return
+  setRows((r.data as Account[])??[])
   const p=r.meta?.pagination;setPagination(p?{current_page:p.current_page,last_page:p.last_page,total:p.total}:{current_page:1,last_page:1,total:0})
- }catch(e){setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{setLoading(false)}},[canView,page,perPage,search,type,active])
- useEffect(()=>{void load()},[load])
+ }catch(e){if(request===loadSequence.current)setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{if(request===loadSequence.current)setLoading(false)}},[canView,page,perPage,search,type,active])
+ useEffect(()=>{void load();return()=>{loadSequence.current++}},[load])
  const loadParents=useCallback(async()=>{if(!canView)return;setParentLoading(true);setParentError('');try{const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);all.push(...((r.data as Account[])??[]))}setParents(all)}catch(e){setParents([]);setParentError(e instanceof Error?e.message:'Gagal memuat daftar akun induk.')}finally{setParentLoading(false)}},[canView])
 
  function submitSearch(e:FormEvent){e.preventDefault();setPage(1);setSearch(searchText.trim())}
