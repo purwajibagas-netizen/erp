@@ -54,7 +54,7 @@ class TaxConfigurationApiTest extends TestCase
             'effective_to' => '2026-12-31', 'source_reference' => 'Approved tax policy reference',
         ])->assertCreated()->assertJsonPath('data.rate', '11.000000');
 
-        $this->getJson('/api/v1/accounting/tax/codes')->assertOk()->assertJsonPath('data.0.code', 'VAT-IN-GEN');
+        $this->getJson('/api/v1/accounting/tax/codes')->assertOk()->assertJsonPath('data.data.0.code', 'VAT-IN-GEN');
     }
 
     public function test_overlapping_tax_rate_period_is_rejected(): void
