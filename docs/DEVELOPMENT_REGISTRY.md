@@ -763,3 +763,12 @@ This is the first application-code slice only. It does not implement journal ent
 - CI run `49246581588` on exact code head `195877d21938d60aa9ea584035fa0c9063f002ec5c18dc41c27cb0117bbe1b5e` passed all three jobs: Laravel suite 143 passed / 898 assertions; MariaDB 10.11 suite passed; isolated MariaDB concurrency group 7 passed / 35 assertions; React TypeScript checks, lint and production build passed.
 - The concurrency group now proves simultaneous allocation, duplicate branch-sequence creation rejection, and caller-transaction rollback behavior. No production service, migration, schema, API, or numbering policy changed.
 - DEC-011 remains open. Manual SO/PO document-number overrides, draft fallback, and operational document-number unique-key scope remain unchanged pending Operations + Finance approval.
+
+
+## COA frontend — form dialog accessibility implementation (2026-12-14)
+
+- Addressed the form modal accessibility review finding in `frontend/src/features/accounting/components/ChartOfAccountsPage.tsx`: the create/edit form container now exposes `role="dialog"`, `aria-modal="true"`, `aria-labelledby="coa-form-title"`, and a programmatic focus target.
+- Added keyboard handling for Escape (closes when not saving) and Tab/Shift+Tab focus cycling within the dialog. Initial focus moves to the first enabled form control; cleanup removes the document listener and restores focus to the previously active element.
+- The Detail panel retains its existing dialog semantics. No API, backend authorization, accounting rules, or database schema changed.
+- Commit `cc612f6558280c9c07729a4a132b5abb3bb656e86416fd7486e4df670d3cee06`. Automated CI for this exact UI change and actual browser/assistive-technology verification are still pending; do not mark accessibility acceptance complete yet.
+- MariaDB concurrency proof from run `49248408446` passed: 7 tests / 35 assertions, including independent allocation, duplicate branch-sequence insert rejection, and transaction rollback. The stricter duplicate assertion in test commit `d617159528eaa7e49e09696596da890963bc1833fd0192d6b77d7836cbb8bac6` was also included in a subsequent successful MariaDB run.
