@@ -781,3 +781,11 @@ All material repository changes are recorded here. This log does not replace the
 - Recorded candidate event families for Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return and stock adjustment without prescribing account pairs or authorizing automatic posting.
 - Preserved DEC-001/002/003/004/009 and required approval of mapping dimensions, precedence, fallback, effective-date overlap, monetary policy and period-close concurrency before implementation.
 - Verification: documentation-only. No application code, schema, API, permissions, frontend, tests or CI changes.
+
+
+### CHG-ERP-011 — Account Posting Mapping fail-closed resolution contract
+- Recorded the owner decision that missing, inactive, out-of-effective-period, ambiguous, or ineligible-target mappings must abort posting; no implicit suspense/clearing/default fallback is permitted.
+- Clarified that an explicitly approved mapping to a suspense/clearing COA account is a deliberate accounting rule, not a fallback.
+- Defined the centralized resolver boundary, ordered resolution stages, logical schema candidates, failure taxonomy, atomicity expectations and verification gates.
+- Left mapping dimensions, specificity precedence, effective-date overlap, maker-checker, version activation/backdating, source-event accounting contracts, monetary policy and period-close concurrency unresolved. No debit/credit pairs or automatic operational postings were approved.
+- Verification: documentation-only. No application code, schema, API, permissions, frontend, tests, CI, migration execution or UAT changes.
