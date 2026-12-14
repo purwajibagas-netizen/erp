@@ -1,5 +1,12 @@
 ## 2026-12-14
 
+### CHG-DB-001 — Shorten Supplier Quotation item unique index identifier
+- Assigned an explicit compact name, `sqi_quotation_rfq_item_uq`, to the unique constraint on `supplier_quotation_id` and `rfq_item_id` to remain within MariaDB's 64-character identifier limit.
+- Preserved the unique key columns and all table, foreign-key, and application semantics; only the generated index identifier changes.
+- Verification: source-level identifier length is 26 characters. MariaDB migration execution and the full MariaDB test job must be confirmed by CI; no runtime success is claimed here.
+
+## 2026-12-14
+
 ### CHG-ERP-023 — COA Detail dialog keyboard and focus management
 - Added initial focus to the Detail dialog, Tab/Shift+Tab focus cycling, Escape dismissal, and focus restoration to the invoking Detail button.
 - Preserved the existing Add/Edit dialog behavior and did not change backend/API contracts, permissions, COA hierarchy rules, database schema, or accounting behavior.
