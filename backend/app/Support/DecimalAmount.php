@@ -29,6 +29,18 @@ final class DecimalAmount
         return self::formatScaled($rounded, 4);
     }
 
+    /**
+     * Convert a scale-4 amount using a scale-8 rate; result is rounded half-up to scale 4.
+     */
+    public static function convertAmount(string|int|float $amount, string|int|float $rate): string
+    {
+        $amountScaled = self::scaledInteger((string) $amount, 4);
+        $rateScaled = self::scaledInteger((string) $rate, 8);
+        $product = self::multiply($amountScaled, $rateScaled);
+
+        return self::formatScaled(self::dividePowerOfTenRounded($product, 8), 4);
+    }
+
     /** Add non-negative quantities represented at scale 6. */
     public static function addQuantities(string|int|float $left, string|int|float $right): string
     {
@@ -43,6 +55,16 @@ final class DecimalAmount
         $a = self::scaledInteger($left, 4);
         $b = self::scaledInteger($right, 4);
         return self::formatScaled(self::addIntegers($a, $b), 4);
+    }
+
+    public static function subtractAmounts(string|int|float $left, string|int|float $right): string
+    {
+        $a = self::scaledInteger((string) $left, 4);
+        $b = self::scaledInteger((string) $right, 4);
+        if (self::compare($a, $b) < 0) {
+            throw new InvalidArgumentException('Amount subtraction cannot produce a negative result.');
+        }
+        return self::formatScaled(self::subtractIntegers($a, $b), 4);
     }
 
     public static function compareAmounts(string|int|float $left, string|int|float $right): int

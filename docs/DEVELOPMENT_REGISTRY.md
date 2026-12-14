@@ -866,3 +866,35 @@ This is the first application-code slice only. It does not implement journal ent
 - Mapping menggunakan account_code COA sebagai referensi stabil, hanya mengambil akun aktif leaf, dan membuat minimal satu DEBIT serta satu CREDIT. Semua template dibuat DRAFT; tidak ada aktivasi otomatis.
 - Seeder dipanggil setelah ChartOfAccountsSeeder dan idempotent: versi yang sudah ada serta perubahan manual tidak ditimpa saat dijalankan ulang.
 - Template adalah proposal awal, bukan keputusan final perlakuan akuntansi. Formula nominal, tax applicability, mapping per item/kategori, rekening pembayaran, dimensi cabang/gudang, dan kebijakan akuntansi harus direview sebelum aktivasi.
+## Accounting shared platform contract review — 2026-12-14
+
+- CHG-ERP-006 reviewed the concrete idempotency middleware, outbox publisher/model, document-number service/schema/tests and FinancialPeriod model/API route composition.
+- HTTP idempotency is scoped to actor + method + route, hashes the raw request body, and caches successful responses for 24 hours. Reuse for HTTP retry handling only; Accounting requires a durable DB uniqueness constraint for each source-event posting effect independent of this TTL.
+- Outbox dispatch may redeliver if a process fails after dispatch but before `published_at`; consumers must be idempotent. No dead-letter/max-attempt cutoff was observed in the inspected publisher.
+- DocumentNumberService requires caller-owned transaction, locks the fiscal-year/branch sequence row and supports branch-specific sequence precedence with global fallback. Reuse only after journal numbering policy is approved and sequence configured.
+- FinancialPeriod model/master APIs do not establish posting lock/close concurrency. Accounting needs a shared lock/transaction boundary for period close vs journal posting and permissioned, audited close/reopen commands.
+- Evidence and bounded review: `docs/changes/CHG-ERP-006-accounting-shared-platform-contract-review.md`. Documentation-only; no app code/schema/API changes and no tests/CI/UAT run.
+
+
+## CHG-IDENTITY-005 — Generic authentication failure regression (2026-12-14)
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Login error disclosure | Added a regression test comparing unknown-email and wrong-password responses; both must return the same HTTP status and identical generic email error. | `AuthenticationTest::test_login_failure_does_not_disclose_whether_email_exists`; `AuthController::login` already emits the same generic validation message for credential failure. | TEST ADDED; CI pending. No production login behavior changed. |
+| Security acceptance boundary | The Master ERP Appendix D.3 requires generic login failure messaging. Session listing/revocation, MFA, security-event audit, and employee-linked account requirements remain separate open gaps; D.8 policy decisions must be resolved before implementing policy-dependent controls. | Master ERP Appendix D, D.1-D.8; `docs/AUTHENTICATION.md`; current routes/migrations | Not completed; separate change scope required. |
+
+
+## CHG-MD-010 — Preferred supplier concurrency verification (2026-12-14)
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Preferred supplier per product | Existing API serializes preferred-supplier create/update operations by locking the parent Product row before clearing other preferred links and saving the selected link. Existing feature tests cover sequential replacement and per-product scope. | `CommercialMasterDataController::storeSupplierProduct`; `updateSupplierProduct`; `MasterDataApiTest` | Existing implementation inspected; no runtime behavior changed. |
+| Concurrent replacement | Added an independent-process MariaDB test that concurrently marks two different supplier links preferred for the same product and asserts both operations complete while exactly one link remains preferred. | `MariaDbPreferredSupplierConcurrencyTest::test_concurrent_preferred_supplier_updates_leave_exactly_one_preferred_supplier_per_product` | TEST ADDED; CI pending. |
+| Scope boundary | No new CRUD, migration, schema, permission or business rule. This verifies the existing product-row mutex contract only. | PR pending | MariaDB 10.11, Laravel, frontend CI and code review remain gates. |
+
+
+## Finance & Accounting integration - 2026-12-14
+- Integrated the preserved COA worktree with current main in integration/accounting-coa-sync.
+- Added Journal Entry draft APIs and Account Posting Mapping version/leg APIs, seeders, migrations, permissions, frontend workspaces and tests.
+- Mapping templates are draft proposals. Posting lifecycle, source-document accounting integration, tax rules, dimensions and activation policy remain subject to their governing decisions and acceptance.
+- Local verification: 143 Laravel tests passed / 798 assertions; 17 tests skipped because MariaDB/MySQL concurrency prerequisites were unavailable in this run. Frontend TypeScript and Vite production build passed; bundle-size warning remains.

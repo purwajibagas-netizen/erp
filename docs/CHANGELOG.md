@@ -917,3 +917,30 @@ All material repository changes are recorded here. This log does not replace the
 - Added AccountPostingMappingSeeder with 12 version-1 mapping templates covering sales invoice recognition and COGS, purchase invoice, customer receipt allocation, supplier payment allocation, manufacturing material issue/output, payroll accrual, machinery depreciation, investor capital contribution, and dividend declaration/payment.
 - Templates resolve COA by stable account_code, require active leaf accounts, create balanced-side DEBIT/CREDIT legs, and are always created as DRAFT. Existing versions and user-edited configurations are not overwritten on rerun.
 - DatabaseSeeder now runs mapping seeder after ChartOfAccountsSeeder. The templates are proposals only: source amount resolvers, tax applicability, product/category account derivation, payment account selection, dimensions, and accounting policy still require review before activation.
+### CHG-ERP-006 — Accounting shared platform contract review
+- Verified the concrete HTTP idempotency scope/24-hour TTL and documented why it cannot replace durable accounting source-effect uniqueness.
+- Verified outbox dispatch/retry behavior and documented redelivery risk and consumer idempotency requirement.
+- Verified transaction-bound fiscal-year document numbering, row locking, branch-specific precedence and global fallback.
+- Confirmed FinancialPeriod master model is not itself a posting lock or close/reopen workflow.
+- No application code, schema, migration, API, permission or frontend behavior changed. No tests, CI, migration, concurrency tests, browser UAT or production checks run for this documentation change.
+
+
+### CHG-IDENTITY-005 — Generic authentication failure regression (2026-12-14)
+
+- Added a focused AuthenticationTest proving an unknown email and a wrong password return the same HTTP status and generic validation message, as required by Master ERP Appendix D.3.
+- Existing AuthController already uses the generic message; this change adds regression protection only and does not alter runtime behavior.
+- CI is pending on the new PR head. Session listing/revocation, MFA, security-event audit and employee linkage are not part of this change; related policy gates remain open.
+
+
+### CHG-MD-010 — Preferred supplier concurrency verification (2026-12-14)
+
+- Added an independent-process MariaDB test for concurrent preferred-supplier updates against two supplier links for the same product.
+- The test verifies the existing Product row lock protocol leaves exactly one preferred supplier after both operations complete. Existing sequential behavior tests remain unchanged.
+- No application runtime behavior, schema, migration, endpoint, permission or business rule changed. CI and review are pending.
+
+
+### CHG-ACC-001 - Journal entry and account posting mapping foundation
+- Integrated the COA and Accounting workstream with the current main branch.
+- Added journal entry draft API and balanced-line validation, account posting mapping version/leg APIs, draft mapping templates, COA seed baseline, frontend pages, routes, permissions, migrations and feature tests.
+- Mapping templates are seeded as drafts; activation and accounting policy remain subject to review. Journal posting and integration with purchasing invoices are not implied by this change.
+- Verification on the integration branch: 143 Laravel tests passed, 17 skipped (including database-specific concurrency tests); frontend TypeScript/Vite production build passed with a chunk-size warning. MariaDB concurrency, CI and browser UAT remain separate gates.

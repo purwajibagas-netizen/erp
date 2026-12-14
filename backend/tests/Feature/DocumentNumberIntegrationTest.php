@@ -16,6 +16,7 @@ use App\Models\Supplier;
 use App\Models\SupplierGroup;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -40,6 +41,7 @@ class DocumentNumberIntegrationTest extends TestCase
     private function references(): array
     {
         $branch = Branch::create(['code' => 'JKT', 'name' => 'Jakarta']);
+        $warehouse = Warehouse::create(['branch_id' => $branch->id, 'code' => 'JKT-MAIN', 'name' => 'Jakarta Main']);
         $currency = Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'decimal_places' => 0]);
         $unit = Unit::create(['code' => 'PCS', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0]);
         $category = ProductCategory::create(['code' => 'GENERAL', 'name' => 'General']);
@@ -53,7 +55,7 @@ class DocumentNumberIntegrationTest extends TestCase
         $supplierGroup = SupplierGroup::create(['code' => 'LOCAL', 'name' => 'Local']);
         $supplier = Supplier::create(['code' => 'SUP-1', 'name' => 'Supplier', 'supplier_group_id' => $supplierGroup->id]);
 
-        return compact('branch', 'currency', 'unit', 'product', 'customer', 'supplier');
+        return compact('branch', 'warehouse', 'currency', 'unit', 'product', 'customer', 'supplier');
     }
 
     private function financialYear(): FinancialYear
@@ -98,6 +100,7 @@ class DocumentNumberIntegrationTest extends TestCase
     {
         return [
             'branch_id' => $refs['branch']->id,
+            'warehouse_id' => $refs['warehouse']->id,
             'supplier_id' => $refs['supplier']->id,
             'order_date' => '2026-06-15',
             'expected_date' => '2026-06-20',

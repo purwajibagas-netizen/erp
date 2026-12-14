@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompanyProfile;
+use App\Models\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,6 +36,10 @@ class CompanyProfileController extends Controller
             'timezone' => ['required', 'timezone'],
             'fiscal_year_start_month' => ['nullable', 'integer', 'between:1,12'],
         ]);
+
+        $idr = Currency::query()->where('code', 'IDR')->where('is_active', true)->firstOrFail();
+        abort_if(isset($validated['base_currency_id']) && (int) $validated['base_currency_id'] !== (int) $idr->id, 422, 'Base Currency perusahaan ditetapkan IDR.');
+        $validated['base_currency_id'] = $idr->id;
 
         $profile = CompanyProfile::query()->firstOrNew(['singleton_key' => 1]);
         $profile->fill($validated);
