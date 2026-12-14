@@ -692,3 +692,12 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 - Documented unresolved precedence, wildcard/omitted-dimension semantics, effective-date overlap, version activation/backdating and maker-checker decisions.
 - Status: discussion proposal only. No owner decision on dimensions or precedence is recorded; no schema, mapping data, resolver, API, UI, debit/credit pair or automatic posting is authorized.
 - Verification: documentation-only. No tests, CI, migration, browser UAT or production verification performed.
+
+
+## Accounting Posting Boundary readiness audit — CHG-ERP-013 (2026-12-14)
+
+- Reviewed existing FinancialYear/FinancialPeriod models and controller, DocumentNumberService, IdempotencyMiddleware, OutboxMessage and PublishOutboxMessages on the current main source baseline; reviewed COA Slice A implementation from PR #21/#22 diffs.
+- Confirmed these are useful shared primitives but do not constitute an accounting posting boundary: period close/post shared locking is not evidenced; HTTP idempotency is 24-hour actor/route scoped and does not replace durable source/effect uniqueness; outbox delivery is at-least-once; document numbering checks financial year rather than accounting-period posting eligibility.
+- Defined atomic posting persistence requirements for journal, lines, source/effect identity, mapping provenance, audit and outbox; documented COA mutation/posting concurrency concerns and recommended build order.
+- This is a scoped source audit, not an exhaustive repository-wide proof. No accounting journal, mapping resolver, GL, AP/AR or centralized posting implementation was found in the reviewed source baseline.
+- Status: documentation-only. No schema, API, service, permission, UI, tests, CI, concurrency tests, migration execution or UAT performed. No accounting policy decisions or automatic posting are authorized.
