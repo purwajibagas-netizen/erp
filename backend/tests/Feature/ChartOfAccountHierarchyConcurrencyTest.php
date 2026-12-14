@@ -20,6 +20,7 @@ use Throwable;
  * Intentionally does not use RefreshDatabase: forked workers must see committed
  * fixtures and must establish their own independent PDO connections.
  */
+#[Group('mariadb-concurrency')]
 class ChartOfAccountHierarchyConcurrencyTest extends TestCase
 {
     public function test_opposing_parent_moves_cannot_commit_a_cycle(): void
