@@ -797,3 +797,11 @@ All material repository changes are recorded here. This log does not replace the
 - Added conservative recommendations and decision gates for branch, warehouse, product/inventory class, tax treatment, partner class, currency, effective-date overlap, version activation and maker-checker.
 - Preserved CHG-ERP-011 fail-closed behavior; no account pairs, mapping rows, physical schema, resolver, API, UI or operational posting implementation was added.
 - Verification: documentation-only; no application tests, CI, migration, browser UAT or production verification performed.
+
+
+### CHG-ERP-013 — Accounting Posting Boundary Repository Readiness Audit
+- Audited the existing financial-year/period, document-numbering, HTTP idempotency and transactional outbox components against the future accounting posting requirements.
+- Identified the missing shared period close/post lock protocol, durable source/effect uniqueness, atomic journal/source/audit/outbox transaction contract, and COA target mutation/posting concurrency requirements.
+- Clarified that document numbering, HTTP idempotency and outbox publication are supporting infrastructure, not accounting ledger or posting controls.
+- Recommended a gated sequence from COA verification through period-lock contract, durable journal identity, manual General Journal, and then approved automated mappings.
+- Documentation-only audit; no application code, schema, tests, CI, migration, concurrency verification, UAT or automatic posting added.
