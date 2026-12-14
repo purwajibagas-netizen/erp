@@ -46,4 +46,27 @@ class TaxCalculationServiceTest extends TestCase
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         (new TaxCalculationService())->calculate('100.0000', '11.000000', 'mixed');
     }
+
+    public function test_inclusive_calculation_preserves_gross_total_after_rounding(): void
+    {
+        $result = (new TaxCalculationService())->calculate('10.0001', '11.000000', 'inclusive');
+
+        $this->assertSame('9.0091', $result['taxable_base']);
+        $this->assertSame('0.9910', $result['tax_amount']);
+        $this->assertSame('10.0001', $result['gross_amount']);
+    }
+
+    public function test_one_hundred_percent_rate_is_supported(): void
+    {
+        $result = (new TaxCalculationService())->calculate('10.0000', '100.000000', 'exclusive');
+
+        $this->assertSame('10.0000', $result['tax_amount']);
+        $this->assertSame('20.0000', $result['gross_amount']);
+    }
+
+    public function test_rate_above_one_hundred_percent_is_rejected(): void
+    {
+        $this->expectException(\\InvalidArgumentException::class);
+        DecimalAmount::percentageAmount('10.0000', '100.000001');
+    }
 }
