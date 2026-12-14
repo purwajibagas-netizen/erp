@@ -17,6 +17,8 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<number|null>(null),[form,setForm]=useState<FormState>(blank)
  const [detail,setDetail]=useState<Account|null>(null)
  const formDialogRef=useRef<HTMLDivElement>(null)
+ const detailDialogRef=useRef<HTMLElement>(null)
+ const detailTriggerRef=useRef<HTMLButtonElement|null>(null)
  const loadSequence=useRef(0)
  const parentSequence=useRef(0)
  const editSequence=useRef(0)
@@ -63,11 +65,38 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
   document.addEventListener('keydown',handleKeyDown)
   return ()=>{document.removeEventListener('keydown',handleKeyDown);previousFocus?.focus()}
  },[formOpen,saving])
+ useEffect(()=>{
+  if(!detail)return
+  const dialog=detailDialogRef.current
+  const trigger=detailTriggerRef.current
+  const getFocusable=()=>Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')??[]).filter(element=>element.getAttribute('aria-hidden')!=='true')
+  const focusable=getFocusable()
+  ;(focusable[0]??dialog)?.focus()
+  function handleKeyDown(event:KeyboardEvent){
+   if(event.key==='Escape'){
+    event.preventDefault()
+    detailSequence.current++
+    setDetail(null)
+    return
+   }
+   if(event.key!=='Tab')return
+   const items=getFocusable()
+   if(items.length===0){event.preventDefault();dialog?.focus();return}
+   const first=items[0],last=items[items.length-1]
+   if(event.shiftKey&&(document.activeElement===first||!dialog?.contains(document.activeElement))){event.preventDefault();last.focus()}
+   else if(!event.shiftKey&&(document.activeElement===last||!dialog?.contains(document.activeElement))){event.preventDefault();first.focus()}
+  }
+  document.addEventListener('keydown',handleKeyDown)
+  return ()=>{
+   document.removeEventListener('keydown',handleKeyDown)
+   if(trigger?.isConnected)trigger.focus()
+  }
+ },[detail])
  const loadParents=useCallback(async()=>{if(!canView)return;const request=++parentSequence.current;setParentLoading(true);setParentError('');try{const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');if(request!==parentSequence.current)return;const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);if(request!==parentSequence.current)return;all.push(...((r.data as Account[])??[]))}if(request===parentSequence.current)setParents(all)}catch(e){if(request===parentSequence.current){setParents([]);setParentError(e instanceof Error?e.message:'Gagal memuat daftar akun induk.')}}finally{if(request===parentSequence.current)setParentLoading(false)}},[canView])
 
  function submitSearch(e:FormEvent){e.preventDefault();setPage(1);setSearch(searchText.trim())}
  async function edit(account:Account){const request=++editSequence.current;setError('');try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);if(request!==editSequence.current)return;const a=r.data as Account;setEditing(a.id);setForm({account_code:a.account_code,account_name:a.account_name,parent_id:a.parent_id===null?'':String(a.parent_id),account_type:a.account_type,normal_balance:a.normal_balance,is_control_account:a.is_control_account,is_active:a.is_active});setFormOpen(true);void loadParents()}catch(e){if(request===editSequence.current)setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
- async function showDetail(account:Account){const request=++detailSequence.current;setDetail(null);setError('');try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);if(request===detailSequence.current)setDetail(r.data as Account)}catch(e){if(request===detailSequence.current)setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
+ async function showDetail(account:Account,trigger:HTMLButtonElement){detailTriggerRef.current=trigger;const request=++detailSequence.current;setDetail(null);setError('');try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);if(request===detailSequence.current)setDetail(r.data as Account)}catch(e){if(request===detailSequence.current)setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
  async function save(e:FormEvent){e.preventDefault();if(saving||parentLoading||parentError)return;setSaving(true);setError('');setNotice('')
   const payload={...form,account_code:form.account_code.trim(),account_name:form.account_name.trim(),parent_id:form.parent_id===''?null:Number(form.parent_id)}
   try{await api(editing?'/api/v1/accounting/chart-of-accounts/'+editing:'/api/v1/accounting/chart-of-accounts',{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});setFormOpen(false);setNotice(editing?'Perubahan akun berhasil disimpan.':'Akun berhasil dibuat.');await load();try{await loadParents()}catch(e){setParentError(e instanceof Error?e.message:'Akun tersimpan, tetapi daftar akun induk gagal diperbarui.')}} 
@@ -85,7 +114,7 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
   </form>
   {error&&<div className="form-error" role="alert">{error}</div>}{parentError&&<div className="form-error" role="alert">Daftar akun induk tidak tersedia: {parentError} <button className="secondary-button" type="button" onClick={()=>void loadParents()}>Coba lagi</button></div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   <div className="data-table-wrap" aria-busy={loading}><table className="data-table"><thead><tr><th>Kode akun</th><th>Nama akun</th><th>Induk</th><th>Jenis</th><th>Saldo normal</th><th>Akun kontrol</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-   {rows.map(a=><tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.parent?a.parent.account_code+' — '+a.parent.account_name:'—'}</td><td>{a.account_type}</td><td>{a.normal_balance}</td><td>{a.is_control_account?'Ya':'Tidak'}</td><td>{a.is_active?'Aktif':'Nonaktif'}</td><td><div className="workspace-toolbar-actions"><button className="secondary-button" type="button" onClick={()=>void showDetail(a)}>Detail</button>{canManage&&<button className="secondary-button" type="button" disabled={saving} onClick={()=>void edit(a)}>Ubah</button>}</div></td></tr>)}
+   {rows.map(a=><tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.parent?a.parent.account_code+' — '+a.parent.account_name:'—'}</td><td>{a.account_type}</td><td>{a.normal_balance}</td><td>{a.is_control_account?'Ya':'Tidak'}</td><td>{a.is_active?'Aktif':'Nonaktif'}</td><td><div className="workspace-toolbar-actions"><button className="secondary-button" type="button" onClick={event=>void showDetail(a,event.currentTarget)}>Detail</button>{canManage&&<button className="secondary-button" type="button" disabled={saving} onClick={()=>void edit(a)}>Ubah</button>}</div></td></tr>)}
    {!loading&&rows.length===0&&<tr><td className="empty-table-cell" colSpan={8}>{search||type||active?'Tidak ada akun yang sesuai dengan filter.':'Belum ada akun COA.'}</td></tr>}
   </tbody></table></div>{loading&&<p className="loading-note" role="status">Memuat daftar akun...</p>}
   <div className="pagination"><span>{pagination.total===0?'0 akun':`Menampilkan ${(pagination.current_page-1)*perPage+1}–${Math.min(pagination.current_page*perPage,pagination.total)} dari ${pagination.total} akun`}</span><div className="workspace-toolbar-actions"><label>Baris per halaman<select aria-label="Baris per halaman" value={perPage} disabled={loading} onChange={e=>{setPerPage(Number(e.target.value));setPage(1)}}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><button type="button" disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>Sebelumnya</button><span>Halaman {pagination.current_page} dari {pagination.last_page}</span><button type="button" disabled={loading||page>=pagination.last_page} onClick={()=>setPage(v=>v+1)}>Berikutnya</button></div></div>
@@ -99,6 +128,6 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
    <label className="remember-option"><input type="checkbox" checked={form.is_active} onChange={e=>setForm(v=>({...v,is_active:e.target.checked}))}/> Aktif</label>
    <div className="data-form-actions"><button className="primary-button" disabled={saving||parentLoading||!!parentError}>{saving?'Menyimpan...':parentLoading?'Memuat akun induk...':parentError?'Akun induk belum tersedia':'Simpan akun'}</button><button className="secondary-button" type="button" disabled={saving} onClick={()=>{editSequence.current++;setFormOpen(false)}}>Batal</button></div>
   </form></div>}
-  {detail&&<div className="simple-modal-form"><section className="data-form" role="dialog" aria-modal="true" aria-labelledby="coa-detail-title"><div className="data-form-heading"><h3 id="coa-detail-title">Detail akun</h3><button className="modal-close" type="button" aria-label="Tutup detail" onClick={()=>{detailSequence.current++;setDetail(null)}}>×</button></div><p><strong>{detail.account_code}</strong> — {detail.account_name}</p><p>Induk: {detail.parent?detail.parent.account_code+' — '+detail.parent.account_name:'Akun root'}</p><p>Jenis: {detail.account_type} · Saldo normal: {detail.normal_balance}</p><p>Akun kontrol: {detail.is_control_account?'Ya':'Tidak'} · Status: {detail.is_active?'Aktif':'Nonaktif'}</p><p>Jumlah akun turunan langsung: {detail.children?.length??0}</p></section></div>}
+  {detail&&<div className="simple-modal-form"><section ref={detailDialogRef} className="data-form" role="dialog" aria-modal="true" aria-labelledby="coa-detail-title" tabIndex={-1}><div className="data-form-heading"><h3 id="coa-detail-title">Detail akun</h3><button className="modal-close" type="button" aria-label="Tutup detail" onClick={()=>{detailSequence.current++;setDetail(null)}}>×</button></div><p><strong>{detail.account_code}</strong> — {detail.account_name}</p><p>Induk: {detail.parent?detail.parent.account_code+' — '+detail.parent.account_name:'Akun root'}</p><p>Jenis: {detail.account_type} · Saldo normal: {detail.normal_balance}</p><p>Akun kontrol: {detail.is_control_account?'Ya':'Tidak'} · Status: {detail.is_active?'Aktif':'Nonaktif'}</p><p>Jumlah akun turunan langsung: {detail.children?.length??0}</p></section></div>}
  </section>
 }
