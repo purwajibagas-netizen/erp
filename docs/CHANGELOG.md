@@ -1,3 +1,11 @@
+## 2026-12-14
+
+### CHG-CORE-ORG-005 — Correct FinancialDateRangeService PHP namespace syntax
+- Corrected doubled namespace/import separators in `backend/app/Services/FinancialDateRangeService.php` that prevented PHP from parsing the service in CI.
+- Kept the change syntax-only: no Financial Year/Period business rules, schema, API contract, or test assertions changed.
+- Root cause confirmed from CI run `49250679310`; the failing test call site was `OrganizationApiTest.php:168`, while the ParseError originated in the service file.
+- Verification: correction committed on `test/accounting-coa-mutation-serialization-complete`; post-fix CI and MariaDB concurrency verification are pending.
+
 # Changelog — ERP Single Company
 
 ## 2026-12-14
