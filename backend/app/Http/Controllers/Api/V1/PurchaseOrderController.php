@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\Unit;
+use App\Models\Warehouse;
 use App\Models\OutboxMessage;
 use App\Services\DocumentNumberService;
 use App\Support\DecimalAmount;
@@ -25,7 +26,7 @@ class PurchaseOrderController extends Controller
     public function purchaseOrders(Request $request): JsonResponse
     {
         Gate::authorize('purchasing.orders.view');
-        $query = PurchaseOrder::query()->with(['supplier:id,code,name', 'branch:id,code,name', 'currency:id,code', 'items.product:id,code,name,tracking_type', 'items.product.batchConfig', 'items.unit:id,code,name']);
+        $query = PurchaseOrder::query()->with(['supplier:id,code,name', 'branch:id,code,name', 'warehouse:id,code,name,branch_id', 'currency:id,code', 'items.product:id,code,name,tracking_type', 'items.product.batchConfig', 'items.variant:id,sku,variant_name', 'items.unit:id,code,name']);
         if (!$request->user()->isSuperAdmin()) {
             $ids = $request->user()->branchAccess()->select('branches.id')->pluck('branches.id');
             $query->whereIn('branch_id', $ids);
@@ -41,9 +42,10 @@ class PurchaseOrderController extends Controller
             'purchase_order' => $purchaseOrder->load([
                 'supplier:id,code,name',
                 'branch:id,code,name',
+                'warehouse:id,code,name,branch_id',
                 'currency:id,code',
                 'items.product:id,code,name,tracking_type', 'items.product.batchConfig',
-                'items.unit:id,code,name',
+                'items.variant:id,sku,variant_name', 'items.unit:id,code,name',
             ]),
         ]);
     }
@@ -53,6 +55,7 @@ class PurchaseOrderController extends Controller
         $data = $request->validate([
             'document_no' => ['sometimes','nullable','string','max:60','unique:purchase_orders,document_no'],
             'branch_id' => ['required','integer','exists:branches,id'],
+            'warehouse_id' => ['required','integer','exists:warehouses,id'],
             'supplier_id' => ['required','integer','exists:suppliers,id'],
             'order_date' => ['required','date'],
             'expected_date' => ['required','date','after_or_equal:order_date'],
@@ -60,6 +63,7 @@ class PurchaseOrderController extends Controller
             'exchange_rate' => ['sometimes','numeric','gt:0','decimal:0,8'],
             'items' => ['required','array','min:1','max:500'],
             'items.*.product_id' => ['required','integer','exists:products,id'],
+            'items.*.variant_id' => ['sometimes','nullable','integer','exists:product_variants,id'],
             'items.*.qty_ordered' => ['required','string','numeric','gt:0','decimal:0,6'],
             'items.*.unit_id' => ['required','integer','exists:units,id'],
             'items.*.unit_price' => ['required','string','numeric','min:0','decimal:0,4'],
@@ -68,6 +72,8 @@ class PurchaseOrderController extends Controller
         abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
         $order = DB::transaction(function () use ($data, $request): PurchaseOrder {
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
+            $warehouse = Warehouse::query()->whereKey($data['warehouse_id'])->where('branch_id', $branch->id)->where('is_active', true)->firstOrFail();
+            abort_unless($request->user()->canAccessWarehouse((int) $warehouse->id), 403);
             $supplier = \App\Models\Supplier::query()->findOrFail($data['supplier_id']);
             abort_if(!$branch->is_active || !$supplier->is_active, 422, 'Cabang dan supplier harus aktif.');
             $lines = $this->validatedLines($data['items']);
@@ -77,7 +83,7 @@ class PurchaseOrderController extends Controller
             }
             $header = PurchaseOrder::query()->create([
                 'document_no' => ($data['document_no'] ?? null) ?: $this->allocateDocumentNumber($branch->id, $data['order_date']),
-                'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+                'branch_id' => $branch->id, 'warehouse_id' => $warehouse->id, 'supplier_id' => $supplier->id,
                 'order_date' => $data['order_date'], 'expected_date' => $data['expected_date'],
                 'currency_id' => $data['currency_id'], 'exchange_rate' => $data['exchange_rate'] ?? 1,
                 'status' => 'draft', 'subtotal' => $subtotal, 'tax_total' => 0,
@@ -100,7 +106,7 @@ class PurchaseOrderController extends Controller
                 'occurred_at' => now(),
                 'available_at' => now(),
             ]);
-            return $header->load(['items.product:id,code,name,tracking_type', 'items.product.batchConfig','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
+            return $header->load(['items.product:id,code,name,tracking_type', 'items.product.batchConfig','items.variant:id,sku,variant_name','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','warehouse:id,code,name,branch_id','currency:id,code']);
         }, 3);
         return $this->success(['purchase_order' => $order], 201);
     }
@@ -112,6 +118,7 @@ class PurchaseOrderController extends Controller
 
         $data = $request->validate([
             'branch_id' => ['required','integer','exists:branches,id'],
+            'warehouse_id' => ['required','integer','exists:warehouses,id'],
             'supplier_id' => ['required','integer','exists:suppliers,id'],
             'order_date' => ['required','date'],
             'expected_date' => ['required','date','after_or_equal:order_date'],
@@ -119,6 +126,7 @@ class PurchaseOrderController extends Controller
             'exchange_rate' => ['sometimes','numeric','gt:0','decimal:0,8'],
             'items' => ['required','array','min:1','max:500'],
             'items.*.product_id' => ['required','integer','exists:products,id'],
+            'items.*.variant_id' => ['sometimes','nullable','integer','exists:product_variants,id'],
             'items.*.qty_ordered' => ['required','string','numeric','gt:0','decimal:0,6'],
             'items.*.unit_id' => ['required','integer','exists:units,id'],
             'items.*.unit_price' => ['required','string','numeric','min:0','decimal:0,4'],
@@ -130,6 +138,8 @@ class PurchaseOrderController extends Controller
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
             abort_unless($order->status === 'draft', 409, 'Hanya Purchase Order berstatus draft yang dapat diubah.');
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
+            $warehouse = Warehouse::query()->whereKey($data['warehouse_id'])->where('branch_id', $branch->id)->where('is_active', true)->firstOrFail();
+            abort_unless($request->user()->canAccessWarehouse((int) $warehouse->id), 403);
             $supplier = \App\Models\Supplier::query()->findOrFail($data['supplier_id']);
             abort_if(!$branch->is_active || !$supplier->is_active, 422, 'Cabang dan supplier harus aktif.');
 
@@ -141,6 +151,7 @@ class PurchaseOrderController extends Controller
 
             $order->update([
                 'branch_id' => $branch->id,
+                'warehouse_id' => $warehouse->id,
                 'supplier_id' => $supplier->id,
                 'order_date' => $data['order_date'],
                 'expected_date' => $data['expected_date'],
@@ -169,7 +180,7 @@ class PurchaseOrderController extends Controller
                 'available_at' => now(),
             ]);
 
-            return $order->load(['items.product:id,code,name,tracking_type', 'items.product.batchConfig','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','currency:id,code']);
+            return $order->load(['items.product:id,code,name,tracking_type', 'items.product.batchConfig','items.variant:id,sku,variant_name','items.unit:id,code,name','supplier:id,code,name','branch:id,code,name','warehouse:id,code,name,branch_id','currency:id,code']);
         }, 3);
 
         return $this->success(['purchase_order' => $order]);
@@ -205,15 +216,16 @@ class PurchaseOrderController extends Controller
             abort_if(!$product->is_purchasable, 422, 'Produk tidak diizinkan untuk transaksi ini.');
             $unit = Unit::query()->findOrFail($item['unit_id']);
             abort_if(!$unit->is_active || $unit->unit_type !== $product->baseUnit->unit_type, 422, 'Satuan item harus aktif dan memiliki jenis yang sama dengan satuan dasar produk.');
-            if (false && !empty($item['variant_id'])) {
-                $variant = \App\Models\ProductVariant::query()->findOrFail($item['variant_id']);
-                abort_if($variant->product_id !== $product->id || !$variant->is_active, 422, 'Varian tidak sesuai dengan produk.');
+            $variantId = $item['variant_id'] ?? null;
+            if ($variantId !== null) {
+                $variant = \App\Models\ProductVariant::query()->findOrFail($variantId);
+                abort_if((int) $variant->product_id !== (int) $product->id || ! $variant->is_active, 422, 'Varian tidak aktif atau tidak sesuai dengan produk.');
             }
             $discount = (string) ($item['discount_rate'] ?? '0');
             $total = DecimalAmount::lineTotal($item['qty_ordered'], $item['unit_price'], $discount);
             $lines[] = [
                 'product_id' => $product->id,
-                'variant_id' => null,
+                'variant_id' => $variantId,
                 'qty_ordered' => $item['qty_ordered'],
                 'unit_id' => $unit->id,
                 'unit_price' => $item['unit_price'],

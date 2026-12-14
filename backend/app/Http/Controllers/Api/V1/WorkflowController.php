@@ -161,7 +161,7 @@ class WorkflowController extends Controller
         ]);
 
         abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
-        if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true) && empty($data['document_hash'])) {
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'purchase_request'], true) && empty($data['document_hash'])) {
             throw ValidationException::withMessages(['document_hash' => 'document_hash wajib untuk dokumen yang belum memiliki source adapter.']);
         }
 
@@ -171,7 +171,8 @@ class WorkflowController extends Controller
             if ($source) {
                 abort_unless((int) $source->branch_id === (int) $data['branch_id'], 422, 'Branch dokumen tidak cocok dengan permintaan approval.');
                 abort_unless((int) $source->currency_id === (int) $data['currency_id'], 422, 'Mata uang dokumen tidak cocok dengan permintaan approval.');
-                abort_unless(DecimalAmount::compareAmounts($source->grand_total, $data['amount']) === 0, 422, 'Nominal dokumen tidak cocok dengan permintaan approval.');
+                $sourceAmount = $source instanceof PurchaseRequest ? $source->estimated_total : $source->grand_total;
+                abort_unless(DecimalAmount::compareAmounts($sourceAmount, $data['amount']) === 0, 422, 'Nominal dokumen tidak cocok dengan permintaan approval.');
             }
             $definition = WorkflowDefinition::query()
                 ->where('document_type', $data['document_type'])
@@ -452,23 +453,25 @@ class WorkflowController extends Controller
         }
     }
 
-    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|null
+    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|PurchaseRequest|null
     {
-        if (! in_array($data['document_type'], ['sales_order', 'purchase_order'], true)) {
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'purchase_request'], true)) {
             return null;
         }
 
         abort_unless(ctype_digit((string) $data['document_id']), 404, 'Dokumen sumber tidak ditemukan.');
-        $source = $data['document_type'] === 'sales_order'
-            ? SalesOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id'])
-            : PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']);
+        $source = match ($data['document_type']) {
+            'sales_order' => SalesOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
+            'purchase_order' => PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
+            default => PurchaseRequest::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
+        };
 
         abort_unless(in_array($source->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Status dokumen tidak mengizinkan pengajuan approval.');
         $source->setRelation('items', $source->items()->lockForUpdate()->get());
         return $source;
     }
 
-    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|null
+    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|PurchaseRequest|null
     {
         if ($approval->document_type === 'sales_order') {
             $source = SalesOrder::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
@@ -480,11 +483,37 @@ class WorkflowController extends Controller
             $source->setRelation('items', $source->items()->lockForUpdate()->get());
             return $source;
         }
+        if ($approval->document_type === 'purchase_request') {
+            $source = PurchaseRequest::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
+            $source->setRelation('items', $source->items()->lockForUpdate()->get());
+            return $source;
+        }
         return null;
     }
 
-    private function orderSourceHash(SalesOrder|PurchaseOrder $order): string
+    private function orderSourceHash(SalesOrder|PurchaseOrder|PurchaseRequest $order): string
     {
+        if ($order instanceof PurchaseRequest) {
+            $snapshot = [
+                'document_type' => 'purchase_request',
+                'id' => (int) $order->id,
+                'document_no' => $order->document_no,
+                'branch_id' => (int) $order->branch_id,
+                'warehouse_id' => (int) $order->warehouse_id,
+                'currency_id' => (int) $order->currency_id,
+                'estimated_total' => (string) $order->getRawOriginal('estimated_total'),
+                'request_date' => $order->request_date?->format('Y-m-d'),
+                'required_date' => $order->required_date?->format('Y-m-d'),
+                'items' => $order->items->map(fn ($item): array => [
+                    'line_no' => (int) $item->line_no,
+                    'product_id' => (int) $item->product_id,
+                    'qty' => (string) $item->getRawOriginal('qty'),
+                    'unit_id' => (int) $item->unit_id,
+                    'estimated_price' => (string) $item->getRawOriginal('estimated_price'),
+                ])->values()->all(),
+            ];
+            return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
+        }
         $isSales = $order instanceof SalesOrder;
         $snapshot = [
             'document_type' => $isSales ? 'sales_order' : 'purchase_order',
@@ -514,14 +543,14 @@ class WorkflowController extends Controller
         return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
-    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|null $source, string $status): void
+    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|PurchaseRequest|null $source, string $status): void
     {
         if (! $source) {
             return;
         }
 
         $source->status = $status;
-        if ($status === 'approved') {
+        if ($status === 'approved' && ! ($source instanceof PurchaseRequest)) {
             $source->approved_at = now();
         }
         $source->save();

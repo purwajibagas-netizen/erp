@@ -71,6 +71,7 @@ class AuthController extends Controller
                 fn ($role) => $role->permissions->pluck('code')
             )->unique()->values(),
             'branch_ids' => $user->branchAccess->modelKeys(),
+            'default_branch_id' => $user->branchAccess->firstWhere('pivot.is_default', true)?->id,
             'warehouse_ids' => $user->warehouseAccess->modelKeys(),
             'is_super_admin' => $user->isSuperAdmin(),
         ];

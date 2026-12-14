@@ -14,6 +14,10 @@ use App\Http\Controllers\Api\V1\MasterDataController;
 use App\Http\Controllers\Api\V1\CommercialMasterDataController;
 use App\Http\Controllers\Api\V1\SalesOrderController;
 use App\Http\Controllers\Api\V1\PurchaseOrderController;
+use App\Http\Controllers\Api\V1\PurchaseRequestController;
+use App\Http\Controllers\Api\V1\RfqController;
+use App\Http\Controllers\Api\V1\SupplierQuotationController;
+use App\Http\Controllers\Api\V1\QuotationComparisonController;
 use App\Http\Controllers\Api\V1\WorkflowController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\InventoryController;
@@ -21,6 +25,7 @@ use App\Http\Controllers\Api\V1\InventoryTrackingController;
 use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
+use App\Http\Controllers\Api\V1\PurchaseInvoiceController;
 use App\Http\Controllers\Api\V1\StockTransferController;
 use Illuminate\Support\Facades\Route;
 
@@ -119,7 +124,28 @@ Route::middleware('auth:sanctum')->prefix('sales')->name('api.sales.')->group(fu
 });
 
 Route::middleware('auth:sanctum')->prefix('purchasing')->name('api.purchasing.')->group(function (): void {
+    Route::get('/purchase-requests', [PurchaseRequestController::class, 'index'])->name('purchase-requests.index');
+    Route::post('/purchase-requests', [PurchaseRequestController::class, 'store'])->middleware('idempotency')->name('purchase-requests.store');
+    Route::get('/purchase-requests/{purchaseRequest}', [PurchaseRequestController::class, 'show'])->whereNumber('purchaseRequest')->name('purchase-requests.show');
+    Route::put('/purchase-requests/{purchaseRequest}', [PurchaseRequestController::class, 'update'])->whereNumber('purchaseRequest')->middleware('idempotency')->name('purchase-requests.update');
+    Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
+    Route::post('/rfqs', [RfqController::class, 'store'])->middleware('idempotency')->name('rfqs.store');
+    Route::get('/rfqs/{rfq}', [RfqController::class, 'show'])->whereNumber('rfq')->name('rfqs.show');
+    Route::post('/rfqs/{rfq}/issue', [RfqController::class, 'issue'])->whereNumber('rfq')->middleware('idempotency')->name('rfqs.issue');
+    Route::get('/quotations', [SupplierQuotationController::class, 'index'])->name('quotations.index');
+    Route::post('/quotations', [SupplierQuotationController::class, 'store'])->middleware('idempotency')->name('quotations.store');
+    Route::get('/quotations/{supplierQuotation}', [SupplierQuotationController::class, 'show'])->whereNumber('supplierQuotation')->name('quotations.show');
+    Route::post('/quotations/{supplierQuotation}/submit', [SupplierQuotationController::class, 'submit'])->whereNumber('supplierQuotation')->middleware('idempotency')->name('quotations.submit');
+    Route::get('/quotation-comparisons', [QuotationComparisonController::class, 'index'])->name('quotation-comparisons.index');
+    Route::post('/quotation-comparisons', [QuotationComparisonController::class, 'store'])->middleware('idempotency')->name('quotation-comparisons.store');
+    Route::get('/quotation-comparisons/{comparison}', [QuotationComparisonController::class, 'show'])->whereNumber('comparison')->name('quotation-comparisons.show');
+    Route::post('/quotation-comparisons/{comparison}/award', [QuotationComparisonController::class, 'award'])->whereNumber('comparison')->middleware('idempotency')->name('quotation-comparisons.award');
+    Route::post('/quotation-comparisons/{comparison}/create-purchase-orders', [QuotationComparisonController::class, 'createPurchaseOrders'])->whereNumber('comparison')->middleware('idempotency')->name('quotation-comparisons.create-purchase-orders');
     Route::get('/goods-receipts', [GoodsReceiptController::class, 'index'])->name('goods-receipts.index');
+    Route::get('/purchase-invoices', [PurchaseInvoiceController::class, 'index'])->name('purchase-invoices.index');
+    Route::post('/purchase-invoices', [PurchaseInvoiceController::class, 'store'])->middleware('idempotency')->name('purchase-invoices.store');
+    Route::get('/purchase-invoices/{purchaseInvoice}', [PurchaseInvoiceController::class, 'show'])->whereNumber('purchaseInvoice')->name('purchase-invoices.show');
+    Route::post('/purchase-invoices/{purchaseInvoice}/match', [PurchaseInvoiceController::class, 'match'])->whereNumber('purchaseInvoice')->middleware('idempotency')->name('purchase-invoices.match');
     Route::post('/goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('idempotency')->name('goods-receipts.store');
     Route::get('/orders', [PurchaseOrderController::class, 'purchaseOrders']);
     Route::get('/orders/{purchaseOrder}', [PurchaseOrderController::class, 'showPurchaseOrder'])->whereNumber('purchaseOrder');

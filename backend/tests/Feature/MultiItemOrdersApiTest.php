@@ -14,6 +14,7 @@ use App\Models\Supplier;
 use App\Models\SupplierGroup;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Support\DecimalAmount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -37,6 +38,7 @@ class MultiItemOrdersApiTest extends TestCase
     private function references(): array
     {
         $branch = Branch::create(['code'=>'JKT','name'=>'Jakarta']);
+        $warehouse = Warehouse::create(['branch_id' => $branch->id, 'code' => 'JKT-MAIN', 'name' => 'Jakarta Main']);
         $currency = Currency::create(['code'=>'IDR','name'=>'Rupiah','decimal_places'=>0]);
         $unit = Unit::create(['code'=>'PCS','name'=>'Pieces','unit_type'=>'quantity','decimal_places'=>0]);
         $category = ProductCategory::create(['code'=>'GENERAL','name'=>'General']);
@@ -52,7 +54,7 @@ class MultiItemOrdersApiTest extends TestCase
         $customer = Customer::create(['code'=>'CUST-1','name'=>'Customer','customer_group_id'=>$customerGroup->id]);
         $supplierGroup = SupplierGroup::create(['code'=>'LOCAL','name'=>'Local']);
         $supplier = Supplier::create(['code'=>'SUP-1','name'=>'Supplier','supplier_group_id'=>$supplierGroup->id]);
-        return compact('branch','currency','unit','products','customer','supplier');
+        return compact('branch','warehouse','currency','unit','products','customer','supplier');
     }
 
     public function test_sales_order_persists_multiple_items_atomically(): void
@@ -79,7 +81,7 @@ class MultiItemOrdersApiTest extends TestCase
         $user = $this->actor(['purchasing.orders.manage']);
         $user->branchAccess()->attach($refs['branch']);
         $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'purchase-order-request-0001')->postJson('/api/v1/purchasing/orders', [
-            'branch_id'=>$refs['branch']->id,'supplier_id'=>$refs['supplier']->id,
+            'branch_id'=>$refs['branch']->id,'warehouse_id'=>$refs['warehouse']->id,'supplier_id'=>$refs['supplier']->id,
             'order_date'=>'2026-12-11','expected_date'=>'2026-12-15','currency_id'=>$refs['currency']->id,
             'items'=>[
                 ['product_id'=>$refs['products'][0]->id,'qty_ordered'=>'2','unit_id'=>$refs['unit']->id,'unit_price'=>'100'],
@@ -87,6 +89,7 @@ class MultiItemOrdersApiTest extends TestCase
             ],
         ])->assertCreated()->assertJsonCount(2,'data.purchase_order.items')->assertJsonPath('data.purchase_order.subtotal','350.0000');
         $this->assertDatabaseCount('purchase_orders',1);
+        $this->assertDatabaseHas('purchase_orders', ['warehouse_id' => $refs['warehouse']->id]);
         $this->assertDatabaseCount('purchase_order_items',2);
         $this->assertDatabaseHas('outbox_messages', ['event_type' => 'PurchaseOrderDraftCreated', 'aggregate_type' => 'purchase_order']);
     }
@@ -192,6 +195,7 @@ class MultiItemOrdersApiTest extends TestCase
             ->withHeader('Idempotency-Key', 'purchase-draft-update-create')
             ->postJson('/api/v1/purchasing/orders', [
                 'branch_id' => $refs['branch']->id,
+                'warehouse_id' => $refs['warehouse']->id,
                 'supplier_id' => $refs['supplier']->id,
                 'order_date' => '2026-12-11',
                 'expected_date' => '2026-12-15',
@@ -209,6 +213,7 @@ class MultiItemOrdersApiTest extends TestCase
         $this->withHeader('Idempotency-Key', 'purchase-draft-update-0001')
             ->putJson('/api/v1/purchasing/orders/'.$orderId, [
                 'branch_id' => $refs['branch']->id,
+                'warehouse_id' => $refs['warehouse']->id,
                 'supplier_id' => $refs['supplier']->id,
                 'order_date' => '2026-12-12',
                 'expected_date' => '2026-12-16',
@@ -380,6 +385,7 @@ class MultiItemOrdersApiTest extends TestCase
             ->withHeader('Idempotency-Key', 'purchase-order-approval-create')
             ->postJson('/api/v1/purchasing/orders', [
                 'branch_id' => $refs['branch']->id,
+                'warehouse_id' => $refs['warehouse']->id,
                 'supplier_id' => $refs['supplier']->id,
                 'order_date' => '2026-12-11',
                 'expected_date' => '2026-12-15',
