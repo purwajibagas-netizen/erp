@@ -22,7 +22,7 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
         $this->requireMariaDbWorkers();
 
         $year = FinancialYear::query()->create([
-            'name' => 'FY-DOCNUM-CONCURRENCY',
+            'name' => 'FY2026',
             'start_date' => '2026-01-01',
             'end_date' => '2026-12-31',
             'status' => 'open',
@@ -80,7 +80,7 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
         $this->requireMariaDbWorkers();
 
         $year = FinancialYear::query()->create([
-            'name' => 'FY-DOCNUM-ROLLBACK',
+            'name' => 'FY2026',
             'start_date' => '2026-01-01',
             'end_date' => '2026-12-31',
             'status' => 'open',
