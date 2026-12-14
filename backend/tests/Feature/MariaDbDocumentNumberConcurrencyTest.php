@@ -228,6 +228,13 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
 
                 $outcome = 'created';
             } catch (\Illuminate\Database\QueryException $exception) {
+                $sqlState = $exception->errorInfo[0] ?? null;
+                $vendorCode = (int) ($exception->errorInfo[1] ?? 0);
+
+                if ($sqlState !== '23000' || $vendorCode !== 1062) {
+                    throw $exception;
+                }
+
                 $outcome = 'duplicate';
             } catch (Throwable $exception) {
                 fwrite($childSocket, json_encode([
