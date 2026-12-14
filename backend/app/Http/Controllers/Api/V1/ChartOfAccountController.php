@@ -32,8 +32,8 @@ class ChartOfAccountController extends Controller
             ->withCount('children')
             ->orderBy('account_code');
 
-        if (! empty($filters['search'])) {
-            $search = trim($filters['search']);
+        $search = trim($filters['search'] ?? '');
+        if ($search !== '') {
             $query->where(function ($builder) use ($search): void {
                 $builder->where('account_code', 'like', "%{$search}%")
                     ->orWhere('account_name', 'like', "%{$search}%");
