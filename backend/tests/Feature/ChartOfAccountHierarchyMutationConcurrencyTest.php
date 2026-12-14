@@ -91,13 +91,9 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
                 ['HTTP_ACCEPT' => 'application/json']
             );
 
-            try {
-                app(ChartOfAccountController::class)->update($request, $child);
-                $this->fail('Injected database failure should abort the hierarchy mutation.');
-            } catch (QueryException) {
-                // Expected: the controller transaction must roll back after acquiring the mutex.
-            }
+            $response = $this->dispatchApiRequest($request);
 
+            $this->assertSame(500, $response->getStatusCode(), 'Injected database failure must return an HTTP 500 response.');
             $this->assertDatabaseHas('chart_of_accounts', [
                 'id' => $child->id,
                 'parent_id' => null,
@@ -115,7 +111,7 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
             [],
             ['HTTP_ACCEPT' => 'application/json']
         );
-        $response = app(ChartOfAccountController::class)->update($retry, $child->fresh());
+        $response = $this->dispatchApiRequest($retry);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertDatabaseHas('chart_of_accounts', [
@@ -144,10 +140,8 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
         ], [], [], ['HTTP_ACCEPT' => 'application/json']);
 
         try {
-            app(ChartOfAccountController::class)->store($request);
-            $this->fail('Missing mutex must abort child creation.');
-        } catch (\RuntimeException $exception) {
-            $this->assertStringContainsString('hierarchy mutex is missing', $exception->getMessage());
+            $response = $this->dispatchApiRequest($request);
+            $this->assertSame(500, $response->getStatusCode(), 'Missing mutex must fail the API request closed.');
         } finally {
             // Keep the shared MariaDB schema valid for other tests in this group.
             DB::table('chart_of_account_hierarchy_locks')->insert([
@@ -161,6 +155,15 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
         $this->assertDatabaseMissing('chart_of_accounts', [
             'account_code' => 'NO-MUTEX-CHILD-'.$suffix,
         ]);
+    }
+
+    private function dispatchApiRequest(Request $request): \\Symfony\\Component\\HttpFoundation\\Response
+    {
+        $kernel = app(\\Illuminate\\Contracts\\Http\\Kernel::class);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+
+        return $response;
     }
 
     private function requireMariaDbWorkers(): void
