@@ -1,5 +1,11 @@
 ## 2026-12-14
 
+### CHG-ERP-023 — COA Detail dialog keyboard and focus management
+- Added initial focus to the Detail dialog, Tab/Shift+Tab focus cycling, Escape dismissal, and focus restoration to the invoking Detail button.
+- Preserved the existing Add/Edit dialog behavior and did not change backend/API contracts, permissions, COA hierarchy rules, database schema, or accounting behavior.
+- The frontend package has no dedicated component/browser test script in its current package configuration. Automated keyboard regression coverage and browser/screen-reader UAT remain pending; do not infer accessibility acceptance from source changes alone.
+- Baseline CI run `49258245667` passed on pre-change head `7da6e7682226bdc650b360e3428813eb60df2c96a17ebfe7a8a49f0529129aef`. Post-change CI is pending.
+
 ### CHG-CORE-ORG-005 — Correct FinancialDateRangeService PHP namespace syntax
 - Corrected doubled namespace/import separators in `backend/app/Services/FinancialDateRangeService.php` that prevented PHP from parsing the service in CI.
 - Kept the change syntax-only: no Financial Year/Period business rules, schema, API contract, or test assertions changed.
