@@ -701,3 +701,12 @@ This is the first application-code slice only. It does not implement journal ent
 - Added an independent-process test for opposing parent moves. Workers synchronize at a socket barrier, discard inherited PDO state, reconnect independently, and invoke the existing `ChartOfAccountController::update` transaction/mutex path.
 - Expected result: exactly one request returns 200, the opposing cycle-forming request returns 422, and the committed graph contains exactly one parent edge.
 - The test is authored but not yet verified by CI on this branch. It does not cover child-create versus move, rollback injection, missing mutex, migration rollback, middleware/route binding, or browser UAT. No production application code or schema changed.
+
+
+## Finance & Accounting — COA frontend workspace follow-up (2026-12-14)
+
+- PR #32 adds the API-backed Chart of Accounts workspace under `frontend/src/features/accounting/`, with list/search/filter/server pagination, detail, create and update. It reuses the authenticated user from `App.tsx`; UI controls are gated by `accounting.coa.view` and `accounting.coa.manage`, while backend authorization remains authoritative.
+- Parent-account choices load on demand from the existing paginated COA list API. Edit choices exclude the current account and descendants known to the loaded parent graph; backend cycle validation remains authoritative. No delete control is exposed because no delete API exists.
+- A stale-request lifecycle issue was corrected: list filter/page changes no longer trigger unmount invalidation for detail/edit/parent requests; invalidation now occurs on component unmount.
+- Verification on exact PR #32 head `402b7cd38427c33d4a2c7ceaf4d97504036bda4f185c8d6fa41d1088fbc41501`: CI run `49239299509` passed Laravel tests, MariaDB 10.11 tests including isolated COA hierarchy concurrency and mutex migration rollback/reapply, and React lint/production build.
+- Acceptance remains open: independent code review, browser UAT, responsive/accessibility checks, and permission-combination verification. PR #32 is stacked on PR #31 and must not be merged independently. The COA foundation gate is not considered accepted by CI alone; General Journal remains blocked.
