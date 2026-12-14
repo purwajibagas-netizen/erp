@@ -1,5 +1,11 @@
 ## 2026-12-14
 
+### CHG-DOC-002 — Enforce pull request changelog policy
+- Added a GitHub Actions policy check that requires every pull request with file changes to update `docs/CHANGELOG.md` and add at least one new Change ID not present on the target branch.
+- Added validation for duplicate newly introduced Change IDs, empty change descriptions, and Git conflict markers in the changelog.
+- Updated mandatory engineering rules and added a pull request template with change-control and verification checklists.
+- Verification: validator behavior and workflow execution are pending the pull request CI run; no application code, database schema, API contract, permissions, or business rules changed.
+
 ### CHG-ERP-023 — COA Detail dialog keyboard and focus management
 - Added initial focus to the Detail dialog, Tab/Shift+Tab focus cycling, Escape dismissal, and focus restoration to the invoking Detail button.
 - Preserved the existing Add/Edit dialog behavior and did not change backend/API contracts, permissions, COA hierarchy rules, database schema, or accounting behavior.
