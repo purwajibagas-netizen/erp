@@ -802,4 +802,4 @@ All material repository changes are recorded here. This log does not replace the
 
 ### CHG-ERP-012 verification note
 - Reaffirmed the distinction between ordinary CI coverage and true hierarchy concurrency acceptance. Independent MariaDB 10.11 connections are still required for opposing re-parent races, child-create versus parent-move, and rollback/retry behavior.
-- The current PR head must pass the repository workflow before ordinary CI coverage can be recorded; this does not certify concurrency safety.
+- CI run `49190520934` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks on PR #28 head `4244e6b2`. This does not certify concurrency safety.
