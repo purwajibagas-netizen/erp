@@ -30,7 +30,9 @@ Do not infer implementation from menu presence, route presence, filenames, place
 
 - Keep `docs/SOURCE_DOCUMENT_REGISTER.md` current when governing source files, versions, approval status or repository availability change.
 - Do not assume conversation-uploaded Word files are present in a fresh repository checkout. Record source-file availability explicitly.
-- Every new change must have a unique Change ID. Never reuse an existing ID for a different change record; check `docs/CHANGELOG.md` before allocating one.
+- Every pull request must add a new, unique Change ID to `docs/CHANGELOG.md`; never reuse an existing ID for a different change record. Check the target branch's changelog before allocating an ID.
+- Each changelog record must state the change scope and implementation, plus verification evidence and any pending acceptance/test gates. Do not record planned work as completed work.
+- The `Changelog Policy` GitHub Actions check is mandatory for every pull request. A PR must update `docs/CHANGELOG.md`, add at least one new unique `CHG-*` entry with a non-empty bullet description, and contain no Git conflict markers. Resolve failures before requesting merge.
 - Distinguish source code written, tests authored, tests executed, tests passed, CI passed on a specific commit, and business acceptance. These are separate evidence states.
 
 ## 4. End-to-end implementation is mandatory
@@ -115,6 +117,7 @@ Do not broaden scope blindly: use dependency mapping and evidence to cover all a
 - Update execution plan, development registry, decision log, and change records when status or scope changes.
 - Keep earlier audit work and rebuild work distinct unless an explicit integration decision is made.
 - Open/update a pull request with scope, evidence, risks, migration notes, test results, and unresolved items.
+- Confirm the `Changelog Policy` check passes. Never bypass it by omitting the change record or reusing an ID.
 - Never state a PR is merged or deployed unless verified.
 
 ## 10. Module completion checklist
