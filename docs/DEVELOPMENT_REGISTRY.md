@@ -693,3 +693,11 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 | Hierarchy integrity | Reject self-parent and descendant-parent cycles during update; FK restricts deleting referenced parent. | Concurrent hierarchy updates and parent-child delete policy require tests; no delete endpoint is exposed. |
 
 This is the first application-code slice only. It does not implement journal entries, account mappings, posting, GL, default account seeds or operational integrations. No test/CI result is claimed until run against this branch.
+
+
+## COA hierarchy concurrency verification plan — CHG-ERP-016 (2026-12-14)
+
+- Defined MariaDB 10.11-only process/connection-level race test requirements for opposing re-parent operations, child creation versus parent move, competing updates, rollback while holding the mutex, and missing-mutex fail-closed behavior.
+- Recorded CI prerequisites verified from the workflow: PHP 8.2, pcntl enabled, MariaDB 10.11 service; existing COA feature tests use RefreshDatabase and are unsuitable as-is for forked workers with shared uncommitted fixtures.
+- Required independent worker connections, committed fixtures, deterministic synchronization, worker cleanup, migration rollback checks, and exact CI evidence.
+- Documentation/test-plan only. No concurrency test implementation, production code, schema, API, or runtime verification was added. PR #28 remains pending true MariaDB concurrency tests and browser UAT.
