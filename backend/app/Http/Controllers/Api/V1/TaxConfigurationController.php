@@ -124,6 +124,26 @@ class TaxConfigurationController extends Controller
         return $this->success($rate, status: 201);
     }
 
+    public function preview(Request $request, TaxCode $taxCode, TaxCalculationService $calculator): JsonResponse
+    {
+        Gate::authorize('accounting.taxes.view');
+        $data = $request->validate([
+            'transaction_date' => ['required', 'date'],
+            'amount' => ['required', 'numeric', 'gte:0', 'decimal:0,4'],
+        ]);
+
+        abort_unless($taxCode->application_scope === 'purchase_line', 422, 'Preview ini hanya mendukung tax code dengan scope purchase_line.');
+        abort_unless($taxCode->calculation_method === 'percentage', 422, 'Metode kalkulasi tax code belum didukung.');
+        $rate = $calculator->resolveRate($taxCode, $data['transaction_date']);
+        $calculation = $calculator->calculate((string) $data['amount'], (string) $rate->rate, $taxCode->price_mode);
+
+        return $this->success([
+            'tax_code' => ['id' => $taxCode->id, 'code' => $taxCode->code, 'name' => $taxCode->name],
+            'tax_rate' => ['id' => $rate->id, 'rate' => $rate->rate, 'effective_from' => $rate->effective_from->toDateString(), 'effective_to' => $rate->effective_to?->toDateString()],
+            'calculation' => $calculation,
+        ]);
+    }
+
     private function success(mixed $data, int $status = 200): JsonResponse
     {
         return response()->json([
