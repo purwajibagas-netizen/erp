@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\AccountPostingMappingController;
+use App\Http\Controllers\Api\V1\TaxConfigurationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
