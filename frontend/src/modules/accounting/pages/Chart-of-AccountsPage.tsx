@@ -14,7 +14,7 @@ export default function ChartOfAccountsPage() {
  const [rows,setRows]=useState<Account[]>([]),[parents,setParents]=useState<Account[]>([])
  const [page,setPage]=useState(1),[pagination,setPagination]=useState({current_page:1,last_page:1,total:0})
  const [searchText,setSearchText]=useState(''),[search,setSearch]=useState(''),[type,setType]=useState(''),[active,setActive]=useState('')
- const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[parentError,setParentError]=useState(''),[notice,setNotice]=useState('')
  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<number|null>(null),[form,setForm]=useState<FormState>(blank)
  const [detail,setDetail]=useState<Account|null>(null)
  const canView=!!user&&(user.is_super_admin||user.permissions.includes('accounting.coa.view'))
@@ -27,15 +27,15 @@ export default function ChartOfAccountsPage() {
   const p=r.meta?.pagination;setPagination(p?{current_page:p.current_page,last_page:p.last_page,total:p.total}:{current_page:1,last_page:1,total:0})
  }catch(e){setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{setLoading(false)}},[canView,page,search,type,active])
  useEffect(()=>{void load()},[load])
- const loadParents=useCallback(async()=>{if(!canView)return;const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);all.push(...((r.data as Account[])??[]))}setParents(all)},[canView])
- useEffect(()=>{let alive=true;if(canView)void loadParents().catch(()=>{if(alive)setParents([])});return()=>{alive=false}},[canView,loadParents])
+ const loadParents=useCallback(async()=>{if(!canView)return;const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);all.push(...((r.data as Account[])??[]))}setParents(all);setParentError('')},[canView])
+ useEffect(()=>{let alive=true;if(canView)void loadParents().catch(e=>{if(alive){setParents([]);setParentError(e instanceof Error?e.message:'Gagal memuat daftar akun induk.')}});return()=>{alive=false}},[canView,loadParents])
 
  function submitSearch(e:FormEvent){e.preventDefault();setPage(1);setSearch(searchText.trim())}
  async function edit(account:Account){setError('');try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);const a=r.data as Account;setEditing(a.id);setForm({account_code:a.account_code,account_name:a.account_name,parent_id:a.parent_id===null?'':String(a.parent_id),account_type:a.account_type,normal_balance:a.normal_balance,is_control_account:a.is_control_account,is_active:a.is_active});setFormOpen(true)}catch(e){setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
  async function showDetail(account:Account){try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);setDetail(r.data as Account)}catch(e){setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
  async function save(e:FormEvent){e.preventDefault();if(saving)return;setSaving(true);setError('');setNotice('')
   const payload={...form,account_code:form.account_code.trim(),account_name:form.account_name.trim(),parent_id:form.parent_id===''?null:Number(form.parent_id)}
-  try{await api(editing?'/api/v1/accounting/chart-of-accounts/'+editing:'/api/v1/accounting/chart-of-accounts',{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});setFormOpen(false);setNotice(editing?'Perubahan akun berhasil disimpan.':'Akun berhasil dibuat.');await load();await loadParents()}
+  try{await api(editing?'/api/v1/accounting/chart-of-accounts/'+editing:'/api/v1/accounting/chart-of-accounts',{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});setFormOpen(false);setNotice(editing?'Perubahan akun berhasil disimpan.':'Akun berhasil dibuat.');await load();try{await loadParents()}catch(e){setParentError(e instanceof Error?e.message:'Akun tersimpan, tetapi daftar akun induk gagal diperbarui.')}} 
   catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan akun.')}finally{setSaving(false)}
  }
  if(authLoading)return <section className="workspace-card" aria-busy="true"><p className="loading-note" role="status">Memeriksa sesi dan hak akses...</p></section>
@@ -50,7 +50,7 @@ export default function ChartOfAccountsPage() {
    <label>Status<select value={active} onChange={e=>{setPage(1);setActive(e.target.value)}}><option value="">Semua status</option><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>
    <div className="workspace-toolbar-actions"><button className="primary-button" type="submit">Cari</button><button className="secondary-button" type="button" onClick={()=>{setSearchText('');setSearch('');setType('');setActive('');setPage(1)}}>Reset</button></div>
   </form>
-  {error&&<div className="form-error" role="alert">{error}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
+  {error&&<div className="form-error" role="alert">{error}</div>}{parentError&&<div className="form-error" role="alert">Daftar akun induk tidak tersedia: {parentError}</div>}{notice&&<div className="form-notice" role="status">{notice}</div>}
   <div className="data-table-wrap" aria-busy={loading}><table className="data-table"><thead><tr><th>Kode akun</th><th>Nama akun</th><th>Induk</th><th>Jenis</th><th>Saldo normal</th><th>Akun kontrol</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
    {rows.map(a=><tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.parent?a.parent.account_code+' — '+a.parent.account_name:'—'}</td><td>{a.account_type}</td><td>{a.normal_balance}</td><td>{a.is_control_account?'Ya':'Tidak'}</td><td>{a.is_active?'Aktif':'Nonaktif'}</td><td><div className="workspace-toolbar-actions"><button className="secondary-button" type="button" onClick={()=>void showDetail(a)}>Detail</button>{canManage&&<button className="secondary-button" type="button" onClick={()=>void edit(a)}>Ubah</button>}</div></td></tr>)}
    {!loading&&rows.length===0&&<tr><td className="empty-table-cell" colSpan={8}>{search||type||active?'Tidak ada akun yang sesuai dengan filter.':'Belum ada akun COA.'}</td></tr>}
