@@ -129,7 +129,7 @@ function App() {
     if (path === '/settings/company-profile' || path === '/settings/branches' || path === '/settings/currencies' || path === '/warehouse/list') return <MenuPage item={activeItem} parent={parentLabel} implemented><OrganizationWorkspace key={path} page={path === '/settings/company-profile' ? 'Organisasi' : 'Pengaturan'} initialTab={({'/settings/company-profile':'profile','/settings/branches':'branches','/settings/currencies':'currencies','/warehouse/list':'warehouses'} as Record<string,string>)[path] ?? 'branches'} showTabs={false} user={user}/></MenuPage>
     if (path === '/settings/users' || path === '/settings/roles' || path === '/settings/permissions') return <MenuPage item={activeItem} parent={parentLabel} implemented><IdentityWorkspace key={path} user={user} showTabs={false} initialTab={path === '/settings/roles' || path === '/settings/permissions' ? 'roles' : 'users'}/></MenuPage>
     if (path === '/settings/approval-workflow') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApprovalWorkspace user={user} initialTab='definitions' showTabs={false}/></MenuPage>
-    if (path === '/accounting/chart-of-accounts') return <MenuPage item={activeItem} parent={parentLabel} implemented><ChartOfAccountsPage key={path}/></MenuPage>
+    if (path === '/accounting/chart-of-accounts') return <MenuPage item={activeItem} parent={parentLabel} implemented><ChartOfAccountsPage key={path} user={user}/></MenuPage>
     return <MenuPage item={activeItem} parent={parentLabel}/>
   }
 
