@@ -99,7 +99,7 @@ jobs:
       - name: Run Laravel tests on MariaDB
         run: php artisan test --exclude-group=mariadb-concurrency
 
-      - name: Rebuild isolated MariaDB schema for COA concurrency test
+      - name: Rebuild isolated MariaDB schema for concurrency tests
         run: php artisan migrate:fresh --force
 
       - name: Verify COA hierarchy mutex migration rollback and reapply
@@ -107,7 +107,7 @@ jobs:
           php artisan migrate:rollback --path=database/migrations/2026_12_14_120000_create_chart_of_account_hierarchy_locks_table.php --force
           php artisan migrate --path=database/migrations/2026_12_14_120000_create_chart_of_account_hierarchy_locks_table.php --force
 
-      - name: Run COA hierarchy concurrency test on MariaDB
+      - name: Run MariaDB concurrency test suite
         run: php artisan test --group=mariadb-concurrency
 
   frontend:

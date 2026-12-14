@@ -810,3 +810,37 @@ All material repository changes are recorded here. This log does not replace the
 - The workers invoke the existing COA controller update transaction and hierarchy mutex. The test asserts one HTTP 200, one HTTP 422, and an acyclic final parent graph.
 - Updated CI to exclude this dedicated test from the ordinary suite, rebuild the MariaDB test schema, and execute the group in a separate step.
 - Verification: implementation authored; dedicated MariaDB CI has not yet completed on this branch. No production application code or schema was changed. Other race scenarios and browser UAT remain pending.
+
+
+### CHG-ERP-018 — Chart of Accounts frontend workspace and CI verification
+- Added the API-backed COA workspace in `frontend/src/features/accounting/components/ChartOfAccountsPage.tsx` and its feature entrypoint; routed `/accounting/chart-of-accounts` from `App.tsx`.
+- Supports list/search/filter/server pagination, detail, create and update using existing API contracts; permission affordances use the existing COA permissions. No delete action, schema, API or business rule was added.
+- Corrected request invalidation so changing list filters/pages does not invalidate unrelated parent/detail/edit requests.
+- Verification on exact head `402b7cd38427c33d4a2c7ceaf4d97504036bda4f185c8d6fa41d1088fbc41501`: CI run `49239299509` passed Laravel tests, MariaDB 10.11 tests plus isolated COA hierarchy concurrency and mutex migration rollback/reapply, and React lint/build.
+- Browser UAT, independent review, responsive/accessibility acceptance and permission-combination checks remain outstanding. PR #32 remains unmerged and stacked on PR #31; no merge is authorized by this record.
+
+
+### CHG-ERP-019 — Document Numbering concurrency and rollback verification
+- Added MariaDB independent-process coverage proving two concurrent allocations against one configured sequence return distinct consecutive document numbers and advance the counter exactly twice.
+- Added transaction rollback coverage proving an allocated-but-rolled-back number remains available to the next transaction.
+- Included the test group in the MariaDB 10.11 CI concurrency step. Verification on exact head `309db9e7e2fe21c6f0379f3daab75d5710af49f3ada8c88c67533b47449f46a1`: CI run `49246181887` passed all three jobs; MariaDB concurrency group passed 6 tests / 27 assertions, full Laravel suite passed 143 tests / 898 assertions, frontend lint/build passed.
+- No production code, database schema, or numbering policy changed. Concurrent sequence-configuration creation and DEC-011 policy decisions remain open.
+
+
+### CHG-ERP-020 — Document sequence configuration uniqueness concurrency proof
+- Added a MariaDB independent-process test that races two inserts for the same branch-scoped document sequence and verifies the database unique index accepts one and rejects the duplicate, leaving one row.
+- CI run `49246581588` on exact code head `195877d21938d60aa9ea584035fa0c9063f002ec5c18dc41c27cb0117bbe1b5e` passed all three jobs: Laravel 143 tests / 898 assertions; MariaDB 10.11 suite and concurrency group 7 tests / 35 assertions; React TypeScript checks, lint and production build.
+- No production code, migration, schema, API, or numbering policy changed. DEC-011 and the separate operational SO/PO document-number uniqueness decision remain open.
+
+
+### CHG-ERP-021 — Accessible COA create/edit dialog behavior
+- Added dialog semantics and accessible naming to the COA create/edit form modal.
+- Added initial focus, Escape handling, Tab/Shift+Tab focus cycling, and focus restoration on dialog cleanup.
+- No backend, API, database, or accounting business-rule changes. CI and browser-level accessibility verification remain pending for this commit.
+
+
+### CHG-ERP-022 — COA dialog CI and cross-workstream audit update
+- CI run `49248939642` passed all three jobs on PR #32 head `57c9d138c005e3ad69168efde055a78b4b9b621dc22868937c741d39fdfb88f1`: Laravel, React TypeScript/lint/build, and MariaDB 10.11.
+- Confirmed current feature-branch Organization financial-year writes use a persistent mutex row and period writes lock the parent financial year. Existing overlap tests are sequential; independent-process MariaDB concurrency coverage remains a gap, not a confirmed runtime defect.
+- Reviewed Inventory reconciliation API/UI and existing multiple-transfer regression test. It verifies on-hand/ledger, reservation, and in-transit reconciliation with visible-warehouse scoping; no code or schema changed in this audit.
+- COA browser UAT remains deferred/skipped by user and is not marked passed.
