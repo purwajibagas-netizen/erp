@@ -27,6 +27,20 @@
 | Environment defaults | `backend/config/app.php` defaults timezone to UTC and locale to en; `backend/config/database.php` defaults DB connection to SQLite. | These are framework defaults, not automatically defects. Confirm deployment environment and approved business timezone/locale policy before changing; do not assume Asia/Jakarta or Indonesian locale globally. |
 | CI trigger scope | `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. | A rebuild branch without a PR has no automatic push-triggered CI under this workflow. Run workflow manually on the branch or open a PR when ready; historical run IDs are not evidence for current HEAD. |
 
+## Finance & Accounting — COA hierarchy serialization audit (2026-12-14)
+
+- PR #28 adds a singleton mutex row and applies `SELECT FOR UPDATE` in a transaction to API child-account creation and every API `parent_id` update. Descendant validation is performed after mutex acquisition; root creation and non-hierarchy updates do not acquire the mutex.
+- The mutex protocol is only enforced in the inspected COA controller. Future importers, jobs, commands, services, and direct database writes must not mutate `parent_id` outside the same transaction/lock boundary.
+- Feature tests cover mutex seeding, API child creation, clearing a parent, and existing sequential cycle rejection. CI run `49190520934` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks on head `4244e6b2`. A passing suite still does not replace independent-connection race tests.
+- Acceptance remains pending: independent-connection races (opposing re-parent operations and child-create vs parent-move), rollback/retry behavior, migration rollback verification, and browser UAT. Standard SQLite and MariaDB 10.11 CI passed at the recorded head. Do not mark COA hierarchy concurrency accepted based on the mutex implementation alone.
+
+## CI blocker correction — CHG-CORE-ORG-005 (2026-12-14)
+
+- Corrected doubled namespace/import separators in `backend/app/Services/FinancialDateRangeService.php` that caused PHP ParseError during Financial Year/Period feature tests on the stacked Accounting branch.
+- No business logic, schema, endpoint, validation rule, or test expectation was changed; only PHP namespace/import syntax was normalized.
+- Prior CI run `49250679310` identified this service parse error; the reported `OrganizationApiTest.php:168` location was the request call site, not the root cause.
+- Verification after correction is pending on the new commit. Do not treat this correction as proof of Financial Year concurrency acceptance or Accounting completion.
+
 ## Phase and feature registry
 
 | 00 | CHG-ERP-001 — Repository-wide audit baseline | Audit menu/page coverage, frontend route composition, backend/API surface, source/version consistency, acceptance gates and cross-module dependencies; route-to-capability inventory; permission-aware dashboard shortcuts | AUDIT BASELINE RECORDED | No schema change | No business API change | Inventory: 196 menu leaves; route matrix classifies 45 leaves to active/shared workspace dispatch and 151 to generic MenuPage fallback; 195 module page files; sampled placeholder pages confirmed | Audit record `docs/changes/CHG-ERP-001-repository-wide-audit.md`; source/version correction for Laravel 12; CI for dashboard and inventory follow-up pending; browser UAT pending | Execute remediation by dependency waves, not isolated UI features; preserve DEC-001..DEC-010 and module completion evidence |
@@ -653,6 +667,205 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
 
 
+## COA standard baseline — 2026-12-14
+
+- User direction: use a standard/general-purpose COA baseline.
+- CHG-ERP-009 defines five account classes (ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE), explicit DEBIT/CREDIT normal balance (contra accounts permitted), company-wide unique string account codes, acyclic parent hierarchy, no hard deletion, and company-wide COA scope.
+- This is a conventional ERP baseline aligned with accrual accounting and SAK/PSAK presentation concepts; accounting standards do not prescribe one universal account-code catalogue. Detailed starter accounts are not seeded without approval.
+- Slice A is COA master only. Journals, posting, GL, mappings and downstream operational integration remain excluded. DEC-002 remains open for monetary journals.
+
+
+## Accounting mapping contract — CHG-ERP-010 (2026-12-14)
+
+| Area | Contract decision | Status / gate |
+|---|---|---|
+| General Journal to COA | Every journal line references a COA account ID; backend validates active/postable leaf account on save and posting; grouping accounts cannot receive postings. | Proposed contract only; journal schema/API/UI not implemented. |
+| Automated source mapping | Dedicated configurable, effective-dated, versioned source-event/effect mapping resolves debit/credit legs to COA accounts. | Proposed contract only; no mapping tables/resolver/API/UI implemented. |
+| Resolution behavior | Deterministic specificity; ambiguous or missing required mapping fails closed; no implicit suspense/default account. | Mapping dimensions, precedence, fallback and overlap policy require approval. |
+| Provenance/idempotency | Preserve source event/effect and mapping version; database uniqueness prevents duplicate accounting effects beyond HTTP idempotency TTL. | Exact event identity and physical unique key require schema design. |
+| Posting | Manual and generated journals share one centralized posting service, period guard, audit and outbox transaction contract. | Depends on CHG-ERP-004/007 and MariaDB concurrency verification. |
+| Operational event catalogue | Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return, stock adjustment are candidate events only. | No debit/credit pairs approved. DEC-001/002/003/004/009 remain relevant blockers. |
+
+CHG-ERP-010 is documentation-only. It does not authorize journal or mapping implementation until account taxonomy, monetary policy, event treatment, mapping dimensions/precedence, fallback, period lock and permission decisions are approved.
+
+
+## Finance & Accounting — COA API Slice A (2026-12-14)
+
+| Capability | Change in branch `feature/accounting-coa-api-slice` | Acceptance still pending |
+|---|---|---|
+| COA schema | Company-wide `chart_of_accounts` table; unique account code; nullable self-FK parent; five account classes; normal balance; control and active flags. | MariaDB migration execution and rollback verification. |
+| COA model | Parent/children relationships and leaf-account postability helper. | Journal posting service must call and enforce postability server-side. |
+| COA API | Authenticated list/search/filter/paginate, detail with immediate hierarchy, create and update endpoints. | CI Laravel suite and MariaDB 10.11 suite passed at `2139b630`; dedicated concurrent duplicate-code/hierarchy tests, expanded API contract review and browser UAT remain pending. |
+| COA permissions | `accounting.coa.view` and `accounting.coa.manage` seeded through IdentityPermissionSeeder. | Verify permission assignment and Gate behavior in tests. |
+| Hierarchy integrity | Reject self-parent and descendant-parent cycles during update; FK restricts deleting referenced parent. | Concurrent hierarchy updates and parent-child delete policy require tests; no delete endpoint is exposed. |
+
+This is the first application-code slice only. It does not implement journal entries, account mappings, posting, GL, default account seeds or operational integrations. No test/CI result is claimed until run against this branch.
+
+
+## COA hierarchy concurrency regression test — CHG-ERP-017 (2026-12-14)
+
+- Added a dedicated PHPUnit group `mariadb-concurrency`, excluded from the ordinary suite and invoked after a fresh migration in the MariaDB 10.11 CI job.
+- Added an independent-process test for opposing parent moves. Workers synchronize at a socket barrier, discard inherited PDO state, reconnect independently, and invoke the existing `ChartOfAccountController::update` transaction/mutex path.
+- Expected result: exactly one request returns 200, the opposing cycle-forming request returns 422, and the committed graph contains exactly one parent edge.
+- The test is authored but not yet verified by CI on this branch. It does not cover child-create versus move, rollback injection, missing mutex, migration rollback, middleware/route binding, or browser UAT. No production application code or schema changed.
+
+
+## Finance & Accounting — COA frontend workspace follow-up (2026-12-14)
+
+- PR #32 adds the API-backed Chart of Accounts workspace under `frontend/src/features/accounting/`, with list/search/filter/server pagination, detail, create and update. It reuses the authenticated user from `App.tsx`; UI controls are gated by `accounting.coa.view` and `accounting.coa.manage`, while backend authorization remains authoritative.
+- Parent-account choices load on demand from the existing paginated COA list API. Edit choices exclude the current account and descendants known to the loaded parent graph; backend cycle validation remains authoritative. No delete control is exposed because no delete API exists.
+- A stale-request lifecycle issue was corrected: list filter/page changes no longer trigger unmount invalidation for detail/edit/parent requests; invalidation now occurs on component unmount.
+- Verification on exact PR #32 head `402b7cd38427c33d4a2c7ceaf4d97504036bda4f185c8d6fa41d1088fbc41501`: CI run `49239299509` passed Laravel tests, MariaDB 10.11 tests including isolated COA hierarchy concurrency and mutex migration rollback/reapply, and React lint/production build.
+- Acceptance remains open: independent code review, browser UAT, responsive/accessibility checks, and permission-combination verification. PR #32 is stacked on PR #31 and must not be merged independently. The COA foundation gate is not considered accepted by CI alone; General Journal remains blocked.
+
+
+## Execution decision — COA browser UAT deferred; Document Numbering audit started (2026-12-14)
+
+- User explicitly directed that the COA browser UAT be skipped for now so it does not block subsequent work. Record browser UAT as **DEFERRED / SKIPPED BY USER**, not PASSED, TESTED, ACCEPTED, or COMPLETED. Do not hold unrelated feature analysis behind this item. Independent code review, responsive/accessibility checks, and permission-combination verification remain separate open acceptance items unless explicitly deferred later.
+- Next execution scope follows `docs/MASTER_EXECUTION_PLAN.md` immediate recommendation: audit Document Numbering / Document Sequence, including schema uniqueness, financial-year date boundaries, MariaDB concurrency, and Sales Order / Purchase Order consumers.
+- Initial source inspection on `main` confirms `DocumentNumberService::next()` requires an active transaction, resolves exactly one financial year by document date, selects a branch-specific sequence before the company-wide fallback, and locks the selected sequence row with `lockForUpdate()`. Sales Order and Purchase Order creation call this service inside their transaction.
+- Initial risks to verify before any change: both SO and PO accept caller-supplied `document_no` and bypass sequence allocation when non-empty; both allocation helpers catch configuration/runtime errors and silently substitute UUID-based `SO-DRAFT-` / `PO-DRAFT-` numbers. Determine whether this fallback and manual override are explicitly allowed by approved requirements and existing tests; do not change behavior until the contract is confirmed.
+- Document Sequence administration checks duplicate scope in application code before insert; verify the actual MariaDB unique index and concurrent create behavior. Also verify period-format/reset semantics, financial-year overlap protection, inactive/missing sequence behavior, and rollback/retry behavior.
+- This is an audit in progress, not a finding of confirmed defect or a completed verification. No application code, schema, or business rule changed in this step.
+
+
+## Document Numbering audit — source and test review (2026-12-14)
+
+- Reviewed `DocumentNumberService`, `DocumentSequenceController`, `FinancialYearController`, `DocumentSequence` / `FinancialYear` models, Sales Order and Purchase Order create/update paths, `DocumentNumberServiceTest`, and `DocumentSequenceApiTest` on `main`.
+- Confirmed by source: allocator requires an existing caller transaction; finds exactly one financial year containing the document date; prefers a branch-specific active sequence and falls back to the global sequence; locks the selected sequence row; increments and saves the counter; formats the result from prefix, configured period, and padded counter.
+- Existing unit/feature coverage includes financial-year allocation and backdating, adjacent year boundary dates, overlap rejection at allocation time, branch precedence/global fallback, missing sequence, caller transaction requirement, duplicate global sequence rejection, and API permission/default/update behavior.
+- Existing financial-year controller serializes date-range creation using the `organization_date_range_locks` mutex and rejects overlapping date ranges. Period creation locks the parent financial-year row and rejects duplicate period codes and overlapping periods.
+- Coverage gaps from inspected tests: no identified MariaDB independent-process concurrency test for simultaneous number allocation or concurrent sequence creation; no explicit test of branch-specific duplicate sequence unique enforcement; no consumer-level SO/PO tests in the inspected sources for rollback/retry allocation behavior or fallback-number semantics. These are findings about the inspected test files, not proof no such tests exist elsewhere.
+- Consumer behavior confirmed: SO and PO accept optional caller-supplied `document_no`; when provided, automatic allocation is bypassed. Their allocator helpers catch `RuntimeException` / `InvalidArgumentException` and return UUID-based draft identifiers. This may be an intentional migration compatibility path; policy must be confirmed before changing it.
+- The master specification leaves DEC-011 open: branch-level numbering and document prefix policy are owned by Operations + Finance. The same specification requires uniqueness for operational document numbers, with either `UNIQUE(document_no)` or `UNIQUE(branch_id, document_no)` depending on the approved sequence policy. Therefore global-vs-branch uniqueness and manual override/fallback behavior cannot be finalized by code inference alone.
+- Next safe technical action: inspect the exact `document_sequences` and SO/PO migration constraints and add MariaDB concurrency/rollback tests only after confirming the intended scope semantics. No application code or schema changed during this review.
+
+
+
+## Document Numbering audit — migration constraints verified (2026-12-14)
+
+- Continued the audit on `feature/accounting-coa-frontend-workspace` and inspected the exact migrations `2026_12_13_080000_create_document_sequences_table.php`, `2026_12_13_090000_add_financial_year_scope_to_document_sequences.php`, and `2026_12_13_100000_enforce_document_sequence_scope_uniqueness.php`.
+- Physical schema contract confirmed: sequence identity is unique on `document_type + branch scope + financial-year scope + period_format + reset_policy`. The final migration adds generated virtual columns `branch_scope_key = IFNULL(branch_id, 0)` and `financial_year_scope_key = IFNULL(financial_year_id, 0)`, then enforces `document_sequences_effective_scope_unique`. This makes nullable global/legacy scope values participate in uniqueness instead of relying on nullable-column unique-index behavior.
+- This index covers both global and branch-specific sequence rows. Existing `DocumentNumberServiceTest` explicitly verifies duplicate global sequence rejection; the branch-specific duplicate case is not explicitly asserted in that test file, although it is covered by the same database index definition.
+- Expanded test inventory check: `DocumentNumberIntegrationTest` already covers SO/PO configured numbering, branch-specific precedence, SO/PO draft fallback when the financial year or sequence is absent (SO has both cases; PO has no-financial-year fallback), and client-supplied SO `document_no` override. Correct the earlier narrow inventory: these consumer/fallback/manual-override behaviors are already tested; rollback/retry behavior is not established by that integration test.
+- Enumerated all feature-test filenames matching Document/Sequence/MariaDb on this branch. There is no dedicated `MariaDbDocumentNumberConcurrencyTest` or equivalent filename in that inventory. Thus independent-process sequence-allocation/concurrent sequence-creation coverage remains unverified and is a valid test-coverage candidate, not a confirmed runtime defect.
+- Important contract constraint remains: DEC-011 is open in the master specification, so do not change SO/PO manual override, draft fallback, or operational document-number uniqueness scope until Operations + Finance approve the policy. The sequence-table unique index described above is distinct from the separate SO/PO document-number uniqueness decision.
+- No application code, migrations, or business behavior changed in this audit step. No new tests were authored or run. The findings above supersede the narrower test-inventory statements in the preceding audit entry where they conflict.
+
+
+## Document Numbering — MariaDB concurrency and rollback proof (2026-12-14)
+
+- Added `backend/tests/Feature/MariaDbDocumentNumberConcurrencyTest.php` under the existing `mariadb-concurrency` group. It uses two forked independent processes and fresh database connections to allocate from the same sequence concurrently; asserts unique consecutive numbers and the final counter. A second test verifies that rolling back the caller transaction does not consume the sequence value.
+- Extended the existing MariaDB CI concurrency step to run the new test alongside the COA concurrency suite. No production service, schema, migration, or document-number policy changed.
+- First CI attempt `49245956622` exposed only an incorrect test-fixture expectation: the formatter correctly uses the configured financial-year name, while the fixture had a different name. The fixture was corrected to `FY2026`; no production-code change was needed.
+- Verification on exact head `309db9e7e2fe21c6f0379f3daab75d5710af49f3ada8c88c67533b47449f46a1`: CI run `49246181887` passed all three jobs. Laravel suite passed (143 tests, 898 assertions); MariaDB 10.11 suite passed; the isolated MariaDB concurrency group passed all 6 tests / 27 assertions, including both new Document Number tests; frontend lint and production build passed.
+- This verifies serialized allocation for two simultaneous consumers of an existing sequence and rollback behavior on MariaDB 10.11. It does not yet prove concurrent creation of duplicate sequence configuration rows or end-to-end SO/PO transaction rollback/retry behavior.
+- DEC-011 remains open. Do not change caller-supplied document-number overrides, draft fallback semantics, or operational document-number uniqueness scope until Operations + Finance approve the numbering policy.
+
+
+## Document Numbering — concurrent sequence-configuration uniqueness proof (2026-12-14)
+
+- Extended `backend/tests/Feature/MariaDbDocumentNumberConcurrencyTest.php` with an independent-process race in which two workers attempt to create the same branch-scoped sequence configuration.
+- The test asserts the database unique index permits exactly one insert, rejects the competing duplicate, and leaves exactly one matching configuration row. This exercises the physical sequence-scope uniqueness constraint under MariaDB concurrency; it does not settle operational SO/PO document-number uniqueness.
+- CI run `49246581588` on exact code head `195877d21938d60aa9ea584035fa0c9063f002ec5c18dc41c27cb0117bbe1b5e` passed all three jobs: Laravel suite 143 passed / 898 assertions; MariaDB 10.11 suite passed; isolated MariaDB concurrency group 7 passed / 35 assertions; React TypeScript checks, lint and production build passed.
+- The concurrency group now proves simultaneous allocation, duplicate branch-sequence creation rejection, and caller-transaction rollback behavior. No production service, migration, schema, API, or numbering policy changed.
+- DEC-011 remains open. Manual SO/PO document-number overrides, draft fallback, and operational document-number unique-key scope remain unchanged pending Operations + Finance approval.
+
+
+## COA frontend — form dialog accessibility implementation (2026-12-14)
+
+- Addressed the form modal accessibility review finding in `frontend/src/features/accounting/components/ChartOfAccountsPage.tsx`: the create/edit form container now exposes `role="dialog"`, `aria-modal="true"`, `aria-labelledby="coa-form-title"`, and a programmatic focus target.
+- Added keyboard handling for Escape (closes when not saving) and Tab/Shift+Tab focus cycling within the dialog. Initial focus moves to the first enabled form control; cleanup removes the document listener and restores focus to the previously active element.
+- The Detail panel retains its existing dialog semantics. No API, backend authorization, accounting rules, or database schema changed.
+- Commit `cc612f6558280c9c07729a4a132b5abb3bb656e86416fd7486e4df670d3cee06`. Automated CI for this exact UI change and actual browser/assistive-technology verification are still pending; do not mark accessibility acceptance complete yet.
+- MariaDB concurrency proof from run `49248408446` passed: 7 tests / 35 assertions, including independent allocation, duplicate branch-sequence insert rejection, and transaction rollback. The stricter duplicate assertion in test commit `d617159528eaa7e49e09696596da890963bc1833fd0192d6b77d7836cbb8bac6` was also included in a subsequent successful MariaDB run.
+
+
+## COA frontend — accessibility dialog CI verification (2026-12-14)
+
+- CI run `49248939642` on exact PR #32 head `57c9d138c005e3ad69168efde055a78b4b9b621dc22868937c741d39fdfb88f1` completed successfully in all three jobs: Laravel tests, React TypeScript checks (including lint/build), and Laravel tests on MariaDB 10.11.
+- This verifies automated compatibility of the dialog semantics/focus/keyboard implementation and the documentation changes at that exact head. It is not browser-level assistive-technology evidence; COA browser UAT remains DEFERRED / SKIPPED BY USER.
+- PR #32 remains open and unmerged, stacked on PR #31.
+
+## Cross-workstream audit — Organization date-range and Inventory reconciliation (2026-12-14)
+
+- Core & Organization source review on the current feature branch confirms `FinancialYearController::store()` serializes financial-year range writes using the persistent `organization_date_range_locks` row (`lockForUpdate()`) inside a transaction, then checks overlap before insert. `storePeriod()` locks the parent FinancialYear row before duplicate period-code and date-overlap checks. This supersedes older repository notes that described year/period overlap validation as query-then-insert without serialization on this branch; branch/main differences must be kept explicit.
+- Existing `OrganizationApiTest` / `FinancialMasterDataApiTest` prove sequential overlap rejection. No independent-process MariaDB race test for overlapping financial-year creation or overlapping period creation was identified in the inspected test inventory. This is a concurrency-test gap, not a confirmed runtime defect; the mutex implementation is present.
+- Inventory & Warehouse source review confirms a read-only `GET /api/v1/inventory/reconciliation` endpoint and InventoryWorkspace route. The endpoint compares on-hand vs ledger net, reserved vs active reservation net, and in-transit vs transfer-dispatch less receipt quantities; it filters to warehouses visible to the authenticated user and supports warehouse/product filters and pagination.
+- Existing `InventoryReconciliationMultipleTransfersTest` exercises two separate transfer lines/transfers, one received and one still in transit, and verifies a deliberate +1 in-transit discrepancy is reported. Stock transfer source confirms one dispatch/receipt lifecycle per transfer aggregate (draft -> in_transit -> received) and ledger links by source line. No business rule or reconciliation SQL changed in this audit.
+- Next independent delivery candidate: add MariaDB independent-process tests for financial-year overlap serialization and period overlap serialization, using the existing mutex/parent-row lock path; retain all COA UAT deferral status. No application code or schema changed in this audit entry.
+
+
+## Finance & Accounting — COA Detail dialog accessibility follow-up (2026-12-14)
+
+- Updated `frontend/src/features/accounting/components/ChartOfAccountsPage.tsx` so the Detail account dialog now receives initial focus, traps Tab/Shift+Tab within the dialog, closes on Escape, and restores focus to the invoking Detail button when dismissed.
+- Kept the existing Add/Edit dialog behavior and all COA API, permission, hierarchy, and accounting rules unchanged.
+- The frontend package currently exposes lint and production-build scripts but no dedicated component-test or browser-test script. Therefore this change has source-level implementation only at this point; keyboard interaction, screen-reader behavior, desktop/mobile browser UAT, and post-change CI remain pending.
+- Pre-change baseline: CI run `49258245667` succeeded for head `7da6e7682226bdc650b360e3428813eb60df2c96a17ebfe7a8a49f0529129aef`. That run does not validate this follow-up commit.
+- PR #31 remains open and must not be accepted or merged until current-head CI, independent review, and the agreed COA UAT matrix are complete.
+
+
+## Finance & Accounting — COA form/input UI refinement (2026-12-14)
+
+- Refined the COA search/filter form, create/edit dialog, checkbox options, pagination selector, and detail dialog presentation using feature-scoped `coa-*` classes and a dedicated stylesheet.
+- Added explicit input/select/checkbox class names, visible labels and required indicator, contextual hints, responsive field grids, focus styling, disabled styling, and modal backdrop.
+- Kept all API calls, permission checks, COA hierarchy rules, and database behavior unchanged.
+- Validation: frontend lint completed with 0 errors and 16 warnings; TypeScript/Vite production build passed; `git diff --check` passed. The bundle-size warning (>500 kB) remains. Browser UAT not performed.
+- Working tree changes are uncommitted and unpushed on `test/accounting-coa-mutation-serialization-complete`.
+
+
+## Accounting — baseline COA seeder (2026-12-14)
+
+- Added `backend/database/seeders/ChartOfAccountsSeeder.php` and registered it in `DatabaseSeeder`.
+- Baseline hierarchical COA covers ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE; includes cash/bank, AR, inventory, tax, fixed assets, short-/long-term investments, shareholder/investor paid-in capital, retained earnings, declared dividends, dividend payable, and common revenue/expense accounts.
+- Seeding is idempotent by `account_code`; it preserves existing row IDs but updates baseline names/classifications/parent relationships. Review custom COA rows with colliding codes before running outside test DB.
+- Added `ChartOfAccountsSeederTest` for account coverage, hierarchy links, and rerun idempotency.
+- Validation: PHP lint passed; COA seeder and API feature tests passed (8 tests, 30 assertions).
+- Not run against local development database. Investor-level ownership/transactions and automatic journal mappings are not implemented by COA seed data; they require dedicated investor/equity subledger and accounting mapping workflows.
+
+## Accounting — General Journal requirements mapping (2026-12-14)
+
+- Added `docs/ACCOUNTING_JOURNAL_REQUIREMENTS_MAPPING.md` with JE-001..JE-015 traceability, lifecycle mapping, source-to-accounting event map, logical schema/service responsibilities, proposed API/permission surface, UI/UX mapping, blockers and test/acceptance matrix.
+- Mapping is grounded in Dokumen Induk ERP v1.2, Pedoman UI/UX Frontend v1.0 and the existing CHG-ERP-010 General Journal/COA account mapping contract.
+- No account pairs or financial policies are inferred. DEC-001/002/003/004/005/006/009 remain open for affected integrations.
+- Status: analysis/design artifact only. Journal backend/schema/frontend, posting, reversal, GL, Trial Balance and automatic source integrations are not implemented by this documentation change.
+- Next: resolve monetary/period/numbering/permission dependencies, then implement manual General Journal as a vertical slice before enabling source-event mapping one event family at a time.
+
+## Accounting — separate Journal Entry and Account Posting Mapping workspaces (2026-12-14)
+- Documented manual journal editor separately from automatic source-event mapping configuration in ACCOUNTING_JOURNAL_REQUIREMENTS_MAPPING.md.
+- Confirmed Journal Entry frontend route is currently a placeholder; no journal or mapping backend/API/permission exists yet.
+- Next implementation: manual Journal Entry vertical slice, then centralized posting/reversal, then mapping configuration and per-event integrations after policy approval.
+- Documentation-only update; no runtime feature is claimed complete.
+
+## Accounting — General Journal draft implementation (2026-12-14)
+- Implemented initial draft-only vertical slice: journal header/lines persistence, API options/list/create, permissions, COA leaf and active validation, date/open-period validation, balanced transaction currency totals, Journal Entry frontend form/list and scoped CSS.
+- Reuses existing currencies, company_profile, financial_periods, branches, users, and chart_of_accounts tables. No duplicate organization master schema introduced.
+- Journal number allocation and posting are intentionally not implemented yet. Foreign-currency base conversion remains null pending approved exchange-rate direction/rounding policy; no posted GL effects are generated.
+- Focused API tests and frontend build are being verified. UAT remains outstanding.
+
+### Verification update — General Journal draft slice
+- JournalEntryApiTest: 3 passed / 10 assertions.
+- Full backend test suite: 137 passed, 17 skipped (MariaDB/MySQL-specific concurrency tests skipped by current test environment).
+- Frontend `npm run build`: passed; existing bundle-size advisory remains.
+- Migration preview passed; actual migration not yet applied. Browser UAT remains pending.
+
+### CHG-ERP-029 — Account Posting Mapping configuration
+- Added `account_posting_mapping_versions` and `account_posting_mapping_legs`; migration `2026_12_14_140000_create_account_posting_mapping_tables` is recorded as applied in the local development database.
+- Added AccountPostingMappingVersion/Leg models, API controller, permission codes `accounting.mappings.view/manage`, routes and dedicated React page under Accounting menu.
+- Supports draft version creation, active-leaf COA leg validation, activation with effective-date overlap rejection, and read-only resolver preview that fails closed when no unique active mapping matches.
+- Preview is account-side configuration only. Source event payload, amount resolver, dimensions, tax policy and debit/credit treatments remain unapproved and are not guessed; mapping is not yet connected to source transactions or Journal Entry posting.
+- Verification: 4 focused mapping tests passed (20 assertions); full backend suite 141 passed, 17 skipped (MariaDB/MySQL concurrency requirements); frontend production build passed; `git diff --check` passed. Browser UAT pending.
+
+### CHG-ERP-030 � Normalisasi judul workspace akuntansi
+- Menu dan heading Journal Entry diseragamkan menjadi Jurnal Umum; breadcrumb mengikuti label menu.
+- Account Posting Mapping diseragamkan menjadi Pemetaan Akun Jurnal pada menu dan heading; deskripsi serta nama permission diperjelas dalam Bahasa Indonesia.
+- Tidak ada perubahan API, skema database, maupun lifecycle posting pada perubahan judul ini.
+
+### CHG-ERP-031 � Seeder template pemetaan akun jurnal
+- Menambahkan AccountPostingMappingSeeder berisi 12 template versi pertama untuk penjualan, HPP, pembelian, penerimaan pelanggan, pembayaran supplier, material issue, hasil produksi, payroll, penyusutan mesin, setoran modal investor, deklarasi dividen, dan pembayaran dividen.
+- Mapping menggunakan account_code COA sebagai referensi stabil, hanya mengambil akun aktif leaf, dan membuat minimal satu DEBIT serta satu CREDIT. Semua template dibuat DRAFT; tidak ada aktivasi otomatis.
+- Seeder dipanggil setelah ChartOfAccountsSeeder dan idempotent: versi yang sudah ada serta perubahan manual tidak ditimpa saat dijalankan ulang.
+- Template adalah proposal awal, bukan keputusan final perlakuan akuntansi. Formula nominal, tax applicability, mapping per item/kategori, rekening pembayaran, dimensi cabang/gudang, dan kebijakan akuntansi harus direview sebelum aktivasi.
 ## Accounting shared platform contract review — 2026-12-14
 
 - CHG-ERP-006 reviewed the concrete idempotency middleware, outbox publisher/model, document-number service/schema/tests and FinancialPeriod model/API route composition.
@@ -678,3 +891,10 @@ Reservation creation intentionally remains in Sales Fulfillment because that flo
 | Preferred supplier per product | Existing API serializes preferred-supplier create/update operations by locking the parent Product row before clearing other preferred links and saving the selected link. Existing feature tests cover sequential replacement and per-product scope. | `CommercialMasterDataController::storeSupplierProduct`; `updateSupplierProduct`; `MasterDataApiTest` | Existing implementation inspected; no runtime behavior changed. |
 | Concurrent replacement | Added an independent-process MariaDB test that concurrently marks two different supplier links preferred for the same product and asserts both operations complete while exactly one link remains preferred. | `MariaDbPreferredSupplierConcurrencyTest::test_concurrent_preferred_supplier_updates_leave_exactly_one_preferred_supplier_per_product` | TEST ADDED; CI pending. |
 | Scope boundary | No new CRUD, migration, schema, permission or business rule. This verifies the existing product-row mutex contract only. | PR pending | MariaDB 10.11, Laravel, frontend CI and code review remain gates. |
+
+
+## Finance & Accounting integration - 2026-12-14
+- Integrated the preserved COA worktree with current main in integration/accounting-coa-sync.
+- Added Journal Entry draft APIs and Account Posting Mapping version/leg APIs, seeders, migrations, permissions, frontend workspaces and tests.
+- Mapping templates are draft proposals. Posting lifecycle, source-document accounting integration, tax rules, dimensions and activation policy remain subject to their governing decisions and acceptance.
+- Local verification: 143 Laravel tests passed / 798 assertions; 17 tests skipped because MariaDB/MySQL concurrency prerequisites were unavailable in this run. Frontend TypeScript and Vite production build passed; bundle-size warning remains.

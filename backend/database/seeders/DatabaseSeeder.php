@@ -11,6 +11,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CurrencyBaseSeeder::class,
             IdentityPermissionSeeder::class,
+            ChartOfAccountsSeeder::class,
+            AccountPostingMappingSeeder::class,
         ]);
     }
 }

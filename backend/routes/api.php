@@ -27,6 +27,9 @@ use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\PurchaseInvoiceController;
 use App\Http\Controllers\Api\V1\StockTransferController;
+use App\Http\Controllers\Api\V1\ChartOfAccountController;
+use App\Http\Controllers\Api\V1\JournalEntryController;
+use App\Http\Controllers\Api\V1\AccountPostingMappingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -184,6 +187,21 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->
     Route::post('/transfers', [StockTransferController::class, 'store'])->middleware('idempotency')->name('transfers.store');
     Route::post('/transfers/{stockTransfer}/dispatch', [StockTransferController::class, 'dispatch'])->whereNumber('stockTransfer')->middleware('idempotency')->name('transfers.dispatch');
     Route::post('/transfers/{stockTransfer}/receive', [StockTransferController::class, 'receive'])->whereNumber('stockTransfer')->middleware('idempotency')->name('transfers.receive');
+});
+
+Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
+    Route::get('/chart-of-accounts', [ChartOfAccountController::class, 'index'])->name('coa.index');
+    Route::post('/chart-of-accounts', [ChartOfAccountController::class, 'store'])->name('coa.store');
+    Route::get('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'show'])->whereNumber('chartOfAccount')->name('coa.show');
+    Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('coa.update');
+    Route::get('/journal-entries/options', [JournalEntryController::class, 'options'])->name('journals.options');
+    Route::get('/journal-entries', [JournalEntryController::class, 'index'])->name('journals.index');
+    Route::post('/journal-entries', [JournalEntryController::class, 'store'])->name('journals.store');
+    Route::get('/account-posting-mappings/options', [AccountPostingMappingController::class, 'options'])->name('mappings.options');
+    Route::get('/account-posting-mappings', [AccountPostingMappingController::class, 'index'])->name('mappings.index');
+    Route::post('/account-posting-mappings', [AccountPostingMappingController::class, 'store'])->name('mappings.store');
+    Route::post('/account-posting-mappings/{mapping}/activate', [AccountPostingMappingController::class, 'activate'])->whereNumber('mapping')->name('mappings.activate');
+    Route::post('/account-posting-mappings/preview', [AccountPostingMappingController::class, 'preview'])->name('mappings.preview');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {

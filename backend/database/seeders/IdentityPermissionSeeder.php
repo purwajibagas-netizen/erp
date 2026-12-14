@@ -66,6 +66,12 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'inventory.stock.reserve', 'name' => 'Mengelola reservasi stok', 'module' => 'inventory'],
             ['code' => 'inventory.transfers.view', 'name' => 'Melihat transfer stok', 'module' => 'inventory'],
             ['code' => 'inventory.transfers.manage', 'name' => 'Mengelola transfer stok', 'module' => 'inventory'],
+            ['code' => 'accounting.coa.view', 'name' => 'Melihat daftar akun COA', 'module' => 'accounting'],
+            ['code' => 'accounting.coa.manage', 'name' => 'Mengelola daftar akun COA', 'module' => 'accounting'],
+            ['code' => 'accounting.journals.view', 'name' => 'Melihat jurnal umum', 'module' => 'accounting'],
+            ['code' => 'accounting.journals.manage', 'name' => 'Membuat dan mengelola draft jurnal', 'module' => 'accounting'],
+            ['code' => 'accounting.mappings.view', 'name' => 'Melihat konfigurasi pemetaan akun jurnal', 'module' => 'accounting'],
+            ['code' => 'accounting.mappings.manage', 'name' => 'Membuat dan mengaktifkan versi pemetaan akun jurnal', 'module' => 'accounting'],
             ['code' => 'notifications.view', 'name' => 'Melihat notifikasi pribadi', 'module' => 'shared-services'],
         ];
 

@@ -1,4 +1,27 @@
+## 2026-12-14
+
+### CHG-ERP-023 — COA Detail dialog keyboard and focus management
+- Added initial focus to the Detail dialog, Tab/Shift+Tab focus cycling, Escape dismissal, and focus restoration to the invoking Detail button.
+- Preserved the existing Add/Edit dialog behavior and did not change backend/API contracts, permissions, COA hierarchy rules, database schema, or accounting behavior.
+- The frontend package has no dedicated component/browser test script in its current package configuration. Automated keyboard regression coverage and browser/screen-reader UAT remain pending; do not infer accessibility acceptance from source changes alone.
+- Baseline CI run `49258245667` passed on pre-change head `7da6e7682226bdc650b360e3428813eb60df2c96a17ebfe7a8a49f0529129aef`. Post-change CI is pending.
+
+### CHG-CORE-ORG-005 — Correct FinancialDateRangeService PHP namespace syntax
+- Corrected doubled namespace/import separators in `backend/app/Services/FinancialDateRangeService.php` that prevented PHP from parsing the service in CI.
+- Kept the change syntax-only: no Financial Year/Period business rules, schema, API contract, or test assertions changed.
+- Root cause confirmed from CI run `49250679310`; the failing test call site was `OrganizationApiTest.php:168`, while the ParseError originated in the service file.
+- Verification: correction committed on `test/accounting-coa-mutation-serialization-complete`; post-fix CI and MariaDB concurrency verification are pending.
+
 # Changelog — ERP Single Company
+
+## 2026-12-14
+
+### CHG-ERP-012 — Serialize Chart of Accounts hierarchy mutations
+- Added `chart_of_account_hierarchy_locks` with a seeded singleton row used as the common mutex for API operations that create a child account or change `parent_id`.
+- Wrapped those operations in a database transaction and acquired the mutex with `lockForUpdate()` before hierarchy reads/writes; descendant-cycle validation now runs inside the serialized transaction.
+- Added feature tests for mutex seeding, child creation, parent clearing, and retained sequential cycle validation.
+- Scope is limited to the COA API controller. Other future write paths must adopt the same mutex protocol; direct writes are not protected.
+- Verification: changes and tests are committed in PR #28; tests, CI, MariaDB 10.11 independent-connection concurrency checks, migration runtime and browser UAT have not been run. No production-readiness claim.
 
 ## 2026-12-14
 
@@ -768,6 +791,132 @@ All material repository changes are recorded here. This log does not replace the
 - Verification: frontend lint passed with 0 errors and 15 warnings; TypeScript/Vite production build passed (266 modules; existing >500 kB chunk warning). `php artisan test --filter=InventoryStockApiTest` passed: 6 tests, 46 assertions. No browser UAT or dedicated frontend interaction test was run.
 
 
+### CHG-ERP-009 — COA standard baseline and Slice A contract
+- Defined conventional five-class COA taxonomy and explicit normal balance including contra accounts.
+- Defined company-wide account code/hierarchy/deactivation policy and proposed COA CRUD permission boundary.
+- Clarified no universal mandatory account-code catalogue; detailed default accounts remain unseeded.
+- Contract/documentation only; no application implementation or tests performed.
+
+
+### CHG-ERP-010 — General Journal and COA account mapping contract
+- Defined two distinct requirements: manual General Journal lines reference valid COA accounts; automated source events resolve debit/credit legs through configurable, effective-dated and versioned account mappings.
+- Required server-side validation of active/postable leaf accounts, centralized posting for manual and generated journals, deterministic mapping resolution, fail-closed behavior for missing/ambiguous mappings, immutable source/effect provenance and database-level duplicate-effect protection.
+- Recorded candidate event families for Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return and stock adjustment without prescribing account pairs or authorizing automatic posting.
+- Preserved DEC-001/002/003/004/009 and required approval of mapping dimensions, precedence, fallback, effective-date overlap, monetary policy and period-close concurrency before implementation.
+- Verification: documentation-only. No application code, schema, API, permissions, frontend, tests or CI changes.
+
+
+### CHG-ERP-011 — Chart of Accounts master API Slice A
+- Added company-wide `chart_of_accounts` migration with unique account code, self-referencing parent, five controlled account classes, normal balance, control-account flag and active flag.
+- Added Eloquent model with parent/children relationships and a leaf-account postability helper.
+- Added authenticated API v1 list/search/filter/pagination, detail, create and update endpoints; authorization uses `accounting.coa.view` and `accounting.coa.manage`.
+- Added self-parent and descendant-cycle checks for hierarchy updates. No delete endpoint or default COA seed was added.
+- Verification at commit `2139b6306ed5528a16acf038e92a3419d00f0d3dd57c0b804bbc7aab3b8dc220`: GitHub Actions `ERP CI` passed all three jobs — React TypeScript checks (lint/build), Laravel tests, and Laravel tests on MariaDB 10.11. Dedicated concurrent hierarchy/duplicate-code tests and browser UAT are not evidenced by this workflow and remain pending.
+
+
+### CHG-ERP-012 verification note
+- Reaffirmed the distinction between ordinary CI coverage and true hierarchy concurrency acceptance. Independent MariaDB 10.11 connections are still required for opposing re-parent races, child-create versus parent-move, and rollback/retry behavior.
+- CI run `49190520934` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks on PR #28 head `4244e6b2`. This does not certify concurrency safety.
+
+
+### CHG-ERP-017 — COA hierarchy concurrency regression test
+- Added a PHPUnit concurrency test group for the opposing-parent-move race using two forked workers, a socket start barrier, and independent MariaDB connections.
+- The workers invoke the existing COA controller update transaction and hierarchy mutex. The test asserts one HTTP 200, one HTTP 422, and an acyclic final parent graph.
+- Updated CI to exclude this dedicated test from the ordinary suite, rebuild the MariaDB test schema, and execute the group in a separate step.
+- Verification: implementation authored; dedicated MariaDB CI has not yet completed on this branch. No production application code or schema was changed. Other race scenarios and browser UAT remain pending.
+
+
+### CHG-ERP-018 — Chart of Accounts frontend workspace and CI verification
+- Added the API-backed COA workspace in `frontend/src/features/accounting/components/ChartOfAccountsPage.tsx` and its feature entrypoint; routed `/accounting/chart-of-accounts` from `App.tsx`.
+- Supports list/search/filter/server pagination, detail, create and update using existing API contracts; permission affordances use the existing COA permissions. No delete action, schema, API or business rule was added.
+- Corrected request invalidation so changing list filters/pages does not invalidate unrelated parent/detail/edit requests.
+- Verification on exact head `402b7cd38427c33d4a2c7ceaf4d97504036bda4f185c8d6fa41d1088fbc41501`: CI run `49239299509` passed Laravel tests, MariaDB 10.11 tests plus isolated COA hierarchy concurrency and mutex migration rollback/reapply, and React lint/build.
+- Browser UAT, independent review, responsive/accessibility acceptance and permission-combination checks remain outstanding. PR #32 remains unmerged and stacked on PR #31; no merge is authorized by this record.
+
+
+### CHG-ERP-019 — Document Numbering concurrency and rollback verification
+- Added MariaDB independent-process coverage proving two concurrent allocations against one configured sequence return distinct consecutive document numbers and advance the counter exactly twice.
+- Added transaction rollback coverage proving an allocated-but-rolled-back number remains available to the next transaction.
+- Included the test group in the MariaDB 10.11 CI concurrency step. Verification on exact head `309db9e7e2fe21c6f0379f3daab75d5710af49f3ada8c88c67533b47449f46a1`: CI run `49246181887` passed all three jobs; MariaDB concurrency group passed 6 tests / 27 assertions, full Laravel suite passed 143 tests / 898 assertions, frontend lint/build passed.
+- No production code, database schema, or numbering policy changed. Concurrent sequence-configuration creation and DEC-011 policy decisions remain open.
+
+
+### CHG-ERP-020 — Document sequence configuration uniqueness concurrency proof
+- Added a MariaDB independent-process test that races two inserts for the same branch-scoped document sequence and verifies the database unique index accepts one and rejects the duplicate, leaving one row.
+- CI run `49246581588` on exact code head `195877d21938d60aa9ea584035fa0c9063f002ec5c18dc41c27cb0117bbe1b5e` passed all three jobs: Laravel 143 tests / 898 assertions; MariaDB 10.11 suite and concurrency group 7 tests / 35 assertions; React TypeScript checks, lint and production build.
+- No production code, migration, schema, API, or numbering policy changed. DEC-011 and the separate operational SO/PO document-number uniqueness decision remain open.
+
+
+### CHG-ERP-021 — Accessible COA create/edit dialog behavior
+- Added dialog semantics and accessible naming to the COA create/edit form modal.
+- Added initial focus, Escape handling, Tab/Shift+Tab focus cycling, and focus restoration on dialog cleanup.
+- No backend, API, database, or accounting business-rule changes. CI and browser-level accessibility verification remain pending for this commit.
+
+
+### CHG-ERP-022 — COA dialog CI and cross-workstream audit update
+- CI run `49248939642` passed all three jobs on PR #32 head `57c9d138c005e3ad69168efde055a78b4b9b621dc22868937c741d39fdfb88f1`: Laravel, React TypeScript/lint/build, and MariaDB 10.11.
+- Confirmed current feature-branch Organization financial-year writes use a persistent mutex row and period writes lock the parent financial year. Existing overlap tests are sequential; independent-process MariaDB concurrency coverage remains a gap, not a confirmed runtime defect.
+- Reviewed Inventory reconciliation API/UI and existing multiple-transfer regression test. It verifies on-hand/ledger, reservation, and in-transit reconciliation with visible-warehouse scoping; no code or schema changed in this audit.
+- COA browser UAT remains deferred/skipped by user and is not marked passed.
+
+
+### CHG-ERP-024 — COA form and input presentation
+- Refined the Chart of Accounts search/filter controls and create/edit dialog with scoped `coa-*` classes, explicit labels, required indicator, field hints, responsive two-column/one-column layout, consistent input/select/checkbox states, and clearer action alignment.
+- Added a dedicated stylesheet at `frontend/src/features/accounting/styles/chart-of-accounts.css`; applied the same scoped presentation to the account-detail dialog and added a dimmed modal backdrop.
+- No API contract, permission, database schema, hierarchy behavior, or accounting business rule changed.
+- Verification on the working tree: `npm run lint` completed with 0 errors and 16 warnings (including existing warnings in other modules and the COA list-loading effect); `npm run build` passed; `git diff --check` passed. Vite still reports the existing >500 kB JavaScript chunk warning.
+- Browser visual review and manual UAT have not been performed. Changes remain uncommitted and unpushed.
+
+
+### CHG-ERP-025 — Baseline Chart of Accounts seeder
+- Added an idempotent `ChartOfAccountsSeeder` with a hierarchical Indonesian company COA covering assets, cash/bank, receivables, inventory, taxes, fixed assets, investments, liabilities, equity/shareholder capital, investor capital contributions, retained earnings, declared dividends, dividend payable, revenue, and expenses.
+- Registered the COA seeder in `DatabaseSeeder`; administrator account creation remains opt-in and is not added to the default seed flow.
+- Added feature coverage for hierarchy relationships, investor/dividend accounts, and repeatable seeding.
+- Verification: PHP syntax checks passed; `ChartOfAccountsSeederTest` and `ChartOfAccountsApiTest` passed (8 tests, 30 assertions).
+- Seeder was tested against the test database only. Local development database migration/seeding has not been run. The COA is a baseline template and must be reviewed/adapted to the company's legal form, reporting policies, tax treatment, and accounting mappings before production use.
+
+### CHG-ERP-026 - General Journal requirements and integration mapping
+- Added `docs/ACCOUNTING_JOURNAL_REQUIREMENTS_MAPPING.md` as a traceability baseline for manual journal entry, draft/approval/post/reversal lifecycle, COA account eligibility, period guard, source-effect identity, currency, numbering, audit/outbox, GL/Trial Balance, permissions, UI/UX and acceptance tests.
+- Mapped source-event families from Sales, Purchasing, Inventory, Finance, Manufacturing, Payroll and Fixed Assets to the accounting effects that need separate approval and implementation.
+- Preserved the CHG-ERP-010 boundary: no debit/credit account pairs, base currency, tax policy, valuation method, approval threshold, fallback account or inter-branch accounting treatment were invented.
+- Explicitly records DEC-001/002/003/004/005/006/009 as blockers for their dependent integration slices. Manual General Journal, generated journals and account mapping remain separate capabilities using one centralized posting boundary.
+- Documentation-only change. No application code, schema, API, permission, tests, CI, migration or database seeding was changed. No implementation or UAT completion is claimed.
+
+### CHG-ERP-027 - Separate Journal Entry and Account Posting Mapping workspaces
+- Documented distinct manual Journal Entry editor and automated Account Posting Mapping configuration UI, including sections, validation, preview, versioning, permissions and implementation sequence.
+- Confirmed existing Journal Entry route is currently a placeholder and mapping backend/menu/permissions are not yet present.
+- Documentation-only. No runtime code, database schema, API, permission seed, tests or UAT changed.
+
+### CHG-ERP-028 - General Journal draft vertical slice
+- Added journal_entries and journal_lines migrations aligned to the documented journal header/line model, using existing financial_periods, currencies, branches, users and chart_of_accounts tables.
+- Added JournalEntry, JournalLine, FinancialPeriod and Currency models; Journal Entry list/options/create-draft API; COA active leaf validation; open-period/date validation; balanced debit/credit validation; and journal view/manage permissions.
+- Added the Journal Entry page at the existing menu route with scoped journal-* CSS classes, header form, repeatable debit/credit lines, totals/balance indicator, and draft list.
+- Base-currency conversion is deliberately not calculated for foreign currency until rate direction and rounding policy are approved. Drafts are not posted; no GL effects or numbering are created.
+- Focused backend tests and frontend production build are being run; this change is not yet UAT-approved.
+
+### Verification update — CHG-ERP-028
+- Focused JournalEntryApiTest: 3 passed (10 assertions).
+- Full backend suite: 137 passed, 17 skipped; skips are the existing MariaDB/MySQL concurrency proofs unavailable under the current test environment.
+- Frontend production build: passed; Vite reports the existing large-chunk advisory (>500 kB).
+- Migration SQL inspected with `php artisan migrate --pretend`; migration has not been applied to the development database.
+- `git diff --check`: passed. Browser UAT remains outstanding.
+
+### CHG-ERP-029 - Account Posting Mapping configuration baseline
+- Added versioned mapping headers and journal legs with active/draft state, effective dates, source module/event/schema version and accounting effect identity.
+- Added permission-gated list/options/create-draft/activate/preview APIs and dedicated Accounting menu page.
+- Mapping legs require active leaf COA accounts and at least one DEBIT plus one CREDIT. Activation rejects overlapping active effective ranges for the same source event and accounting effect. Preview fails closed for missing or ambiguous mappings.
+- No account pairs, amount formulas, tax resolvers, dimensions or source-event contracts are preconfigured. Preview shows configured COA legs only; it never creates or posts a journal.
+- Account Posting Mapping migration is present and recorded as applied in the local development database. Backend suite: 141 passed, 17 skipped; frontend production build passed; diff check passed. Browser UAT remains outstanding.
+
+### CHG-ERP-030 - Accounting UI title normalization
+- Renamed the active accounting menu and page heading from Journal Entry to Jurnal Umum; breadcrumb follows the menu label.
+- Renamed Account Posting Mapping to Pemetaan Akun Jurnal in the menu and page heading; clarified its Indonesian description and permission labels.
+- No API contract, database schema or posting lifecycle behavior changed in this title-only refinement.
+
+### CHG-ERP-031 - Draft account posting mapping seeder
+- Added AccountPostingMappingSeeder with 12 version-1 mapping templates covering sales invoice recognition and COGS, purchase invoice, customer receipt allocation, supplier payment allocation, manufacturing material issue/output, payroll accrual, machinery depreciation, investor capital contribution, and dividend declaration/payment.
+- Templates resolve COA by stable account_code, require active leaf accounts, create balanced-side DEBIT/CREDIT legs, and are always created as DRAFT. Existing versions and user-edited configurations are not overwritten on rerun.
+- DatabaseSeeder now runs mapping seeder after ChartOfAccountsSeeder. The templates are proposals only: source amount resolvers, tax applicability, product/category account derivation, payment account selection, dimensions, and accounting policy still require review before activation.
 ### CHG-ERP-006 — Accounting shared platform contract review
 - Verified the concrete HTTP idempotency scope/24-hour TTL and documented why it cannot replace durable accounting source-effect uniqueness.
 - Verified outbox dispatch/retry behavior and documented redelivery risk and consumer idempotency requirement.
@@ -788,3 +937,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added an independent-process MariaDB test for concurrent preferred-supplier updates against two supplier links for the same product.
 - The test verifies the existing Product row lock protocol leaves exactly one preferred supplier after both operations complete. Existing sequential behavior tests remain unchanged.
 - No application runtime behavior, schema, migration, endpoint, permission or business rule changed. CI and review are pending.
+
+
+### CHG-ACC-001 - Journal entry and account posting mapping foundation
+- Integrated the COA and Accounting workstream with the current main branch.
+- Added journal entry draft API and balanced-line validation, account posting mapping version/leg APIs, draft mapping templates, COA seed baseline, frontend pages, routes, permissions, migrations and feature tests.
+- Mapping templates are seeded as drafts; activation and accounting policy remain subject to review. Journal posting and integration with purchasing invoices are not implied by this change.
+- Verification on the integration branch: 143 Laravel tests passed, 17 skipped (including database-specific concurrency tests); frontend TypeScript/Vite production build passed with a chunk-size warning. MariaDB concurrency, CI and browser UAT remain separate gates.
