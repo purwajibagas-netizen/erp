@@ -794,3 +794,12 @@ This is the first application-code slice only. It does not implement journal ent
 - Inventory & Warehouse source review confirms a read-only `GET /api/v1/inventory/reconciliation` endpoint and InventoryWorkspace route. The endpoint compares on-hand vs ledger net, reserved vs active reservation net, and in-transit vs transfer-dispatch less receipt quantities; it filters to warehouses visible to the authenticated user and supports warehouse/product filters and pagination.
 - Existing `InventoryReconciliationMultipleTransfersTest` exercises two separate transfer lines/transfers, one received and one still in transit, and verifies a deliberate +1 in-transit discrepancy is reported. Stock transfer source confirms one dispatch/receipt lifecycle per transfer aggregate (draft -> in_transit -> received) and ledger links by source line. No business rule or reconciliation SQL changed in this audit.
 - Next independent delivery candidate: add MariaDB independent-process tests for financial-year overlap serialization and period overlap serialization, using the existing mutex/parent-row lock path; retain all COA UAT deferral status. No application code or schema changed in this audit entry.
+
+
+## Finance & Accounting — COA Detail dialog accessibility follow-up (2026-12-14)
+
+- Updated `frontend/src/features/accounting/components/ChartOfAccountsPage.tsx` so the Detail account dialog now receives initial focus, traps Tab/Shift+Tab within the dialog, closes on Escape, and restores focus to the invoking Detail button when dismissed.
+- Kept the existing Add/Edit dialog behavior and all COA API, permission, hierarchy, and accounting rules unchanged.
+- The frontend package currently exposes lint and production-build scripts but no dedicated component-test or browser-test script. Therefore this change has source-level implementation only at this point; keyboard interaction, screen-reader behavior, desktop/mobile browser UAT, and post-change CI remain pending.
+- Pre-change baseline: CI run `49258245667` succeeded for head `7da6e7682226bdc650b360e3428813eb60df2c96a17ebfe7a8a49f0529129aef`. That run does not validate this follow-up commit.
+- PR #31 remains open and must not be accepted or merged until current-head CI, independent review, and the agreed COA UAT matrix are complete.
