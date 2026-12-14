@@ -774,3 +774,10 @@ All material repository changes are recorded here. This log does not replace the
 - Verified transaction-bound fiscal-year document numbering, row locking, branch-specific precedence and global fallback.
 - Confirmed FinancialPeriod master model is not itself a posting lock or close/reopen workflow.
 - No application code, schema, migration, API, permission or frontend behavior changed. No tests, CI, migration, concurrency tests, browser UAT or production checks run for this documentation change.
+
+
+### CHG-IDENTITY-005 — Generic authentication failure regression (2026-12-14)
+
+- Added a focused AuthenticationTest proving an unknown email and a wrong password return the same HTTP status and generic validation message, as required by Master ERP Appendix D.3.
+- Existing AuthController already uses the generic message; this change adds regression protection only and does not alter runtime behavior.
+- CI is pending on the new PR head. Session listing/revocation, MFA, security-event audit and employee linkage are not part of this change; related policy gates remain open.
