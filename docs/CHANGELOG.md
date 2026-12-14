@@ -837,3 +837,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added dialog semantics and accessible naming to the COA create/edit form modal.
 - Added initial focus, Escape handling, Tab/Shift+Tab focus cycling, and focus restoration on dialog cleanup.
 - No backend, API, database, or accounting business-rule changes. CI and browser-level accessibility verification remain pending for this commit.
+
+
+### CHG-ERP-022 — COA dialog CI and cross-workstream audit update
+- CI run `49248939642` passed all three jobs on PR #32 head `57c9d138c005e3ad69168efde055a78b4b9b621dc22868937c741d39fdfb88f1`: Laravel, React TypeScript/lint/build, and MariaDB 10.11.
+- Confirmed current feature-branch Organization financial-year writes use a persistent mutex row and period writes lock the parent financial year. Existing overlap tests are sequential; independent-process MariaDB concurrency coverage remains a gap, not a confirmed runtime defect.
+- Reviewed Inventory reconciliation API/UI and existing multiple-transfer regression test. It verifies on-hand/ledger, reservation, and in-transit reconciliation with visible-warehouse scoping; no code or schema changed in this audit.
+- COA browser UAT remains deferred/skipped by user and is not marked passed.
