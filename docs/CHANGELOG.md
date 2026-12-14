@@ -798,3 +798,8 @@ All material repository changes are recorded here. This log does not replace the
 - Added authenticated API v1 list/search/filter/pagination, detail, create and update endpoints; authorization uses `accounting.coa.view` and `accounting.coa.manage`.
 - Added self-parent and descendant-cycle checks for hierarchy updates. No delete endpoint or default COA seed was added.
 - Verification at commit `2139b6306ed5528a16acf038e92a3419d00f0d3dd57c0b804bbc7aab3b8dc220`: GitHub Actions `ERP CI` passed all three jobs — React TypeScript checks (lint/build), Laravel tests, and Laravel tests on MariaDB 10.11. Dedicated concurrent hierarchy/duplicate-code tests and browser UAT are not evidenced by this workflow and remain pending.
+
+
+### CHG-ERP-012 verification note
+- Reaffirmed the distinction between ordinary CI coverage and true hierarchy concurrency acceptance. Independent MariaDB 10.11 connections are still required for opposing re-parent races, child-create versus parent-move, and rollback/retry behavior.
+- The current PR head must pass the repository workflow before ordinary CI coverage can be recorded; this does not certify concurrency safety.
