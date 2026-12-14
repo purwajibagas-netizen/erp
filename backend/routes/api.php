@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\AccountPostingMappingController;
+use App\Http\Controllers\Api\V1\TaxConfigurationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -202,6 +203,13 @@ Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')
     Route::post('/account-posting-mappings', [AccountPostingMappingController::class, 'store'])->name('mappings.store');
     Route::post('/account-posting-mappings/{mapping}/activate', [AccountPostingMappingController::class, 'activate'])->whereNumber('mapping')->name('mappings.activate');
     Route::post('/account-posting-mappings/preview', [AccountPostingMappingController::class, 'preview'])->name('mappings.preview');
+    Route::get('/tax/types', [TaxConfigurationController::class, 'types'])->name('tax.types.index');
+    Route::post('/tax/types', [TaxConfigurationController::class, 'storeType'])->name('tax.types.store');
+    Route::get('/tax/codes', [TaxConfigurationController::class, 'codes'])->name('tax.codes.index');
+    Route::post('/tax/codes', [TaxConfigurationController::class, 'storeCode'])->name('tax.codes.store');
+    Route::get('/tax/codes/{taxCode}/rates', [TaxConfigurationController::class, 'rates'])->whereNumber('taxCode')->name('tax.rates.index');
+    Route::post('/tax/codes/{taxCode}/rates', [TaxConfigurationController::class, 'storeRate'])->whereNumber('taxCode')->name('tax.rates.store');
+    Route::post('/tax/codes/{taxCode}/preview', [TaxConfigurationController::class, 'preview'])->whereNumber('taxCode')->name('tax.preview');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {

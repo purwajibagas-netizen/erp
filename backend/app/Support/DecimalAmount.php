@@ -87,6 +87,65 @@ final class DecimalAmount
         return self::formatScaled(self::subtractIntegers($a, $b), 6);
     }
 
+    /**
+     * Calculate a percentage tax from an exclusive taxable base.
+     * Amounts use scale 4 and percentage rates use scale 6; rounding is half-up to scale 4.
+     */
+    public static function percentageAmount(string|int|float $amount, string|int|float $rate): string
+    {
+        $amountScaled = self::scaledInteger((string) $amount, 4);
+        $rateScaled = self::scaledInteger((string) $rate, 6);
+        if (self::compare($rateScaled, '100000000') > 0) {
+            throw new InvalidArgumentException('Tax rate cannot exceed 100 percent.');
+        }
+
+        $product = self::multiply($amountScaled, $rateScaled);
+        return self::formatScaled(self::divideRounded($product, '100000000'), 4);
+    }
+
+    /**
+     * Extract the tax component from a tax-inclusive gross amount.
+     * The taxable base is rounded half-up to scale 4; tax is gross minus that base.
+     */
+    public static function inclusiveTaxAmount(string|int|float $grossAmount, string|int|float $rate): string
+    {
+        $grossScaled = self::scaledInteger((string) $grossAmount, 4);
+        $rateScaled = self::scaledInteger((string) $rate, 6);
+        if (self::compare($rateScaled, '100000000') > 0) {
+            throw new InvalidArgumentException('Tax rate cannot exceed 100 percent.');
+        }
+
+        $baseNumerator = self::multiply($grossScaled, '100000000');
+        $baseDenominator = self::addIntegers('100000000', $rateScaled);
+        $baseScaled = self::divideRounded($baseNumerator, $baseDenominator);
+
+        return self::formatScaled(self::subtractIntegers($grossScaled, $baseScaled), 4);
+    }
+
+    private static function divideRounded(string $numerator, string $denominator): string
+    {
+        if ($denominator === '0') {
+            throw new InvalidArgumentException('Division by zero.');
+        }
+
+        $quotient = '0';
+        $remainder = '0';
+        foreach (str_split(self::normalizeInteger($numerator)) as $digit) {
+            $remainder = self::normalizeInteger(($remainder === '0' ? '' : $remainder) . $digit);
+            $quotient = self::normalizeInteger($quotient . '0');
+            while (self::compare($remainder, $denominator) >= 0) {
+                $remainder = self::subtractIntegers($remainder, $denominator);
+                $quotient = self::addIntegers($quotient, '1');
+            }
+        }
+
+        if (self::compare(self::multiply($remainder, '2'), $denominator) >= 0) {
+            $quotient = self::addIntegers($quotient, '1');
+        }
+
+        return $quotient;
+    }
+
     private static function subtractIntegers(string $left, string $right): string
     {
         $i = strlen($left) - 1;
