@@ -789,3 +789,11 @@ All material repository changes are recorded here. This log does not replace the
 - Defined the centralized resolver boundary, ordered resolution stages, logical schema candidates, failure taxonomy, atomicity expectations and verification gates.
 - Left mapping dimensions, specificity precedence, effective-date overlap, maker-checker, version activation/backdating, source-event accounting contracts, monetary policy and period-close concurrency unresolved. No debit/credit pairs or automatic operational postings were approved.
 - Verification: documentation-only. No application code, schema, API, permissions, frontend, tests, CI, migration execution or UAT changes.
+
+
+### CHG-ERP-012 — Account Mapping dimension review matrix (proposal)
+- Added a per-event candidate dimension matrix for the accounting source-event families already identified in CHG-ERP-010.
+- Separated mandatory source event/effect identity from optional mapping dimensions and provenance-only attributes; explicitly marked all dimensions and precedence as pending owner decisions.
+- Added conservative recommendations and decision gates for branch, warehouse, product/inventory class, tax treatment, partner class, currency, effective-date overlap, version activation and maker-checker.
+- Preserved CHG-ERP-011 fail-closed behavior; no account pairs, mapping rows, physical schema, resolver, API, UI or operational posting implementation was added.
+- Verification: documentation-only; no application tests, CI, migration, browser UAT or production verification performed.
