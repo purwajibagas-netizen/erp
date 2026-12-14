@@ -1,15 +1,15 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\DocumentSequence;
-use App\\Models\\FinancialYear;
-use App\\Services\\DocumentNumberService;
-use Illuminate\\Foundation\\Testing\\DatabaseMigrations;
-use Illuminate\\Support\\Carbon;
-use Illuminate\\Support\\Facades\\DB;
-use PHPUnit\\Framework\\Attributes\\Group;
-use Tests\\TestCase;
+use App\Models\DocumentSequence;
+use App\Models\FinancialYear;
+use App\Services\DocumentNumberService;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
 use Throwable;
 
 #[Group('mariadb-concurrency')]
@@ -47,7 +47,7 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
 
         try {
             foreach ($workers as $worker) {
-                fwrite($worker['socket'], "GO\\n");
+                fwrite($worker['socket'], "GO\n");
                 fflush($worker['socket']);
             }
 
@@ -106,10 +106,10 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
                     Carbon::parse('2026-06-15')
                 );
 
-                throw new \\RuntimeException('Force transaction rollback.');
+                throw new \RuntimeException('Force transaction rollback.');
             });
             $this->fail('Expected transaction rollback exception was not thrown.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertSame('Force transaction rollback.', $exception->getMessage());
         }
 
@@ -177,7 +177,7 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
                 fwrite($childSocket, json_encode([
                     'worker' => $name,
                     'number' => $number,
-                ], JSON_THROW_ON_ERROR)."\\n");
+                ], JSON_THROW_ON_ERROR)."\n");
                 fflush($childSocket);
                 fclose($childSocket);
                 exit(0);
@@ -185,7 +185,7 @@ class MariaDbDocumentNumberConcurrencyTest extends TestCase
                 fwrite($childSocket, json_encode([
                     'worker' => $name,
                     'error' => $exception::class.': '.$exception->getMessage(),
-                ], JSON_THROW_ON_ERROR)."\\n");
+                ], JSON_THROW_ON_ERROR)."\n");
                 fflush($childSocket);
                 fclose($childSocket);
                 exit(1);
