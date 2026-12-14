@@ -221,10 +221,11 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
                     ['HTTP_ACCEPT' => 'application/json']
                 );
 
-                $controller = app(ChartOfAccountController::class);
-                $response = $isCreate
-                    ? $controller->store($request)
-                    : $controller->update($request, ChartOfAccount::query()->findOrFail($accountId));
+                // Exercise the real API route, auth:sanctum middleware, route model binding,
+                // and controller instead of bypassing the HTTP pipeline.
+                $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
+                $response = $kernel->handle($request);
+                $kernel->terminate($request, $response);
 
                 $result = ['status' => $response->getStatusCode()];
             } catch (HttpExceptionInterface $exception) {
