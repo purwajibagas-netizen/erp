@@ -971,3 +971,30 @@ All material repository changes are recorded here. This log does not replace the
 - Distinguished shared infrastructure from missing Accounting domain capabilities; no COA, journal posting, GL, Trial Balance, AP/AR, payments/receipts or bank reconciliation implementation is claimed.
 - Documented implementation gates and non-equivalences, including why idempotency middleware is not sufficient by itself, period CRUD is not period lock, outbox is not journal posting, and Goods Receipt stock posting does not establish an accounting recognition policy.
 - No application code, schema, migration, API, permission or frontend behavior changed. No tests, CI, migration, concurrency verification, browser UAT or production checks run.
+
+## Consolidated branch history
+
+### CHG-ERP-013 — Accounting Posting Boundary Repository Readiness Audit
+- Audited the existing financial-year/period, document-numbering, HTTP idempotency and transactional outbox components against the future accounting posting requirements.
+- Identified the missing shared period close/post lock protocol, durable source/effect uniqueness, atomic journal/source/audit/outbox transaction contract, and COA target mutation/posting concurrency requirements.
+- Clarified that document numbering, HTTP idempotency and outbox publication are supporting infrastructure, not accounting ledger or posting controls.
+- Recommended a gated sequence from COA verification through period-lock contract, durable journal identity, manual General Journal, and then approved automated mappings.
+- Documentation-only audit; no application code, schema, tests, CI, migration, concurrency verification, UAT or automatic posting added.
+
+### CHG-ERP-014 — Financial Period Close and Journal Posting Lock Contract
+- Proposed a shared period-row lock protocol to serialize period close and journal posting, requiring post-lock state revalidation inside the transaction.
+- Specified atomic journal/source-effect/audit/outbox persistence, lock ordering, fail-closed date resolution, retry behavior and MariaDB concurrency gates.
+- Recorded owner decisions still required for status transitions, close preconditions, reopen, backdating, reversal in closed periods and financial-year interaction.
+- Documentation-only proposal; no application implementation or verification was performed.
+
+### CHG-ERP-016 — COA hierarchy concurrency test plan
+- Added an explicit MariaDB 10.11 concurrency verification plan for opposing parent moves, child creation versus parent move, competing hierarchy writes, rollback while holding the mutex, and missing-mutex fail-closed behavior.
+- Documented verified CI prerequisites (PHP 8.2, pcntl, MariaDB 10.11) and the need for committed fixtures, independent worker connections, deterministic barriers, and reliable worker cleanup.
+- Clarified that ordinary CI success is not concurrency evidence. PR #28 remains pending the dedicated race tests, migration rollback verification, and browser UAT.
+- Verification: documentation-only. No application code, schema, API, tests, or CI workflow was changed by this change.
+
+### CHG-ERP-008 — COA Slice A repository readiness audit
+- Verified reusable organization, branch access, permission/role, master-data API/CRUD, financial-period serialization and document-numbering conventions.
+- Found no COA model, migration, controller/route or Accounting permission codes in the inspected main tree.
+- Recorded unresolved COA taxonomy, code/hierarchy/control-account, company/branch scope, reporting classification, audit and permission decisions.
+- Bounded documentation review only. No application code, schema, migration, API, permissions, frontend or configuration changed; no tests, CI, migration, browser UAT or production checks run.
