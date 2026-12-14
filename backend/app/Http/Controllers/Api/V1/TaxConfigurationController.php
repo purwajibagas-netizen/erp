@@ -134,6 +134,7 @@ class TaxConfigurationController extends Controller
         ]);
 
         abort_unless($taxCode->application_scope === 'purchase_line', 422, 'Preview ini hanya mendukung tax code dengan scope purchase_line.');
+        abort_unless(! $taxCode->taxType()->value('is_withholding'), 422, 'Withholding tax tidak dihitung melalui preview PPN/pajak masukan pada invoice line.');
         abort_unless($taxCode->calculation_method === 'percentage', 422, 'Metode kalkulasi tax code belum didukung.');
         $rate = $calculator->resolveRate($taxCode, $data['transaction_date']);
         $calculation = $calculator->calculate((string) $data['amount'], (string) $rate->rate, $taxCode->price_mode);
