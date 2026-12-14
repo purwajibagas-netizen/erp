@@ -805,3 +805,10 @@ All material repository changes are recorded here. This log does not replace the
 - Clarified that document numbering, HTTP idempotency and outbox publication are supporting infrastructure, not accounting ledger or posting controls.
 - Recommended a gated sequence from COA verification through period-lock contract, durable journal identity, manual General Journal, and then approved automated mappings.
 - Documentation-only audit; no application code, schema, tests, CI, migration, concurrency verification, UAT or automatic posting added.
+
+
+### CHG-ERP-014 — Financial Period Close and Journal Posting Lock Contract
+- Proposed a shared period-row lock protocol to serialize period close and journal posting, requiring post-lock state revalidation inside the transaction.
+- Specified atomic journal/source-effect/audit/outbox persistence, lock ordering, fail-closed date resolution, retry behavior and MariaDB concurrency gates.
+- Recorded owner decisions still required for status transitions, close preconditions, reopen, backdating, reversal in closed periods and financial-year interaction.
+- Documentation-only proposal; no application implementation or verification was performed.
