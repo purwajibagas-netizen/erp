@@ -66,7 +66,7 @@ class TaxCalculationServiceTest extends TestCase
 
     public function test_rate_above_one_hundred_percent_is_rejected(): void
     {
-        $this->expectException(\\InvalidArgumentException::class);
+        $this->expectException(\InvalidArgumentException::class);
         DecimalAmount::percentageAmount('10.0000', '100.000001');
     }
 }
