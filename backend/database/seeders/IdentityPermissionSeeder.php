@@ -71,7 +71,7 @@ class IdentityPermissionSeeder extends Seeder
             ['code' => 'accounting.journals.view', 'name' => 'Melihat jurnal umum', 'module' => 'accounting'],
             ['code' => 'accounting.journals.manage', 'name' => 'Membuat dan mengelola draft jurnal', 'module' => 'accounting'],
             ['code' => 'accounting.mappings.view', 'name' => 'Melihat konfigurasi pemetaan akun jurnal', 'module' => 'accounting'],
-            ['code' => 'accounting.mappings.manage', 'name' => 'Membuat dan mengaktifkan versi pemetaan akun jurnal', 'module' => 'accounting'],
+            ['code' => 'accounting.mappings.manage', 'name' => 'Membuat dan mengaktifkan versi pemetaan akun jurnal', 'module' => 'accounting'],\n            ['code' => 'accounting.taxes.view', 'name' => 'Melihat konfigurasi pajak', 'module' => 'accounting'],\n            ['code' => 'accounting.taxes.manage', 'name' => 'Mengelola konfigurasi pajak', 'module' => 'accounting'],
             ['code' => 'notifications.view', 'name' => 'Melihat notifikasi pribadi', 'module' => 'shared-services'],
         ];
 
