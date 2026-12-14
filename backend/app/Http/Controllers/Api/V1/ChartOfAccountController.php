@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\\Http\\Controllers\\Api\\V1;
 
-use App\Http\Controllers\Controller;
-use App\Models\ChartOfAccount;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
+use App\\Http\\Controllers\\Controller;
+use App\\Models\\ChartOfAccount;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Gate;
+use Illuminate\\Validation\\Rule;
 
 class ChartOfAccountController extends Controller
 {
@@ -77,7 +78,13 @@ class ChartOfAccountController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $account = ChartOfAccount::query()->create($data);
+        $account = DB::transaction(function () use ($data): ChartOfAccount {
+            if (($data['parent_id'] ?? null) !== null) {
+                $this->lockHierarchy();
+            }
+
+            return ChartOfAccount::query()->create($data);
+        });
 
         return $this->success($account->load('parent:id,account_code,account_name'), status: 201);
     }
@@ -96,16 +103,40 @@ class ChartOfAccountController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        if (array_key_exists('parent_id', $data) && $data['parent_id'] !== null) {
-            abort_if((int) $data['parent_id'] === (int) $chartOfAccount->id, 422, 'Akun tidak dapat menjadi induk bagi dirinya sendiri.');
+        $account = DB::transaction(function () use ($data, $chartOfAccount): ChartOfAccount {
+            if (array_key_exists('parent_id', $data)) {
+                $this->lockHierarchy();
 
-            $descendantIds = $this->descendantIds($chartOfAccount);
-            abort_if(in_array((int) $data['parent_id'], $descendantIds, true), 422, 'Hierarki akun tidak boleh membentuk siklus.');
+                if ($data['parent_id'] !== null) {
+                    abort_if((int) $data['parent_id'] === (int) $chartOfAccount->id, 422, 'Akun tidak dapat menjadi induk bagi dirinya sendiri.');
+
+                    $descendantIds = $this->descendantIds($chartOfAccount);
+                    abort_if(in_array((int) $data['parent_id'], $descendantIds, true), 422, 'Hierarki akun tidak boleh membentuk siklus.');
+                }
+            }
+
+            $chartOfAccount->update($data);
+
+            return $chartOfAccount->refresh();
+        });
+
+        return $this->success($account->load('parent:id,account_code,account_name'));
+    }
+
+    /**
+     * Serialize every API operation that can add or move a parent-child edge.
+     * The singleton row must be locked before reading the hierarchy.
+     */
+    private function lockHierarchy(): void
+    {
+        $lock = DB::table('chart_of_account_hierarchy_locks')
+            ->where('id', 1)
+            ->lockForUpdate()
+            ->first();
+
+        if ($lock === null) {
+            throw new \\RuntimeException('Chart of account hierarchy mutex is missing.');
         }
-
-        $chartOfAccount->update($data);
-
-        return $this->success($chartOfAccount->refresh()->load('parent:id,account_code,account_name'));
     }
 
     private function descendantIds(ChartOfAccount $account): array
