@@ -831,3 +831,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added a MariaDB independent-process test that races two inserts for the same branch-scoped document sequence and verifies the database unique index accepts one and rejects the duplicate, leaving one row.
 - CI run `49246581588` on exact code head `195877d21938d60aa9ea584035fa0c9063f002ec5c18dc41c27cb0117bbe1b5e` passed all three jobs: Laravel 143 tests / 898 assertions; MariaDB 10.11 suite and concurrency group 7 tests / 35 assertions; React TypeScript checks, lint and production build.
 - No production code, migration, schema, API, or numbering policy changed. DEC-011 and the separate operational SO/PO document-number uniqueness decision remain open.
+
+
+### CHG-ERP-021 — Accessible COA create/edit dialog behavior
+- Added dialog semantics and accessible naming to the COA create/edit form modal.
+- Added initial focus, Escape handling, Tab/Shift+Tab focus cycling, and focus restoration on dialog cleanup.
+- No backend, API, database, or accounting business-rule changes. CI and browser-level accessibility verification remain pending for this commit.
