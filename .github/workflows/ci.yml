@@ -102,6 +102,11 @@ jobs:
       - name: Rebuild isolated MariaDB schema for COA concurrency test
         run: php artisan migrate:fresh --force
 
+      - name: Verify COA hierarchy mutex migration rollback and reapply
+        run: |
+          php artisan migrate:rollback --step=1 --force
+          php artisan migrate --force
+
       - name: Run COA hierarchy concurrency test on MariaDB
         run: php artisan test --group=mariadb-concurrency
 
