@@ -772,3 +772,18 @@ This is the first application-code slice only. It does not implement journal ent
 - The Detail panel retains its existing dialog semantics. No API, backend authorization, accounting rules, or database schema changed.
 - Commit `cc612f6558280c9c07729a4a132b5abb3bb656e86416fd7486e4df670d3cee06`. Automated CI for this exact UI change and actual browser/assistive-technology verification are still pending; do not mark accessibility acceptance complete yet.
 - MariaDB concurrency proof from run `49248408446` passed: 7 tests / 35 assertions, including independent allocation, duplicate branch-sequence insert rejection, and transaction rollback. The stricter duplicate assertion in test commit `d617159528eaa7e49e09696596da890963bc1833fd0192d6b77d7836cbb8bac6` was also included in a subsequent successful MariaDB run.
+
+
+## COA frontend — accessibility dialog CI verification (2026-12-14)
+
+- CI run `49248939642` on exact PR #32 head `57c9d138c005e3ad69168efde055a78b4b9b621dc22868937c741d39fdfb88f1` completed successfully in all three jobs: Laravel tests, React TypeScript checks (including lint/build), and Laravel tests on MariaDB 10.11.
+- This verifies automated compatibility of the dialog semantics/focus/keyboard implementation and the documentation changes at that exact head. It is not browser-level assistive-technology evidence; COA browser UAT remains DEFERRED / SKIPPED BY USER.
+- PR #32 remains open and unmerged, stacked on PR #31.
+
+## Cross-workstream audit — Organization date-range and Inventory reconciliation (2026-12-14)
+
+- Core & Organization source review on the current feature branch confirms `FinancialYearController::store()` serializes financial-year range writes using the persistent `organization_date_range_locks` row (`lockForUpdate()`) inside a transaction, then checks overlap before insert. `storePeriod()` locks the parent FinancialYear row before duplicate period-code and date-overlap checks. This supersedes older repository notes that described year/period overlap validation as query-then-insert without serialization on this branch; branch/main differences must be kept explicit.
+- Existing `OrganizationApiTest` / `FinancialMasterDataApiTest` prove sequential overlap rejection. No independent-process MariaDB race test for overlapping financial-year creation or overlapping period creation was identified in the inspected test inventory. This is a concurrency-test gap, not a confirmed runtime defect; the mutex implementation is present.
+- Inventory & Warehouse source review confirms a read-only `GET /api/v1/inventory/reconciliation` endpoint and InventoryWorkspace route. The endpoint compares on-hand vs ledger net, reserved vs active reservation net, and in-transit vs transfer-dispatch less receipt quantities; it filters to warehouses visible to the authenticated user and supports warehouse/product filters and pagination.
+- Existing `InventoryReconciliationMultipleTransfersTest` exercises two separate transfer lines/transfers, one received and one still in transit, and verifies a deliberate +1 in-transit discrepancy is reported. Stock transfer source confirms one dispatch/receipt lifecycle per transfer aggregate (draft -> in_transit -> received) and ledger links by source line. No business rule or reconciliation SQL changed in this audit.
+- Next independent delivery candidate: add MariaDB independent-process tests for financial-year overlap serialization and period overlap serialization, using the existing mutex/parent-row lock path; retain all COA UAT deferral status. No application code or schema changed in this audit entry.
