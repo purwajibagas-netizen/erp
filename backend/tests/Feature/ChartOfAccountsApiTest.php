@@ -67,6 +67,22 @@ class ChartOfAccountsApiTest extends TestCase
             ->assertJsonValidationErrors(['per_page']);
     }
 
+    public function test_list_ignores_search_values_that_contain_only_whitespace(): void
+    {
+        $user = $this->actor(['accounting.coa.view']);
+        ChartOfAccount::query()->create([
+            'account_code' => '1000',
+            'account_name' => 'Aset',
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->getJson('/api/v1/accounting/chart-of-accounts?search=%20%20%20')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
     public function test_list_can_filter_root_accounts_explicitly(): void
     {
         $user = $this->actor(['accounting.coa.view']);
