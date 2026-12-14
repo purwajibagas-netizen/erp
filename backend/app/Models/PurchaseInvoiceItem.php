@@ -19,4 +19,5 @@ class PurchaseInvoiceItem extends Model
     public function product(): BelongsTo { return $this->belongsTo(Product::class); }
     public function unit(): BelongsTo { return $this->belongsTo(Unit::class); }
     public function matchAllocations(): HasMany { return $this->hasMany(ThreeWayMatchAllocation::class, 'purchase_invoice_item_id'); }
+    public function taxes(): HasMany { return $this->hasMany(PurchaseInvoiceItemTax::class, 'purchase_invoice_item_id'); }
 }
