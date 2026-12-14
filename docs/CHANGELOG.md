@@ -781,3 +781,10 @@ All material repository changes are recorded here. This log does not replace the
 - Added a focused AuthenticationTest proving an unknown email and a wrong password return the same HTTP status and generic validation message, as required by Master ERP Appendix D.3.
 - Existing AuthController already uses the generic message; this change adds regression protection only and does not alter runtime behavior.
 - CI is pending on the new PR head. Session listing/revocation, MFA, security-event audit and employee linkage are not part of this change; related policy gates remain open.
+
+
+### CHG-MD-010 — Preferred supplier concurrency verification (2026-12-14)
+
+- Added an independent-process MariaDB test for concurrent preferred-supplier updates against two supplier links for the same product.
+- The test verifies the existing Product row lock protocol leaves exactly one preferred supplier after both operations complete. Existing sequential behavior tests remain unchanged.
+- No application runtime behavior, schema, migration, endpoint, permission or business rule changed. CI and review are pending.
