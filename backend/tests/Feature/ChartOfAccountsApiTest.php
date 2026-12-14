@@ -49,6 +49,76 @@ class ChartOfAccountsApiTest extends TestCase
             ->assertJsonPath('data.0.children_count', 0);
     }
 
+    public function test_list_rejects_invalid_filter_values_instead_of_coercing_them(): void
+    {
+        $user = $this->actor(['accounting.coa.view']);
+
+        $this->actingAs($user, 'web')
+            ->getJson('/api/v1/accounting/chart-of-accounts?is_active=not-a-boolean')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['is_active']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?account_type=UNKNOWN')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['account_type']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?per_page=1000')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['per_page']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?page=0')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['page']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?parent_id=999999')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['parent_id']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?search='.str_repeat('x', 101))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['search']);
+    }
+
+    public function test_list_ignores_search_values_that_contain_only_whitespace(): void
+    {
+        $user = $this->actor(['accounting.coa.view']);
+        ChartOfAccount::query()->create([
+            'account_code' => '1000',
+            'account_name' => 'Aset',
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->getJson('/api/v1/accounting/chart-of-accounts?search=%20%20%20')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
+    public function test_list_can_filter_root_accounts_explicitly(): void
+    {
+        $user = $this->actor(['accounting.coa.view']);
+        ChartOfAccount::query()->create([
+            'account_code' => '1000',
+            'account_name' => 'Aset Induk',
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+        ChartOfAccount::query()->create([
+            'account_code' => '1100',
+            'account_name' => 'Kas',
+            'parent_id' => ChartOfAccount::query()->where('account_code', '1000')->value('id'),
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->getJson('/api/v1/accounting/chart-of-accounts?parent_id=')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.account_code', '1000');
+    }
+
     public function test_user_without_view_permission_is_forbidden(): void
     {
         $user = $this->actor([]);

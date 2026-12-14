@@ -789,3 +789,9 @@ All material repository changes are recorded here. This log does not replace the
 - Added authenticated API v1 list/search/filter/pagination, detail, create and update endpoints; authorization uses `accounting.coa.view` and `accounting.coa.manage`.
 - Added self-parent and descendant-cycle checks for hierarchy updates. No delete endpoint or default COA seed was added.
 - Verification at commit `2139b6306ed5528a16acf038e92a3419d00f0d3dd57c0b804bbc7aab3b8dc220`: GitHub Actions `ERP CI` passed all three jobs — React TypeScript checks (lint/build), Laravel tests, and Laravel tests on MariaDB 10.11. Dedicated concurrent hierarchy/duplicate-code tests and browser UAT are not evidenced by this workflow and remain pending.
+- Follow-up hardening branch validates list query filters (`search`, account class, active flag, parent, pagination) and supports explicit root-account filtering; regression tests added. CI status for this follow-up branch is pending.
+
+
+### CHG-ERP-013 — COA list query validation follow-up
+- Documented the API query contract implemented by PR #22: bounded search, enum and boolean validation, existing parent validation, bounded pagination, and explicit root-account filtering.
+- CI run `49190510667` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks for the current PR head `abb79fd2`. This does not establish hierarchy concurrency or browser UAT.
