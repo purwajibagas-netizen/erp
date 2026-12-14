@@ -49,7 +49,7 @@ return new class extends Migration
         Schema::create('purchase_invoice_item_taxes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('purchase_invoice_item_id')->constrained()->restrictOnDelete();
-            $table->unsignedBigInteger('tax_code_id')->nullable();
+            $table->foreignId('tax_code_id')->nullable()->constrained('tax_codes')->nullOnDelete();
             $table->string('tax_code_snapshot', 48);
             $table->string('tax_name_snapshot', 160);
             $table->string('tax_type_snapshot', 32);
