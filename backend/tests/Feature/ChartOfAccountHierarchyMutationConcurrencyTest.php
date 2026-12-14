@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Models\ChartOfAccount;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -157,9 +155,9 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
         ]);
     }
 
-    private function dispatchApiRequest(Request $request): \\Symfony\\Component\\HttpFoundation\\Response
+    private function dispatchApiRequest(Request $request): \Symfony\Component\HttpFoundation\Response
     {
-        $kernel = app(\\Illuminate\\Contracts\\Http\\Kernel::class);
+        $kernel = app(\Illuminate\Contracts\Http\Kernel::class);
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
 
