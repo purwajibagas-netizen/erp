@@ -661,3 +661,11 @@ Reservation creation intentionally remains in Sales Fulfillment because that flo
 - DocumentNumberService requires caller-owned transaction, locks the fiscal-year/branch sequence row and supports branch-specific sequence precedence with global fallback. Reuse only after journal numbering policy is approved and sequence configured.
 - FinancialPeriod model/master APIs do not establish posting lock/close concurrency. Accounting needs a shared lock/transaction boundary for period close vs journal posting and permissioned, audited close/reopen commands.
 - Evidence and bounded review: `docs/changes/CHG-ERP-006-accounting-shared-platform-contract-review.md`. Documentation-only; no app code/schema/API changes and no tests/CI/UAT run.
+
+
+## CHG-IDENTITY-005 — Generic authentication failure regression (2026-12-14)
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Login error disclosure | Added a regression test comparing unknown-email and wrong-password responses; both must return the same HTTP status and identical generic email error. | `AuthenticationTest::test_login_failure_does_not_disclose_whether_email_exists`; `AuthController::login` already emits the same generic validation message for credential failure. | TEST ADDED; CI pending. No production login behavior changed. |
+| Security acceptance boundary | The Master ERP Appendix D.3 requires generic login failure messaging. Session listing/revocation, MFA, security-event audit, and employee-linked account requirements remain separate open gaps; D.8 policy decisions must be resolved before implementing policy-dependent controls. | Master ERP Appendix D, D.1-D.8; `docs/AUTHENTICATION.md`; current routes/migrations | Not completed; separate change scope required. |
