@@ -682,3 +682,13 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 - CHG-ERP-011 defines the resolver boundary, ordered validation stages, logical data-model candidates, stable failure categories and verification requirements.
 - Mapping dimensions, specificity precedence, effective-date overlap, maker-checker, version activation/backdating, event amount/recognition/tax contracts, monetary policy and period-close concurrency remain unresolved. No mapping catalogue, debit/credit pair, migration, API, resolver or automatic operational posting is authorized yet.
 - Verification: documentation-only source change. No application tests, CI, migration, browser UAT or production verification performed.
+
+
+## Account Mapping dimension review proposal — CHG-ERP-012 (2026-12-14)
+
+- Added an event-by-event review matrix for candidate mapping dimensions across Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return and Stock Adjustment.
+- Distinguished required event/effect identity from optional matching dimensions and provenance-only context. Candidate dimensions include branch, warehouse, product/inventory class, tax treatment, partner class and currency; none is approved by this proposal.
+- Proposed conservative review guidance: do not make branch/warehouse universal mapping keys; do not infer tax, currency, partner-specific or inventory-account behavior; retain CHG-ERP-011 fail-closed resolution.
+- Documented unresolved precedence, wildcard/omitted-dimension semantics, effective-date overlap, version activation/backdating and maker-checker decisions.
+- Status: discussion proposal only. No owner decision on dimensions or precedence is recorded; no schema, mapping data, resolver, API, UI, debit/credit pair or automatic posting is authorized.
+- Verification: documentation-only. No tests, CI, migration, browser UAT or production verification performed.
