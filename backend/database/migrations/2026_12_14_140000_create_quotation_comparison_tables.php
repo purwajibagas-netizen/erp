@@ -29,7 +29,7 @@ return new class extends Migration
             $table->foreignId('awarded_quotation_item_id')->nullable()->constrained('supplier_quotation_items')->restrictOnDelete();
             $table->timestamps();
             $table->unique(['quotation_comparison_id', 'rfq_item_id'], 'quotation_comparison_rfq_line_unique');
-            $table->unique(['quotation_comparison_id', 'line_no']);
+            $table->unique(['quotation_comparison_id', 'line_no'], 'qc_line_number_unique');
         });
 
         Schema::create('quotation_comparison_offers', function (Blueprint $table): void {
