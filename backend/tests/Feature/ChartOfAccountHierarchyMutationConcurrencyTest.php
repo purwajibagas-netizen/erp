@@ -1,19 +1,19 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Http\\Controllers\\Api\\V1\\ChartOfAccountController;
-use App\\Models\\ChartOfAccount;
-use App\\Models\\Permission;
-use App\\Models\\Role;
-use App\\Models\\User;
-use Illuminate\\Database\\QueryException;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Auth;
-use Illuminate\\Support\\Facades\\DB;
-use PHPUnit\\Framework\\Attributes\\Group;
-use Symfony\\Component\\HttpKernel\\Exception\\HttpExceptionInterface;
-use Tests\\TestCase;
+use App\Http\Controllers\Api\V1\ChartOfAccountController;
+use App\Models\ChartOfAccount;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\TestCase;
 use Throwable;
 
 #[Group('mariadb-concurrency')]
@@ -34,9 +34,9 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
         $mover = $this->startWorker('move', $user->id, $parent->id, $newParent->id);
 
         try {
-            fwrite($creator['socket'], "GO\\n");
+            fwrite($creator['socket'], "GO\n");
             fflush($creator['socket']);
-            fwrite($mover['socket'], "GO\\n");
+            fwrite($mover['socket'], "GO\n");
             fflush($mover['socket']);
 
             $createResult = json_decode((string) fgets($creator['socket']), true, flags: JSON_THROW_ON_ERROR);
@@ -146,7 +146,7 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
         try {
             app(ChartOfAccountController::class)->store($request);
             $this->fail('Missing mutex must abort child creation.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('hierarchy mutex is missing', $exception->getMessage());
         }
 
@@ -225,7 +225,7 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
                 $result = ['status' => 500, 'error' => $exception::class.': '.$exception->getMessage()];
             }
 
-            fwrite($pair[1], json_encode($result, JSON_THROW_ON_ERROR)."\\n");
+            fwrite($pair[1], json_encode($result, JSON_THROW_ON_ERROR)."\n");
             fclose($pair[1]);
             exit(0);
         }
