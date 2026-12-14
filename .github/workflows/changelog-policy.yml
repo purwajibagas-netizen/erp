@@ -1,0 +1,26 @@
+name: Changelog Policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate changelog and conflict markers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR commits
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Validate mandatory changelog update
+        run: python .github/scripts/validate_changelog.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
