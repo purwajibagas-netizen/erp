@@ -38,7 +38,8 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
   setRows((r.data as Account[])??[])
   const p=r.meta?.pagination;setPagination(p?{current_page:p.current_page,last_page:p.last_page,total:p.total}:{current_page:1,last_page:1,total:0})
  }catch(e){if(request===loadSequence.current)setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{if(request===loadSequence.current)setLoading(false)}},[canView,page,perPage,search,type,active])
- useEffect(()=>{void load();return()=>{loadSequence.current++;parentSequence.current++;editSequence.current++;detailSequence.current++}},[load])
+ useEffect(()=>{void load()},[load])
+ useEffect(()=>()=>{loadSequence.current++;parentSequence.current++;editSequence.current++;detailSequence.current++},[])
  const loadParents=useCallback(async()=>{if(!canView)return;const request=++parentSequence.current;setParentLoading(true);setParentError('');try{const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');if(request!==parentSequence.current)return;const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);if(request!==parentSequence.current)return;all.push(...((r.data as Account[])??[]))}if(request===parentSequence.current)setParents(all)}catch(e){if(request===parentSequence.current){setParents([]);setParentError(e instanceof Error?e.message:'Gagal memuat daftar akun induk.')}}finally{if(request===parentSequence.current)setParentLoading(false)}},[canView])
 
  function submitSearch(e:FormEvent){e.preventDefault();setPage(1);setSearch(searchText.trim())}
