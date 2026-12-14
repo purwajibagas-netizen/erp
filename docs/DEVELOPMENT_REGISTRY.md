@@ -651,3 +651,13 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## Accounting shared platform contract review — 2026-12-14
+
+- CHG-ERP-006 reviewed the concrete idempotency middleware, outbox publisher/model, document-number service/schema/tests and FinancialPeriod model/API route composition.
+- HTTP idempotency is scoped to actor + method + route, hashes the raw request body, and caches successful responses for 24 hours. Reuse for HTTP retry handling only; Accounting requires a durable DB uniqueness constraint for each source-event posting effect independent of this TTL.
+- Outbox dispatch may redeliver if a process fails after dispatch but before `published_at`; consumers must be idempotent. No dead-letter/max-attempt cutoff was observed in the inspected publisher.
+- DocumentNumberService requires caller-owned transaction, locks the fiscal-year/branch sequence row and supports branch-specific sequence precedence with global fallback. Reuse only after journal numbering policy is approved and sequence configured.
+- FinancialPeriod model/master APIs do not establish posting lock/close concurrency. Accounting needs a shared lock/transaction boundary for period close vs journal posting and permissioned, audited close/reopen commands.
+- Evidence and bounded review: `docs/changes/CHG-ERP-006-accounting-shared-platform-contract-review.md`. Documentation-only; no app code/schema/API changes and no tests/CI/UAT run.
