@@ -3,9 +3,9 @@
 ### CHG-DB-001 — Shorten Supplier Quotation item unique index identifier
 - Assigned an explicit compact name, `sqi_quotation_rfq_item_uq`, to the unique constraint on `supplier_quotation_id` and `rfq_item_id` to remain within MariaDB's 64-character identifier limit.
 - Preserved the unique key columns and all table, foreign-key, and application semantics; only the generated index identifier changes.
-- Verification: source-level identifier length is 26 characters. MariaDB migration execution and the full MariaDB test job must be confirmed by CI; no runtime success is claimed here.
-- Extended the MariaDB identifier-length correction to `quotation_comparison_lines(quotation_comparison_id, line_no)` with the explicit 23-character index name `qc_line_number_unique`; the unique key columns remain unchanged. This second migration fix is awaiting MariaDB CI verification.
-- Assigned the explicit 15-character foreign-key constraint name `qcp_quotation_fk` to the `quotation_comparison_purchase_orders.quotation_comparison_id` relationship after MariaDB CI exposed its 68-character generated name. The referenced table, column, and `RESTRICT` delete behavior are unchanged; CI verification is pending.
+- Identifier lengths: `sqi_quotation_rfq_item_uq` = 26 characters; `qc_line_number_unique` = 23 characters; `qcp_quotation_fk` = 15 characters. All are within MariaDB's 64-character identifier limit.
+- Preserved the unique-key columns, foreign-key target/column, `RESTRICT` delete behavior, and application semantics.
+- Verification: GitHub Actions run `49337039726` passed all three jobs on commit `29a8be7fd2e2174d8e9901c8215fb66cafc04c98acea7139c4ca8808cf43a9cf`. MariaDB 10.11 migration execution, isolated schema rebuild, COA hierarchy mutex rollback/reapply, and MariaDB concurrency test suite all passed. Laravel tests and React TypeScript lint/build also passed.
 
 ## 2026-12-14
 
