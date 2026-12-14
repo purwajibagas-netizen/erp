@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Services\Accounting\TaxCalculationService;
 use App\Support\DecimalAmount;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class TaxCalculationServiceTest extends TestCase
 {
