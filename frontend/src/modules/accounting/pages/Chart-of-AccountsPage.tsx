@@ -12,7 +12,7 @@ const types:AccountType[] = ['ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE']
 export default function ChartOfAccountsPage() {
  const [user,setUser]=useState<User|null>(null),[authLoading,setAuthLoading]=useState(true)
  const [rows,setRows]=useState<Account[]>([]),[parents,setParents]=useState<Account[]>([])
- const [page,setPage]=useState(1),[pagination,setPagination]=useState({current_page:1,last_page:1,total:0})
+ const [page,setPage]=useState(1),[perPage,setPerPage]=useState(50),[pagination,setPagination]=useState({current_page:1,last_page:1,total:0})
  const [searchText,setSearchText]=useState(''),[search,setSearch]=useState(''),[type,setType]=useState(''),[active,setActive]=useState('')
  const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[parentLoading,setParentLoading]=useState(false),[error,setError]=useState(''),[parentError,setParentError]=useState(''),[notice,setNotice]=useState('')
  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<number|null>(null),[form,setForm]=useState<FormState>(blank)
@@ -22,10 +22,10 @@ export default function ChartOfAccountsPage() {
 
  useEffect(()=>{let alive=true;api('/api/v1/auth/me').then(r=>{if(alive)setUser((r.data as {user:User}).user)}).catch(e=>{if(alive)setError(e instanceof Error?e.message:'Gagal memeriksa sesi.')}).finally(()=>{if(alive)setAuthLoading(false)});return()=>{alive=false}},[])
  const load=useCallback(async()=>{if(!canView)return;setLoading(true);setError('');try{
-  const q=new URLSearchParams({page:String(page),per_page:'50'});if(search)q.set('search',search);if(type)q.set('account_type',type);if(active)q.set('is_active',active)
+  const q=new URLSearchParams({page:String(page),per_page:String(perPage)});if(search)q.set('search',search);if(type)q.set('account_type',type);if(active)q.set('is_active',active)
   const r=await api('/api/v1/accounting/chart-of-accounts?'+q.toString());setRows((r.data as Account[])??[])
   const p=r.meta?.pagination;setPagination(p?{current_page:p.current_page,last_page:p.last_page,total:p.total}:{current_page:1,last_page:1,total:0})
- }catch(e){setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{setLoading(false)}},[canView,page,search,type,active])
+ }catch(e){setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{setLoading(false)}},[canView,page,perPage,search,type,active])
  useEffect(()=>{void load()},[load])
  const loadParents=useCallback(async()=>{if(!canView)return;setParentLoading(true);setParentError('');try{const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);all.push(...((r.data as Account[])??[]))}setParents(all)}catch(e){setParents([]);setParentError(e instanceof Error?e.message:'Gagal memuat daftar akun induk.')}finally{setParentLoading(false)}},[canView])
  useEffect(()=>{void loadParents()},[loadParents])
@@ -55,7 +55,7 @@ export default function ChartOfAccountsPage() {
    {rows.map(a=><tr key={a.id}><td>{a.account_code}</td><td>{a.account_name}</td><td>{a.parent?a.parent.account_code+' — '+a.parent.account_name:'—'}</td><td>{a.account_type}</td><td>{a.normal_balance}</td><td>{a.is_control_account?'Ya':'Tidak'}</td><td>{a.is_active?'Aktif':'Nonaktif'}</td><td><div className="workspace-toolbar-actions"><button className="secondary-button" type="button" onClick={()=>void showDetail(a)}>Detail</button>{canManage&&<button className="secondary-button" type="button" onClick={()=>void edit(a)}>Ubah</button>}</div></td></tr>)}
    {!loading&&rows.length===0&&<tr><td className="empty-table-cell" colSpan={8}>{search||type||active?'Tidak ada akun yang sesuai dengan filter.':'Belum ada akun COA.'}</td></tr>}
   </tbody></table></div>{loading&&<p className="loading-note" role="status">Memuat daftar akun...</p>}
-  <div className="pagination"><span>Halaman {pagination.current_page} dari {pagination.last_page} · {pagination.total} akun</span><div><button type="button" disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>Sebelumnya</button><button type="button" disabled={loading||page>=pagination.last_page} onClick={()=>setPage(v=>v+1)}>Berikutnya</button></div></div>
+  <div className="pagination"><span>{pagination.total===0?'0 akun':`Menampilkan ${(pagination.current_page-1)*perPage+1}–${Math.min(pagination.current_page*perPage,pagination.total)} dari ${pagination.total} akun`}</span><div className="workspace-toolbar-actions"><label>Baris per halaman<select aria-label="Baris per halaman" value={perPage} disabled={loading} onChange={e=>{setPerPage(Number(e.target.value));setPage(1)}}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><button type="button" disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>Sebelumnya</button><span>Halaman {pagination.current_page} dari {pagination.last_page}</span><button type="button" disabled={loading||page>=pagination.last_page} onClick={()=>setPage(v=>v+1)}>Berikutnya</button></div></div>
   {formOpen&&<div className="simple-modal-form"><form className="data-form" onSubmit={save}><div className="data-form-heading"><h3>{editing?'Ubah akun':'Tambah akun'}</h3><button className="modal-close" type="button" aria-label="Tutup form" disabled={saving} onClick={()=>setFormOpen(false)}>×</button></div>
    <label>Kode akun<input required maxLength={64} value={form.account_code} onChange={e=>setForm(v=>({...v,account_code:e.target.value}))}/></label>
    <label>Nama akun<input required maxLength={200} value={form.account_name} onChange={e=>setForm(v=>({...v,account_name:e.target.value}))}/></label>
