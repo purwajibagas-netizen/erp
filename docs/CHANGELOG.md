@@ -5,6 +5,7 @@
 - Preserved the unique key columns and all table, foreign-key, and application semantics; only the generated index identifier changes.
 - Verification: source-level identifier length is 26 characters. MariaDB migration execution and the full MariaDB test job must be confirmed by CI; no runtime success is claimed here.
 - Extended the MariaDB identifier-length correction to `quotation_comparison_lines(quotation_comparison_id, line_no)` with the explicit 23-character index name `qc_line_number_unique`; the unique key columns remain unchanged. This second migration fix is awaiting MariaDB CI verification.
+- Assigned the explicit 15-character foreign-key constraint name `qcp_quotation_fk` to the `quotation_comparison_purchase_orders.quotation_comparison_id` relationship after MariaDB CI exposed its 68-character generated name. The referenced table, column, and `RESTRICT` delete behavior are unchanged; CI verification is pending.
 
 ## 2026-12-14
 
