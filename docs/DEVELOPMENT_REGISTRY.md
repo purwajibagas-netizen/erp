@@ -34,6 +34,13 @@
 - Feature tests cover mutex seeding, API child creation, clearing a parent, and existing sequential cycle rejection. CI run `49190520934` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks on head `4244e6b2`. A passing suite still does not replace independent-connection race tests.
 - Acceptance remains pending: independent-connection races (opposing re-parent operations and child-create vs parent-move), rollback/retry behavior, migration rollback verification, and browser UAT. Standard SQLite and MariaDB 10.11 CI passed at the recorded head. Do not mark COA hierarchy concurrency accepted based on the mutex implementation alone.
 
+## CI blocker correction — CHG-CORE-ORG-005 (2026-12-14)
+
+- Corrected doubled namespace/import separators in `backend/app/Services/FinancialDateRangeService.php` that caused PHP ParseError during Financial Year/Period feature tests on the stacked Accounting branch.
+- No business logic, schema, endpoint, validation rule, or test expectation was changed; only PHP namespace/import syntax was normalized.
+- Prior CI run `49250679310` identified this service parse error; the reported `OrganizationApiTest.php:168` location was the request call site, not the root cause.
+- Verification after correction is pending on the new commit. Do not treat this correction as proof of Financial Year concurrency acceptance or Accounting completion.
+
 ## Phase and feature registry
 
 | 00 | CHG-ERP-001 — Repository-wide audit baseline | Audit menu/page coverage, frontend route composition, backend/API surface, source/version consistency, acceptance gates and cross-module dependencies; route-to-capability inventory; permission-aware dashboard shortcuts | AUDIT BASELINE RECORDED | No schema change | No business API change | Inventory: 196 menu leaves; route matrix classifies 45 leaves to active/shared workspace dispatch and 151 to generic MenuPage fallback; 195 module page files; sampled placeholder pages confirmed | Audit record `docs/changes/CHG-ERP-001-repository-wide-audit.md`; source/version correction for Laravel 12; CI for dashboard and inventory follow-up pending; browser UAT pending | Execute remediation by dependency waves, not isolated UI features; preserve DEC-001..DEC-010 and module completion evidence |
