@@ -16,6 +16,7 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[parentLoading,setParentLoading]=useState(false),[error,setError]=useState(''),[parentError,setParentError]=useState(''),[notice,setNotice]=useState('')
  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<number|null>(null),[form,setForm]=useState<FormState>(blank)
  const [detail,setDetail]=useState<Account|null>(null)
+ const formDialogRef=useRef<HTMLDivElement>(null)
  const loadSequence=useRef(0)
  const parentSequence=useRef(0)
  const editSequence=useRef(0)
@@ -40,6 +41,28 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
  }catch(e){if(request===loadSequence.current)setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{if(request===loadSequence.current)setLoading(false)}},[canView,page,perPage,search,type,active])
  useEffect(()=>{void load()},[load])
  useEffect(()=>()=>{loadSequence.current++;parentSequence.current++;editSequence.current++;detailSequence.current++},[])
+ useEffect(()=>{
+  if(!formOpen)return
+  const dialog=formDialogRef.current
+  const previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null
+  const getFocusable=()=>Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')??[]).filter(element=>element.getAttribute('aria-hidden')!=='true')
+  getFocusable()[0]?.focus()
+  function handleKeyDown(event:KeyboardEvent){
+   if(event.key==='Escape'){
+    event.preventDefault()
+    if(!saving){editSequence.current++;setFormOpen(false)}
+    return
+   }
+   if(event.key!=='Tab')return
+   const focusable=getFocusable()
+   if(focusable.length===0){event.preventDefault();dialog?.focus();return}
+   const first=focusable[0],last=focusable[focusable.length-1]
+   if(event.shiftKey&&(document.activeElement===first||!dialog?.contains(document.activeElement))){event.preventDefault();last.focus()}
+   else if(!event.shiftKey&&(document.activeElement===last||!dialog?.contains(document.activeElement))){event.preventDefault();first.focus()}
+  }
+  document.addEventListener('keydown',handleKeyDown)
+  return ()=>{document.removeEventListener('keydown',handleKeyDown);previousFocus?.focus()}
+ },[formOpen,saving])
  const loadParents=useCallback(async()=>{if(!canView)return;const request=++parentSequence.current;setParentLoading(true);setParentError('');try{const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');if(request!==parentSequence.current)return;const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);if(request!==parentSequence.current)return;all.push(...((r.data as Account[])??[]))}if(request===parentSequence.current)setParents(all)}catch(e){if(request===parentSequence.current){setParents([]);setParentError(e instanceof Error?e.message:'Gagal memuat daftar akun induk.')}}finally{if(request===parentSequence.current)setParentLoading(false)}},[canView])
 
  function submitSearch(e:FormEvent){e.preventDefault();setPage(1);setSearch(searchText.trim())}
@@ -66,7 +89,7 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
    {!loading&&rows.length===0&&<tr><td className="empty-table-cell" colSpan={8}>{search||type||active?'Tidak ada akun yang sesuai dengan filter.':'Belum ada akun COA.'}</td></tr>}
   </tbody></table></div>{loading&&<p className="loading-note" role="status">Memuat daftar akun...</p>}
   <div className="pagination"><span>{pagination.total===0?'0 akun':`Menampilkan ${(pagination.current_page-1)*perPage+1}–${Math.min(pagination.current_page*perPage,pagination.total)} dari ${pagination.total} akun`}</span><div className="workspace-toolbar-actions"><label>Baris per halaman<select aria-label="Baris per halaman" value={perPage} disabled={loading} onChange={e=>{setPerPage(Number(e.target.value));setPage(1)}}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><button type="button" disabled={loading||page<=1} onClick={()=>setPage(v=>v-1)}>Sebelumnya</button><span>Halaman {pagination.current_page} dari {pagination.last_page}</span><button type="button" disabled={loading||page>=pagination.last_page} onClick={()=>setPage(v=>v+1)}>Berikutnya</button></div></div>
-  {formOpen&&<div className="simple-modal-form"><form className="data-form" onSubmit={save}><div className="data-form-heading"><h3>{editing?'Ubah akun':'Tambah akun'}</h3><button className="modal-close" type="button" aria-label="Tutup form" disabled={saving} onClick={()=>{editSequence.current++;setFormOpen(false)}}>×</button></div>
+  {formOpen&&<div className="simple-modal-form" ref={formDialogRef} role="dialog" aria-modal="true" aria-labelledby="coa-form-title" tabIndex={-1}><form className="data-form" onSubmit={save}><div className="data-form-heading"><h3 id="coa-form-title">{editing?'Ubah akun':'Tambah akun'}</h3><button className="modal-close" type="button" aria-label="Tutup form" disabled={saving} onClick={()=>{editSequence.current++;setFormOpen(false)}}>×</button></div>
    <label>Kode akun<input required maxLength={64} value={form.account_code} onChange={e=>setForm(v=>({...v,account_code:e.target.value}))}/></label>
    <label>Nama akun<input required maxLength={200} value={form.account_name} onChange={e=>setForm(v=>({...v,account_name:e.target.value}))}/></label>
    <label>Akun induk<select disabled={parentLoading||!!parentError} value={form.parent_id} onChange={e=>setForm(v=>({...v,parent_id:e.target.value}))}><option value="">{parentLoading?'Memuat akun induk...':'Tanpa induk (akun root)'}</option>{parents.filter(p=>!excludedParentIds.has(p.id)).map(p=><option key={p.id} value={String(p.id)}>{p.account_code} — {p.account_name}</option>)}</select></label>
