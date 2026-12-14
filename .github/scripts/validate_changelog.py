@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 
-HEADING = re.compile(r"^###\\s+(CHG-[A-Z0-9-]+)\\s+—\\s+(.+?)\\s*$", re.MULTILINE)
+HEADING = re.compile(r"^###\s+(CHG-[A-Z0-9-]+)\s+—\s+(.+?)\s*$", re.MULTILINE)
 CONFLICT = re.compile(r"^(?:<<<<<<<|=======|>>>>>>>)", re.MULTILINE)
 
 
@@ -69,7 +69,7 @@ def main() -> int:
             len(head_log),
         )
         section = head_log[match.end():next_heading]
-        if not re.search(r"^\\s*-\\s+\\S", section, re.MULTILINE):
+        if not re.search(r"^\s*-\s+\S", section, re.MULTILINE):
             print(f"ERROR: {match.group(1)} must include at least one non-empty bullet describing the change.")
             return 1
 
