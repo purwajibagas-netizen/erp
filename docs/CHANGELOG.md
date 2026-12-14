@@ -794,4 +794,4 @@ All material repository changes are recorded here. This log does not replace the
 
 ### CHG-ERP-013 — COA list query validation follow-up
 - Documented the API query contract implemented by PR #22: bounded search, enum and boolean validation, existing parent validation, bounded pagination, and explicit root-account filtering.
-- CI for the current PR head is pending; no test execution or acceptance is inferred from this documentation update.
+- CI run `49190510667` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks for the current PR head `abb79fd2`. This does not establish hierarchy concurrency or browser UAT.
