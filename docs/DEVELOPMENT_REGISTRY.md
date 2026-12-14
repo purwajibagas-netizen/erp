@@ -651,3 +651,15 @@ The Master ERP source explicitly states the 190-table count is inherited baselin
 | Verification | `npm run lint`: 0 errors, 15 warnings; `npm run build`: passed; Vite bundle warning remains. | Local run on `rebuild/erp-end-to-end` worktree | No browser UAT or new UI automation claimed. |
 
 Reservation creation intentionally remains in Sales Fulfillment because that flow already provides the Sales Order line and warehouse context. The Inventory reservation page is for visibility and release management, not an alternate reservation-creation path.
+
+
+## CHG-CORE-ORG-004 — Financial date-range concurrency verification (2026-12-14)
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Financial Year writes | Extracted the existing persistent organization_date_range_locks transaction and overlap check into FinancialDateRangeService::createYear; controller delegates without changing request/response contract. | FinancialYearController::store; FinancialDateRangeService::createYear | IMPLEMENTED; concurrency test passed on MariaDB 10.11. |
+| Financial Period writes | Extracted the existing parent FinancialYear lockForUpdate transaction, duplicate period-code check and overlap check into FinancialDateRangeService::createPeriod; controller delegates without changing request/response contract. | FinancialYearController::storePeriod; FinancialDateRangeService::createPeriod | IMPLEMENTED; concurrency test passed on MariaDB 10.11. |
+| Financial Year race | Two independent PHP worker processes attempted the same overlapping year range; exactly one created and the other received overlap validation; one matching row remained. | MariaDbFinancialDateRangeConcurrencyTest::test_concurrent_overlapping_financial_year_creation_is_serialized | TESTED on MariaDB 10.11. |
+| Financial Period race | Two independent PHP worker processes attempted the same overlapping period in one year; exactly one created and the other received overlap validation; one matching row remained. | MariaDbFinancialDateRangeConcurrencyTest::test_concurrent_overlapping_period_creation_is_serialized_by_parent_year_lock | TESTED on MariaDB 10.11. |
+| CI | Run 49251098702 passed Laravel tests (138 tests, 896 assertions), MariaDB 10.11 full Laravel suite including both new race tests, and React TypeScript/lint/build. | https://github.com/purwajibagas-netizen/erp/actions/runs/49251098702 | Automated CI PASSED for PR #34 code head before documentation-only update. New documentation commit requires latest-head CI confirmation. |
+| Acceptance boundary | No migration, endpoint, permission, policy, close/reopen behavior or financial posting rule changed. | PR #34 | Browser UAT, code review and owner acceptance remain open; not production-ready. |
