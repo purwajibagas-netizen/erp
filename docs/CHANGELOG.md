@@ -1211,3 +1211,13 @@ All material repository changes are recorded here. This log does not replace the
 - Replaced inline `php -r` source execution with a temporary worker PHP script invoked by `proc_open`; the payload remains passed as base64 argv. The concurrency scenario and assertions are otherwise retained.
 - Commit `25c2dbc67ea6365fba50a3c47c2fa76f23637927753ab707cfc7e2c0cbe9b6bd` on `fix/mariadb-http-idempotency-worker`.
 - Verification pending new CI on the follow-up branch. This is a test-harness change only; no application behavior, database schema, API contract or business rule changed.
+
+## Consolidated branch history
+
+### CHG-CORE-ORG-004 — Financial date-range concurrency verification (2026-12-14)
+
+- Extracted the existing Financial Year mutex/overlap transaction and Financial Period parent-row lock/overlap transaction into FinancialDateRangeService; API controller delegates to the service while preserving validation and response shape.
+- Added two independent-process MariaDB concurrency tests: simultaneous overlapping Financial Year creation and simultaneous overlapping Financial Period creation. Each asserts exactly one creation and one overlap rejection.
+- GitHub Actions run 49251098702 passed all jobs. Laravel suite: 138 passed (896 assertions); MariaDB 10.11 full Laravel suite passed and log explicitly reports both new concurrency tests passed; React TypeScript checks, lint and build passed.
+- Evidence is tied to PR #34 code head before this documentation-only update. Latest-head CI remains required after the documentation commit.
+- No schema, API, permission, close/reopen policy, posting behavior or business rule changed. Browser UAT and code review remain open; no production-readiness claim is made.
