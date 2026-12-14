@@ -65,6 +65,18 @@ class ChartOfAccountsApiTest extends TestCase
         $this->getJson('/api/v1/accounting/chart-of-accounts?per_page=1000')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['per_page']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?page=0')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['page']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?parent_id=999999')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['parent_id']);
+
+        $this->getJson('/api/v1/accounting/chart-of-accounts?search='.str_repeat('x', 101))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['search']);
     }
 
     public function test_list_ignores_search_values_that_contain_only_whitespace(): void
