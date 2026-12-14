@@ -48,6 +48,38 @@ class AuthenticationTest extends TestCase
         ])->assertUnprocessable();
     }
 
+
+    public function test_login_failure_does_not_disclose_whether_email_exists(): void
+    {
+        User::create([
+            'name' => 'Known Account',
+            'email' => 'known@example.test',
+            'password' => Hash::make('StrongPassword!123'),
+        ]);
+
+        $unknownEmailResponse = $this->postJson('/api/v1/auth/login', [
+            'email' => 'unknown@example.test',
+            'password' => 'StrongPassword!123',
+        ]);
+
+        $wrongPasswordResponse = $this->postJson('/api/v1/auth/login', [
+            'email' => 'known@example.test',
+            'password' => 'WrongPassword!123',
+        ]);
+
+        $unknownEmailResponse->assertUnprocessable();
+        $wrongPasswordResponse->assertUnprocessable();
+
+        $this->assertSame(
+            $unknownEmailResponse->json('errors.email'),
+            $wrongPasswordResponse->json('errors.email')
+        );
+        $this->assertSame(
+            'Email atau kata sandi tidak valid.',
+            $unknownEmailResponse->json('errors.email.0')
+        );
+    }
+
     public function test_authenticated_user_can_logout(): void
     {
         $user = User::create([
