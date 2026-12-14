@@ -803,3 +803,66 @@ This is the first application-code slice only. It does not implement journal ent
 - The frontend package currently exposes lint and production-build scripts but no dedicated component-test or browser-test script. Therefore this change has source-level implementation only at this point; keyboard interaction, screen-reader behavior, desktop/mobile browser UAT, and post-change CI remain pending.
 - Pre-change baseline: CI run `49258245667` succeeded for head `7da6e7682226bdc650b360e3428813eb60df2c96a17ebfe7a8a49f0529129aef`. That run does not validate this follow-up commit.
 - PR #31 remains open and must not be accepted or merged until current-head CI, independent review, and the agreed COA UAT matrix are complete.
+
+
+## Finance & Accounting — COA form/input UI refinement (2026-12-14)
+
+- Refined the COA search/filter form, create/edit dialog, checkbox options, pagination selector, and detail dialog presentation using feature-scoped `coa-*` classes and a dedicated stylesheet.
+- Added explicit input/select/checkbox class names, visible labels and required indicator, contextual hints, responsive field grids, focus styling, disabled styling, and modal backdrop.
+- Kept all API calls, permission checks, COA hierarchy rules, and database behavior unchanged.
+- Validation: frontend lint completed with 0 errors and 16 warnings; TypeScript/Vite production build passed; `git diff --check` passed. The bundle-size warning (>500 kB) remains. Browser UAT not performed.
+- Working tree changes are uncommitted and unpushed on `test/accounting-coa-mutation-serialization-complete`.
+
+
+## Accounting — baseline COA seeder (2026-12-14)
+
+- Added `backend/database/seeders/ChartOfAccountsSeeder.php` and registered it in `DatabaseSeeder`.
+- Baseline hierarchical COA covers ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE; includes cash/bank, AR, inventory, tax, fixed assets, short-/long-term investments, shareholder/investor paid-in capital, retained earnings, declared dividends, dividend payable, and common revenue/expense accounts.
+- Seeding is idempotent by `account_code`; it preserves existing row IDs but updates baseline names/classifications/parent relationships. Review custom COA rows with colliding codes before running outside test DB.
+- Added `ChartOfAccountsSeederTest` for account coverage, hierarchy links, and rerun idempotency.
+- Validation: PHP lint passed; COA seeder and API feature tests passed (8 tests, 30 assertions).
+- Not run against local development database. Investor-level ownership/transactions and automatic journal mappings are not implemented by COA seed data; they require dedicated investor/equity subledger and accounting mapping workflows.
+
+## Accounting — General Journal requirements mapping (2026-12-14)
+
+- Added `docs/ACCOUNTING_JOURNAL_REQUIREMENTS_MAPPING.md` with JE-001..JE-015 traceability, lifecycle mapping, source-to-accounting event map, logical schema/service responsibilities, proposed API/permission surface, UI/UX mapping, blockers and test/acceptance matrix.
+- Mapping is grounded in Dokumen Induk ERP v1.2, Pedoman UI/UX Frontend v1.0 and the existing CHG-ERP-010 General Journal/COA account mapping contract.
+- No account pairs or financial policies are inferred. DEC-001/002/003/004/005/006/009 remain open for affected integrations.
+- Status: analysis/design artifact only. Journal backend/schema/frontend, posting, reversal, GL, Trial Balance and automatic source integrations are not implemented by this documentation change.
+- Next: resolve monetary/period/numbering/permission dependencies, then implement manual General Journal as a vertical slice before enabling source-event mapping one event family at a time.
+
+## Accounting — separate Journal Entry and Account Posting Mapping workspaces (2026-12-14)
+- Documented manual journal editor separately from automatic source-event mapping configuration in ACCOUNTING_JOURNAL_REQUIREMENTS_MAPPING.md.
+- Confirmed Journal Entry frontend route is currently a placeholder; no journal or mapping backend/API/permission exists yet.
+- Next implementation: manual Journal Entry vertical slice, then centralized posting/reversal, then mapping configuration and per-event integrations after policy approval.
+- Documentation-only update; no runtime feature is claimed complete.
+
+## Accounting — General Journal draft implementation (2026-12-14)
+- Implemented initial draft-only vertical slice: journal header/lines persistence, API options/list/create, permissions, COA leaf and active validation, date/open-period validation, balanced transaction currency totals, Journal Entry frontend form/list and scoped CSS.
+- Reuses existing currencies, company_profile, financial_periods, branches, users, and chart_of_accounts tables. No duplicate organization master schema introduced.
+- Journal number allocation and posting are intentionally not implemented yet. Foreign-currency base conversion remains null pending approved exchange-rate direction/rounding policy; no posted GL effects are generated.
+- Focused API tests and frontend build are being verified. UAT remains outstanding.
+
+### Verification update — General Journal draft slice
+- JournalEntryApiTest: 3 passed / 10 assertions.
+- Full backend test suite: 137 passed, 17 skipped (MariaDB/MySQL-specific concurrency tests skipped by current test environment).
+- Frontend `npm run build`: passed; existing bundle-size advisory remains.
+- Migration preview passed; actual migration not yet applied. Browser UAT remains pending.
+
+### CHG-ERP-029 — Account Posting Mapping configuration
+- Added `account_posting_mapping_versions` and `account_posting_mapping_legs`; migration `2026_12_14_140000_create_account_posting_mapping_tables` is recorded as applied in the local development database.
+- Added AccountPostingMappingVersion/Leg models, API controller, permission codes `accounting.mappings.view/manage`, routes and dedicated React page under Accounting menu.
+- Supports draft version creation, active-leaf COA leg validation, activation with effective-date overlap rejection, and read-only resolver preview that fails closed when no unique active mapping matches.
+- Preview is account-side configuration only. Source event payload, amount resolver, dimensions, tax policy and debit/credit treatments remain unapproved and are not guessed; mapping is not yet connected to source transactions or Journal Entry posting.
+- Verification: 4 focused mapping tests passed (20 assertions); full backend suite 141 passed, 17 skipped (MariaDB/MySQL concurrency requirements); frontend production build passed; `git diff --check` passed. Browser UAT pending.
+
+### CHG-ERP-030 � Normalisasi judul workspace akuntansi
+- Menu dan heading Journal Entry diseragamkan menjadi Jurnal Umum; breadcrumb mengikuti label menu.
+- Account Posting Mapping diseragamkan menjadi Pemetaan Akun Jurnal pada menu dan heading; deskripsi serta nama permission diperjelas dalam Bahasa Indonesia.
+- Tidak ada perubahan API, skema database, maupun lifecycle posting pada perubahan judul ini.
+
+### CHG-ERP-031 � Seeder template pemetaan akun jurnal
+- Menambahkan AccountPostingMappingSeeder berisi 12 template versi pertama untuk penjualan, HPP, pembelian, penerimaan pelanggan, pembayaran supplier, material issue, hasil produksi, payroll, penyusutan mesin, setoran modal investor, deklarasi dividen, dan pembayaran dividen.
+- Mapping menggunakan account_code COA sebagai referensi stabil, hanya mengambil akun aktif leaf, dan membuat minimal satu DEBIT serta satu CREDIT. Semua template dibuat DRAFT; tidak ada aktivasi otomatis.
+- Seeder dipanggil setelah ChartOfAccountsSeeder dan idempotent: versi yang sudah ada serta perubahan manual tidak ditimpa saat dijalankan ulang.
+- Template adalah proposal awal, bukan keputusan final perlakuan akuntansi. Formula nominal, tax applicability, mapping per item/kategori, rekening pembayaran, dimensi cabang/gudang, dan kebijakan akuntansi harus direview sebelum aktivasi.

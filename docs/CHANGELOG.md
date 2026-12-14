@@ -858,3 +858,62 @@ All material repository changes are recorded here. This log does not replace the
 - Confirmed current feature-branch Organization financial-year writes use a persistent mutex row and period writes lock the parent financial year. Existing overlap tests are sequential; independent-process MariaDB concurrency coverage remains a gap, not a confirmed runtime defect.
 - Reviewed Inventory reconciliation API/UI and existing multiple-transfer regression test. It verifies on-hand/ledger, reservation, and in-transit reconciliation with visible-warehouse scoping; no code or schema changed in this audit.
 - COA browser UAT remains deferred/skipped by user and is not marked passed.
+
+
+### CHG-ERP-024 — COA form and input presentation
+- Refined the Chart of Accounts search/filter controls and create/edit dialog with scoped `coa-*` classes, explicit labels, required indicator, field hints, responsive two-column/one-column layout, consistent input/select/checkbox states, and clearer action alignment.
+- Added a dedicated stylesheet at `frontend/src/features/accounting/styles/chart-of-accounts.css`; applied the same scoped presentation to the account-detail dialog and added a dimmed modal backdrop.
+- No API contract, permission, database schema, hierarchy behavior, or accounting business rule changed.
+- Verification on the working tree: `npm run lint` completed with 0 errors and 16 warnings (including existing warnings in other modules and the COA list-loading effect); `npm run build` passed; `git diff --check` passed. Vite still reports the existing >500 kB JavaScript chunk warning.
+- Browser visual review and manual UAT have not been performed. Changes remain uncommitted and unpushed.
+
+
+### CHG-ERP-025 — Baseline Chart of Accounts seeder
+- Added an idempotent `ChartOfAccountsSeeder` with a hierarchical Indonesian company COA covering assets, cash/bank, receivables, inventory, taxes, fixed assets, investments, liabilities, equity/shareholder capital, investor capital contributions, retained earnings, declared dividends, dividend payable, revenue, and expenses.
+- Registered the COA seeder in `DatabaseSeeder`; administrator account creation remains opt-in and is not added to the default seed flow.
+- Added feature coverage for hierarchy relationships, investor/dividend accounts, and repeatable seeding.
+- Verification: PHP syntax checks passed; `ChartOfAccountsSeederTest` and `ChartOfAccountsApiTest` passed (8 tests, 30 assertions).
+- Seeder was tested against the test database only. Local development database migration/seeding has not been run. The COA is a baseline template and must be reviewed/adapted to the company's legal form, reporting policies, tax treatment, and accounting mappings before production use.
+
+### CHG-ERP-026 - General Journal requirements and integration mapping
+- Added `docs/ACCOUNTING_JOURNAL_REQUIREMENTS_MAPPING.md` as a traceability baseline for manual journal entry, draft/approval/post/reversal lifecycle, COA account eligibility, period guard, source-effect identity, currency, numbering, audit/outbox, GL/Trial Balance, permissions, UI/UX and acceptance tests.
+- Mapped source-event families from Sales, Purchasing, Inventory, Finance, Manufacturing, Payroll and Fixed Assets to the accounting effects that need separate approval and implementation.
+- Preserved the CHG-ERP-010 boundary: no debit/credit account pairs, base currency, tax policy, valuation method, approval threshold, fallback account or inter-branch accounting treatment were invented.
+- Explicitly records DEC-001/002/003/004/005/006/009 as blockers for their dependent integration slices. Manual General Journal, generated journals and account mapping remain separate capabilities using one centralized posting boundary.
+- Documentation-only change. No application code, schema, API, permission, tests, CI, migration or database seeding was changed. No implementation or UAT completion is claimed.
+
+### CHG-ERP-027 - Separate Journal Entry and Account Posting Mapping workspaces
+- Documented distinct manual Journal Entry editor and automated Account Posting Mapping configuration UI, including sections, validation, preview, versioning, permissions and implementation sequence.
+- Confirmed existing Journal Entry route is currently a placeholder and mapping backend/menu/permissions are not yet present.
+- Documentation-only. No runtime code, database schema, API, permission seed, tests or UAT changed.
+
+### CHG-ERP-028 - General Journal draft vertical slice
+- Added journal_entries and journal_lines migrations aligned to the documented journal header/line model, using existing financial_periods, currencies, branches, users and chart_of_accounts tables.
+- Added JournalEntry, JournalLine, FinancialPeriod and Currency models; Journal Entry list/options/create-draft API; COA active leaf validation; open-period/date validation; balanced debit/credit validation; and journal view/manage permissions.
+- Added the Journal Entry page at the existing menu route with scoped journal-* CSS classes, header form, repeatable debit/credit lines, totals/balance indicator, and draft list.
+- Base-currency conversion is deliberately not calculated for foreign currency until rate direction and rounding policy are approved. Drafts are not posted; no GL effects or numbering are created.
+- Focused backend tests and frontend production build are being run; this change is not yet UAT-approved.
+
+### Verification update — CHG-ERP-028
+- Focused JournalEntryApiTest: 3 passed (10 assertions).
+- Full backend suite: 137 passed, 17 skipped; skips are the existing MariaDB/MySQL concurrency proofs unavailable under the current test environment.
+- Frontend production build: passed; Vite reports the existing large-chunk advisory (>500 kB).
+- Migration SQL inspected with `php artisan migrate --pretend`; migration has not been applied to the development database.
+- `git diff --check`: passed. Browser UAT remains outstanding.
+
+### CHG-ERP-029 - Account Posting Mapping configuration baseline
+- Added versioned mapping headers and journal legs with active/draft state, effective dates, source module/event/schema version and accounting effect identity.
+- Added permission-gated list/options/create-draft/activate/preview APIs and dedicated Accounting menu page.
+- Mapping legs require active leaf COA accounts and at least one DEBIT plus one CREDIT. Activation rejects overlapping active effective ranges for the same source event and accounting effect. Preview fails closed for missing or ambiguous mappings.
+- No account pairs, amount formulas, tax resolvers, dimensions or source-event contracts are preconfigured. Preview shows configured COA legs only; it never creates or posts a journal.
+- Account Posting Mapping migration is present and recorded as applied in the local development database. Backend suite: 141 passed, 17 skipped; frontend production build passed; diff check passed. Browser UAT remains outstanding.
+
+### CHG-ERP-030 - Accounting UI title normalization
+- Renamed the active accounting menu and page heading from Journal Entry to Jurnal Umum; breadcrumb follows the menu label.
+- Renamed Account Posting Mapping to Pemetaan Akun Jurnal in the menu and page heading; clarified its Indonesian description and permission labels.
+- No API contract, database schema or posting lifecycle behavior changed in this title-only refinement.
+
+### CHG-ERP-031 - Draft account posting mapping seeder
+- Added AccountPostingMappingSeeder with 12 version-1 mapping templates covering sales invoice recognition and COGS, purchase invoice, customer receipt allocation, supplier payment allocation, manufacturing material issue/output, payroll accrual, machinery depreciation, investor capital contribution, and dividend declaration/payment.
+- Templates resolve COA by stable account_code, require active leaf accounts, create balanced-side DEBIT/CREDIT legs, and are always created as DRAFT. Existing versions and user-edited configurations are not overwritten on rerun.
+- DatabaseSeeder now runs mapping seeder after ChartOfAccountsSeeder. The templates are proposals only: source amount resolvers, tax applicability, product/category account derivation, payment account selection, dimensions, and accounting policy still require review before activation.

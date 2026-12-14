@@ -8,6 +8,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(IdentityPermissionSeeder::class);
+        $this->call([
+            IdentityPermissionSeeder::class,
+            ChartOfAccountsSeeder::class,
+            AccountPostingMappingSeeder::class,
+        ]);
     }
 }

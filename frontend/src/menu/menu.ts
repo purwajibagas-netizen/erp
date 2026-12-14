@@ -143,7 +143,8 @@ export const erpMenu: MenuItem[] = [
   { label: 'Akuntansi', path: '/accounting', children: [
     leaf('Dashboard Akuntansi', '/accounting/dashboard'),
     leaf('Chart of Accounts', '/accounting/chart-of-accounts'),
-    leaf('Journal Entry', '/accounting/journal-entries'),
+    leaf('Jurnal Umum', '/accounting/journal-entries'),
+    leaf('Pemetaan Akun Jurnal', '/accounting/account-posting-mappings'),
     leaf('General Ledger', '/accounting/general-ledger'),
     leaf('Trial Balance', '/accounting/trial-balance'),
     leaf('Profit & Loss', '/accounting/profit-loss'),

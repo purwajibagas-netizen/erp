@@ -1,0 +1,40 @@
+.journal-page{display:flex;flex-direction:column;gap:18px;color:#26394d}
+.journal-form-heading,.journal-lines-heading,.journal-list-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.journal-form-heading h3,.journal-list-heading h3,.journal-lines-heading h4{margin:3px 0 5px;color:#20364b;font-size:20px}
+.journal-form-heading p,.journal-list-heading p,.journal-lines-heading p{margin:0;color:#7b8b9b;font-size:12px;line-height:1.5}
+.journal-eyebrow{color:#668096;font-size:10px;font-weight:750;letter-spacing:.09em}
+.journal-form,.journal-list-card{display:flex;flex-direction:column;gap:18px;padding:20px;border:1px solid #e1e8ef;border-radius:9px;background:#fff}
+.journal-form-heading{padding-bottom:14px;border-bottom:1px solid #e8edf2}
+.journal-header-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.journal-field{display:flex;flex-direction:column;gap:7px;min-width:0;color:#34495e;font-size:12px;font-weight:650}
+.journal-field b{color:#c2413a}
+.journal-field-wide{grid-column:1/-1}
+.journal-input,.journal-select{box-sizing:border-box;width:100%;min-width:0;min-height:39px;padding:9px 11px;border:1px solid #d5dfe8;border-radius:6px;outline:none;background:#fff;color:#26394d;font:13px var(--font-sans);transition:border-color .15s ease,box-shadow .15s ease}
+.journal-input:focus,.journal-select:focus{border-color:#5680a2;box-shadow:0 0 0 3px #245b8318}
+.journal-input:disabled{background:#f1f4f7;color:#8794a2}
+.journal-textarea{min-height:76px;resize:vertical}
+.journal-lines-heading{align-items:center;margin-top:3px}
+.journal-lines-heading h4{font-size:15px}
+.journal-lines-wrap,.journal-list-wrap{width:100%;overflow-x:auto;border:1px solid #e5ebf1;border-radius:7px}
+.journal-lines-table,.journal-list-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.journal-lines-table th,.journal-list-table th{padding:11px 10px;background:#f5f8fa;color:#53677b;font-size:11px;font-weight:700;white-space:nowrap}
+.journal-lines-table td,.journal-list-table td{padding:9px 10px;border-top:1px solid #edf1f4;color:#53677b;vertical-align:middle}
+.journal-amount{text-align:right;font-variant-numeric:tabular-nums}
+.journal-remove{padding:7px 9px;border:1px solid #e3caca;border-radius:5px;background:#fff;color:#a13b3b;font-size:11px;cursor:pointer}
+.journal-remove:disabled{opacity:.4;cursor:not-allowed}
+.journal-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.journal-totals>div{display:flex;flex-direction:column;gap:5px;padding:13px;border:1px solid #e5ebf1;border-radius:7px;background:#fbfcfd}
+.journal-totals span,.journal-totals small{color:#7b8b9b;font-size:11px}
+.journal-totals strong{color:#26394d;font-size:16px;font-variant-numeric:tabular-nums}
+.journal-totals .is-balanced{border-color:#b8d8c4;background:#f7fcf8}.journal-totals .is-balanced small{color:#267346}
+.journal-totals .is-unbalanced{border-color:#edc9c5;background:#fffafa}.journal-totals .is-unbalanced small{color:#ad4037}
+.journal-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:14px;border-top:1px solid #e8edf2}
+.journal-status{display:inline-block;padding:4px 8px;border-radius:12px;background:#edf2f6;color:#52697d;font-size:10px;text-transform:capitalize}
+.journal-empty{padding:32px 12px;text-align:center;color:#8292a1;font-size:12px}
+.journal-alert,.journal-notice{padding:11px 13px;border:1px solid #efcbc6;border-radius:6px;background:#fff8f7;color:#a13b34;font-size:12px;line-height:1.5}
+.journal-notice{border-color:#c5dfcf;background:#f5fbf7;color:#267346}
+@media(max-width:900px){.journal-header-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.journal-form-heading,.journal-list-heading{flex-direction:column}.journal-list-actions{width:100%;flex-direction:column}.journal-list-actions button{width:100%}.journal-header-grid,.journal-totals{grid-template-columns:1fr}.journal-field-wide{grid-column:auto}.journal-form,.journal-list-card{padding:14px}.journal-actions{flex-direction:column-reverse}.journal-actions button{width:100%}}
+.journal-page :focus-visible{outline:2px solid #245b83;outline-offset:2px}
+
+.journal-list-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}

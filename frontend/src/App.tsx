@@ -11,7 +11,7 @@ import { IdentityWorkspace } from './features/identity'
 import { SalesWorkspace } from './features/sales'
 import { PurchasingWorkspace } from './features/purchasing'
 import { InventoryWorkspace } from './features/inventory/InventoryWorkspace'
-import { ChartOfAccountsPage } from './features/accounting'
+import { ChartOfAccountsPage, JournalEntryPage, AccountPostingMappingPage } from './features/accounting'
 import { erpMenu, type MenuItem } from './menu/menu'
 import { MenuPage } from './pages/MenuPage'
 
@@ -130,6 +130,8 @@ function App() {
     if (path === '/settings/users' || path === '/settings/roles' || path === '/settings/permissions') return <MenuPage item={activeItem} parent={parentLabel} implemented><IdentityWorkspace key={path} user={user} showTabs={false} initialTab={path === '/settings/roles' || path === '/settings/permissions' ? 'roles' : 'users'}/></MenuPage>
     if (path === '/settings/approval-workflow') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApprovalWorkspace user={user} initialTab='definitions' showTabs={false}/></MenuPage>
     if (path === '/accounting/chart-of-accounts') return <MenuPage item={activeItem} parent={parentLabel} implemented><ChartOfAccountsPage key={path} user={user}/></MenuPage>
+    if (path === '/accounting/journal-entries') return <MenuPage item={activeItem} parent={parentLabel} implemented><JournalEntryPage key={path} user={user}/></MenuPage>;
+    if (path === '/accounting/account-posting-mappings') return <MenuPage item={activeItem} parent={parentLabel} implemented><AccountPostingMappingPage key={path} user={user}/></MenuPage>;
     return <MenuPage item={activeItem} parent={parentLabel}/>
   }
 
