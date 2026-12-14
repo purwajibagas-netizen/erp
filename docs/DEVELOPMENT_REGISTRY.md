@@ -27,6 +27,13 @@
 | Environment defaults | `backend/config/app.php` defaults timezone to UTC and locale to en; `backend/config/database.php` defaults DB connection to SQLite. | These are framework defaults, not automatically defects. Confirm deployment environment and approved business timezone/locale policy before changing; do not assume Asia/Jakarta or Indonesian locale globally. |
 | CI trigger scope | `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. | A rebuild branch without a PR has no automatic push-triggered CI under this workflow. Run workflow manually on the branch or open a PR when ready; historical run IDs are not evidence for current HEAD. |
 
+## Finance & Accounting — COA hierarchy serialization audit (2026-12-14)
+
+- PR #28 adds a singleton mutex row and applies `SELECT FOR UPDATE` in a transaction to API child-account creation and every API `parent_id` update. Descendant validation is performed after mutex acquisition; root creation and non-hierarchy updates do not acquire the mutex.
+- The mutex protocol is only enforced in the inspected COA controller. Future importers, jobs, commands, services, and direct database writes must not mutate `parent_id` outside the same transaction/lock boundary.
+- Feature tests cover mutex seeding, API child creation, clearing a parent, and existing sequential cycle rejection. These tests have not yet run on the current PR head.
+- Acceptance remains pending: SQLite and MariaDB 10.11 CI, independent-connection races (opposing re-parent operations and child-create vs parent-move), rollback/retry behavior, migration verification, and browser UAT. Do not mark COA hierarchy concurrency accepted based on the mutex implementation alone.
+
 ## Phase and feature registry
 
 | 00 | CHG-ERP-001 — Repository-wide audit baseline | Audit menu/page coverage, frontend route composition, backend/API surface, source/version consistency, acceptance gates and cross-module dependencies; route-to-capability inventory; permission-aware dashboard shortcuts | AUDIT BASELINE RECORDED | No schema change | No business API change | Inventory: 196 menu leaves; route matrix classifies 45 leaves to active/shared workspace dispatch and 151 to generic MenuPage fallback; 195 module page files; sampled placeholder pages confirmed | Audit record `docs/changes/CHG-ERP-001-repository-wide-audit.md`; source/version correction for Laravel 12; CI for dashboard and inventory follow-up pending; browser UAT pending | Execute remediation by dependency waves, not isolated UI features; preserve DEC-001..DEC-010 and module completion evidence |
