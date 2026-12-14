@@ -669,3 +669,12 @@ Reservation creation intentionally remains in Sales Fulfillment because that flo
 |---|---|---|---|
 | Login error disclosure | Added a regression test comparing unknown-email and wrong-password responses; both must return the same HTTP status and identical generic email error. | `AuthenticationTest::test_login_failure_does_not_disclose_whether_email_exists`; `AuthController::login` already emits the same generic validation message for credential failure. | TEST ADDED; CI pending. No production login behavior changed. |
 | Security acceptance boundary | The Master ERP Appendix D.3 requires generic login failure messaging. Session listing/revocation, MFA, security-event audit, and employee-linked account requirements remain separate open gaps; D.8 policy decisions must be resolved before implementing policy-dependent controls. | Master ERP Appendix D, D.1-D.8; `docs/AUTHENTICATION.md`; current routes/migrations | Not completed; separate change scope required. |
+
+
+## CHG-MD-010 — Preferred supplier concurrency verification (2026-12-14)
+
+| Area | Change | Evidence | Status / remaining gate |
+|---|---|---|---|
+| Preferred supplier per product | Existing API serializes preferred-supplier create/update operations by locking the parent Product row before clearing other preferred links and saving the selected link. Existing feature tests cover sequential replacement and per-product scope. | `CommercialMasterDataController::storeSupplierProduct`; `updateSupplierProduct`; `MasterDataApiTest` | Existing implementation inspected; no runtime behavior changed. |
+| Concurrent replacement | Added an independent-process MariaDB test that concurrently marks two different supplier links preferred for the same product and asserts both operations complete while exactly one link remains preferred. | `MariaDbPreferredSupplierConcurrencyTest::test_concurrent_preferred_supplier_updates_leave_exactly_one_preferred_supplier_per_product` | TEST ADDED; CI pending. |
+| Scope boundary | No new CRUD, migration, schema, permission or business rule. This verifies the existing product-row mutex contract only. | PR pending | MariaDB 10.11, Laravel, frontend CI and code review remain gates. |
