@@ -692,3 +692,20 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 - Documented unresolved precedence, wildcard/omitted-dimension semantics, effective-date overlap, version activation/backdating and maker-checker decisions.
 - Status: discussion proposal only. No owner decision on dimensions or precedence is recorded; no schema, mapping data, resolver, API, UI, debit/credit pair or automatic posting is authorized.
 - Verification: documentation-only. No tests, CI, migration, browser UAT or production verification performed.
+
+
+## Accounting Posting Boundary readiness audit — CHG-ERP-013 (2026-12-14)
+
+- Reviewed existing FinancialYear/FinancialPeriod models and controller, DocumentNumberService, IdempotencyMiddleware, OutboxMessage and PublishOutboxMessages on the current main source baseline; reviewed COA Slice A implementation from PR #21/#22 diffs.
+- Confirmed these are useful shared primitives but do not constitute an accounting posting boundary: period close/post shared locking is not evidenced; HTTP idempotency is 24-hour actor/route scoped and does not replace durable source/effect uniqueness; outbox delivery is at-least-once; document numbering checks financial year rather than accounting-period posting eligibility.
+- Defined atomic posting persistence requirements for journal, lines, source/effect identity, mapping provenance, audit and outbox; documented COA mutation/posting concurrency concerns and recommended build order.
+- This is a scoped source audit, not an exhaustive repository-wide proof. No accounting journal, mapping resolver, GL, AP/AR or centralized posting implementation was found in the reviewed source baseline.
+- Status: documentation-only. No schema, API, service, permission, UI, tests, CI, concurrency tests, migration execution or UAT performed. No accounting policy decisions or automatic posting are authorized.
+
+
+## Financial Period Close vs Journal Posting Lock Contract — CHG-ERP-014 (2026-12-14)
+
+- Defined the proposed shared financial-period row lock protocol for close and journal posting, including post-lock state revalidation and one transaction boundary.
+- Specified the target atomic posting writes, common lock ordering, date-to-period resolution, concurrency outcomes, rollback and retry requirements.
+- Documented MariaDB 10.11 concurrency verification gates and outstanding owner decisions for status transitions, close preconditions, reopen, backdating and financial-year interaction.
+- This is a proposed technical contract only. No schema, migration, API, service, permission, UI, tests, CI, concurrency verification or posting behavior was implemented.
