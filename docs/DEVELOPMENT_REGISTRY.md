@@ -701,3 +701,11 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 - Defined atomic posting persistence requirements for journal, lines, source/effect identity, mapping provenance, audit and outbox; documented COA mutation/posting concurrency concerns and recommended build order.
 - This is a scoped source audit, not an exhaustive repository-wide proof. No accounting journal, mapping resolver, GL, AP/AR or centralized posting implementation was found in the reviewed source baseline.
 - Status: documentation-only. No schema, API, service, permission, UI, tests, CI, concurrency tests, migration execution or UAT performed. No accounting policy decisions or automatic posting are authorized.
+
+
+## Financial Period Close vs Journal Posting Lock Contract — CHG-ERP-014 (2026-12-14)
+
+- Defined the proposed shared financial-period row lock protocol for close and journal posting, including post-lock state revalidation and one transaction boundary.
+- Specified the target atomic posting writes, common lock ordering, date-to-period resolution, concurrency outcomes, rollback and retry requirements.
+- Documented MariaDB 10.11 concurrency verification gates and outstanding owner decisions for status transitions, close preconditions, reopen, backdating and financial-year interaction.
+- This is a proposed technical contract only. No schema, migration, API, service, permission, UI, tests, CI, concurrency verification or posting behavior was implemented.
