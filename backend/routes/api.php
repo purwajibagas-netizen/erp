@@ -209,6 +209,7 @@ Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')
     Route::post('/tax/codes', [TaxConfigurationController::class, 'storeCode'])->name('tax.codes.store');
     Route::get('/tax/codes/{taxCode}/rates', [TaxConfigurationController::class, 'rates'])->whereNumber('taxCode')->name('tax.rates.index');
     Route::post('/tax/codes/{taxCode}/rates', [TaxConfigurationController::class, 'storeRate'])->whereNumber('taxCode')->name('tax.rates.store');
+    Route::post('/tax/codes/{taxCode}/preview', [TaxConfigurationController::class, 'preview'])->whereNumber('taxCode')->name('tax.preview');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {
