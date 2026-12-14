@@ -2,6 +2,15 @@
 
 ## 2026-12-14
 
+### CHG-ERP-012 — Serialize Chart of Accounts hierarchy mutations
+- Added `chart_of_account_hierarchy_locks` with a seeded singleton row used as the common mutex for API operations that create a child account or change `parent_id`.
+- Wrapped those operations in a database transaction and acquired the mutex with `lockForUpdate()` before hierarchy reads/writes; descendant-cycle validation now runs inside the serialized transaction.
+- Added feature tests for mutex seeding, child creation, parent clearing, and retained sequential cycle validation.
+- Scope is limited to the COA API controller. Other future write paths must adopt the same mutex protocol; direct writes are not protected.
+- Verification: changes and tests are committed in PR #28; tests, CI, MariaDB 10.11 independent-connection concurrency checks, migration runtime and browser UAT have not been run. No production-readiness claim.
+
+## 2026-12-14
+
 ### CHG-CORE-SEQ-007 — Serialize sequence configuration updates
 - Changed `DocumentSequenceController::update` to run inside a database transaction and lock the current sequence row with `FOR UPDATE` before checking/updating `next_number`.
 - The configuration endpoint now serializes counter edits with `DocumentNumberService::next()`, which already locks the same row inside the caller's business transaction. This prevents an administrator request based on stale route-bound model state from lowering the counter after an allocation.
