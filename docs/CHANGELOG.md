@@ -944,3 +944,30 @@ All material repository changes are recorded here. This log does not replace the
 - Added journal entry draft API and balanced-line validation, account posting mapping version/leg APIs, draft mapping templates, COA seed baseline, frontend pages, routes, permissions, migrations and feature tests.
 - Mapping templates are seeded as drafts; activation and accounting policy remain subject to review. Journal posting and integration with purchasing invoices are not implied by this change.
 - Verification on the integration branch: 143 Laravel tests passed, 17 skipped (including database-specific concurrency tests); frontend TypeScript/Vite production build passed with a chunk-size warning. MariaDB concurrency, CI and browser UAT remain separate gates.
+
+## Consolidated branch history
+
+### CHG-FE-006 — Feature data-loading hooks
+
+- Added feature-local data-loading hooks for Organization, Sales/Purchasing, and Approval.
+- Kept mutation/form behavior in workspaces and shared HTTP transport in `lib/api/client.ts`.
+- No intended API or business-rule changes. CI run #291 passed: 59 Laravel tests / 322 assertions; frontend lint and TypeScript/Vite production build passed. Browser E2E and visual regression checks remain outstanding.
+
+### CHG-INV-024 — Stock Opname gap analysis
+- Audited the Stock Opname menu entry and Inventory repository surface on the main baseline.
+- Confirmed the menu route is still a generic fallback; no Stock Opname API route, controller, model, migration or feature test was found in the inspected repository.
+- Recorded the missing business contract and implementation blockers in `docs/changes/CHG-INV-024-stock-opname-gap-analysis.md`.
+- No application code, schema, API, permission or frontend behavior was changed. Stock Adjustment and read-only Stock Reconciliation were not repurposed as Stock Opname.
+- Verification: GitHub source inspection only; no application tests or browser UAT were run.
+
+### CHG-ERP-007 — Accounting Core build specification
+- Defined proposed logical responsibilities, journal lifecycle, centralized posting transaction, durable source/effect identity, period close/post concurrency, reversal, API capabilities and GL/Trial Balance read model gates.
+- Split implementation into COA, journal draft, posting/period guard, reversal, GL/TB and individually approved operational integrations.
+- Kept unresolved policy decisions explicit; no speculative COA codes, currency, precision, tax, inventory costing or debit/credit mappings were introduced.
+- Proposal only: no application code, schema, migration, API, permission or frontend behavior changed. No tests, CI, migration, concurrency run, browser UAT or production verification performed.
+
+### CHG-ERP-005 — Accounting integration readiness
+- Recorded the reusable shared platform foundations relevant to Accounting: request correlation, idempotency, transactional outbox, workflow approval, document numbering, currency/exchange-rate masters and financial periods.
+- Distinguished shared infrastructure from missing Accounting domain capabilities; no COA, journal posting, GL, Trial Balance, AP/AR, payments/receipts or bank reconciliation implementation is claimed.
+- Documented implementation gates and non-equivalences, including why idempotency middleware is not sufficient by itself, period CRUD is not period lock, outbox is not journal posting, and Goods Receipt stock posting does not establish an accounting recognition policy.
+- No application code, schema, migration, API, permission or frontend behavior changed. No tests, CI, migration, concurrency verification, browser UAT or production checks run.
