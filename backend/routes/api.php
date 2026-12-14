@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\StockReservationController;
 use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\StockTransferController;
+use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', function () {
@@ -158,6 +159,13 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->
     Route::post('/transfers', [StockTransferController::class, 'store'])->middleware('idempotency')->name('transfers.store');
     Route::post('/transfers/{stockTransfer}/dispatch', [StockTransferController::class, 'dispatch'])->whereNumber('stockTransfer')->middleware('idempotency')->name('transfers.dispatch');
     Route::post('/transfers/{stockTransfer}/receive', [StockTransferController::class, 'receive'])->whereNumber('stockTransfer')->middleware('idempotency')->name('transfers.receive');
+});
+
+Route::middleware('auth:sanctum')->prefix('accounting')->name('api.accounting.')->group(function (): void {
+    Route::get('/chart-of-accounts', [ChartOfAccountController::class, 'index'])->name('coa.index');
+    Route::post('/chart-of-accounts', [ChartOfAccountController::class, 'store'])->name('coa.store');
+    Route::get('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'show'])->whereNumber('chartOfAccount')->name('coa.show');
+    Route::patch('/chart-of-accounts/{chartOfAccount}', [ChartOfAccountController::class, 'update'])->whereNumber('chartOfAccount')->name('coa.update');
 });
 
 Route::middleware('auth:sanctum')->prefix('notifications')->name('api.notifications.')->group(function (): void {
