@@ -91,6 +91,7 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
 
             $response = $this->dispatchApiRequest($request);
 
+            // Database exceptions are rendered by Laravel's HTTP exception handler.
             $this->assertSame(500, $response->getStatusCode(), 'Injected database failure must return an HTTP 500 response.');
             $this->assertDatabaseHas('chart_of_accounts', [
                 'id' => $child->id,
