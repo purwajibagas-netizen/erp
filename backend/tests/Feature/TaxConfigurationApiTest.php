@@ -95,4 +95,31 @@ class TaxConfigurationApiTest extends TestCase
             'is_withholding' => false,
         ])->assertForbidden();
     }
+
+    public function test_tax_preview_resolves_effective_rate_and_calculates_line_amount(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $codeId = $this->createCode($this->createType());
+        $this->postJson("/api/v1/accounting/tax/codes/{$codeId}/rates", [
+            'rate' => '11.000000', 'effective_from' => '2026-01-01',
+            'effective_to' => '2026-12-31',
+        ])->assertCreated();
+
+        $this->postJson("/api/v1/accounting/tax/codes/{$codeId}/preview", [
+            'transaction_date' => '2026-06-01', 'amount' => '100.0000',
+        ])->assertOk()
+            ->assertJsonPath('data.calculation.taxable_base', '100.0000')
+            ->assertJsonPath('data.calculation.tax_amount', '11.0000')
+            ->assertJsonPath('data.calculation.gross_amount', '111.0000');
+    }
+
+    public function test_tax_preview_rejects_transaction_outside_tax_code_validity(): void
+    {
+        $this->actingAs($this->actor(), 'web');
+        $codeId = $this->createCode($this->createType());
+
+        $this->postJson("/api/v1/accounting/tax/codes/{$codeId}/preview", [
+            'transaction_date' => '2025-12-31', 'amount' => '100.0000',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['tax_code_id']);
+    }
 }
