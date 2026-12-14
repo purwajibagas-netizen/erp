@@ -148,6 +148,14 @@ class ChartOfAccountHierarchyMutationConcurrencyTest extends TestCase
             $this->fail('Missing mutex must abort child creation.');
         } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('hierarchy mutex is missing', $exception->getMessage());
+        } finally {
+            // Keep the shared MariaDB schema valid for other tests in this group.
+            DB::table('chart_of_account_hierarchy_locks')->insert([
+                'id' => 1,
+                'lock_name' => 'chart_of_accounts_parent_tree',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
 
         $this->assertDatabaseMissing('chart_of_accounts', [
