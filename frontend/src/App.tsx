@@ -11,6 +11,7 @@ import { IdentityWorkspace } from './features/identity'
 import { SalesWorkspace } from './features/sales'
 import { PurchasingWorkspace } from './features/purchasing'
 import { InventoryWorkspace } from './features/inventory/InventoryWorkspace'
+import ChartOfAccountsPage from './modules/accounting/pages/Chart-of-AccountsPage'
 import { erpMenu, type MenuItem } from './menu/menu'
 import { MenuPage } from './pages/MenuPage'
 
@@ -128,6 +129,7 @@ function App() {
     if (path === '/settings/company-profile' || path === '/settings/branches' || path === '/settings/currencies' || path === '/warehouse/list') return <MenuPage item={activeItem} parent={parentLabel} implemented><OrganizationWorkspace key={path} page={path === '/settings/company-profile' ? 'Organisasi' : 'Pengaturan'} initialTab={({'/settings/company-profile':'profile','/settings/branches':'branches','/settings/currencies':'currencies','/warehouse/list':'warehouses'} as Record<string,string>)[path] ?? 'branches'} showTabs={false} user={user}/></MenuPage>
     if (path === '/settings/users' || path === '/settings/roles' || path === '/settings/permissions') return <MenuPage item={activeItem} parent={parentLabel} implemented><IdentityWorkspace key={path} user={user} showTabs={false} initialTab={path === '/settings/roles' || path === '/settings/permissions' ? 'roles' : 'users'}/></MenuPage>
     if (path === '/settings/approval-workflow') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApprovalWorkspace user={user} initialTab='definitions' showTabs={false}/></MenuPage>
+    if (path === '/accounting/chart-of-accounts') return <MenuPage item={activeItem} parent={parentLabel} implemented><ChartOfAccountsPage key={path}/></MenuPage>
     return <MenuPage item={activeItem} parent={parentLabel}/>
   }
 
