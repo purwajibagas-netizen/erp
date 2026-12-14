@@ -101,24 +101,24 @@ class TaxConfigurationController extends Controller
             'source_reference' => ['nullable', 'string', 'max:500'],
         ]);
 
-        abort_unless($taxCode->is_active, 422, 'Tax Code harus aktif.');
-        abort_if($taxCode->effective_to && $data['effective_from'] > $taxCode->effective_to->toDateString(), 422, 'Tanggal tarif berada di luar masa berlaku Tax Code.');
-        abort_if($taxCode->effective_from->toDateString() > $data['effective_from'], 422, 'Tanggal tarif mendahului masa berlaku Tax Code.');
-        if ($taxCode->effective_to && (! empty($data['effective_to']) && $data['effective_to'] > $taxCode->effective_to->toDateString())) {
-            throw ValidationException::withMessages(['effective_to' => 'Akhir masa berlaku tarif melewati masa berlaku Tax Code.']);
-        }
-
         $rate = DB::transaction(function () use ($taxCode, $data): TaxRate {
-            $overlap = TaxRate::query()->where('tax_code_id', $taxCode->id)
+            // Lock the parent row so concurrent inserts for the same code are serialized.
+            $lockedCode = TaxCode::query()->lockForUpdate()->findOrFail($taxCode->id);
+            abort_unless($lockedCode->is_active, 422, 'Tax Code harus aktif.');
+            abort_if($data['effective_from'] < $lockedCode->effective_from->toDateString(), 422, 'Tanggal tarif mendahului masa berlaku Tax Code.');
+            abort_if($lockedCode->effective_to && $data['effective_from'] > $lockedCode->effective_to->toDateString(), 422, 'Tanggal tarif berada di luar masa berlaku Tax Code.');
+            abort_if($lockedCode->effective_to && (($data['effective_to'] ?? null) === null || $data['effective_to'] > $lockedCode->effective_to->toDateString()), 422, 'Akhir masa berlaku tarif harus berada di dalam masa berlaku Tax Code.');
+
+            $overlap = TaxRate::query()->where('tax_code_id', $lockedCode->id)
                 ->whereDate('effective_from', '<=', $data['effective_to'] ?? '9999-12-31')
                 ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $data['effective_from']))
-                ->lockForUpdate()->exists();
+                ->exists();
 
             if ($overlap) {
                 throw ValidationException::withMessages(['effective_from' => 'Rentang tanggal tarif bertumpang tindih dengan tarif yang sudah ada.']);
             }
 
-            return $taxCode->rates()->create($data);
+            return $lockedCode->rates()->create($data);
         }, 3);
 
         return $this->success($rate, status: 201);
