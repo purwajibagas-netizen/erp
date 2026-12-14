@@ -4,6 +4,7 @@
 - Assigned an explicit compact name, `sqi_quotation_rfq_item_uq`, to the unique constraint on `supplier_quotation_id` and `rfq_item_id` to remain within MariaDB's 64-character identifier limit.
 - Preserved the unique key columns and all table, foreign-key, and application semantics; only the generated index identifier changes.
 - Verification: source-level identifier length is 26 characters. MariaDB migration execution and the full MariaDB test job must be confirmed by CI; no runtime success is claimed here.
+- Extended the MariaDB identifier-length correction to `quotation_comparison_lines(quotation_comparison_id, line_no)` with the explicit 23-character index name `qc_line_number_unique`; the unique key columns remain unchanged. This second migration fix is awaiting MariaDB CI verification.
 
 ## 2026-12-14
 
