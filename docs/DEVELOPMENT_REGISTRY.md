@@ -754,3 +754,12 @@ This is the first application-code slice only. It does not implement journal ent
 - Verification on exact head `309db9e7e2fe21c6f0379f3daab75d5710af49f3ada8c88c67533b47449f46a1`: CI run `49246181887` passed all three jobs. Laravel suite passed (143 tests, 898 assertions); MariaDB 10.11 suite passed; the isolated MariaDB concurrency group passed all 6 tests / 27 assertions, including both new Document Number tests; frontend lint and production build passed.
 - This verifies serialized allocation for two simultaneous consumers of an existing sequence and rollback behavior on MariaDB 10.11. It does not yet prove concurrent creation of duplicate sequence configuration rows or end-to-end SO/PO transaction rollback/retry behavior.
 - DEC-011 remains open. Do not change caller-supplied document-number overrides, draft fallback semantics, or operational document-number uniqueness scope until Operations + Finance approve the numbering policy.
+
+
+## Document Numbering — concurrent sequence-configuration uniqueness proof (2026-12-14)
+
+- Extended `backend/tests/Feature/MariaDbDocumentNumberConcurrencyTest.php` with an independent-process race in which two workers attempt to create the same branch-scoped sequence configuration.
+- The test asserts the database unique index permits exactly one insert, rejects the competing duplicate, and leaves exactly one matching configuration row. This exercises the physical sequence-scope uniqueness constraint under MariaDB concurrency; it does not settle operational SO/PO document-number uniqueness.
+- CI run `49246581588` on exact code head `195877d21938d60aa9ea584035fa0c9063f002ec5c18dc41c27cb0117bbe1b5e` passed all three jobs: Laravel suite 143 passed / 898 assertions; MariaDB 10.11 suite passed; isolated MariaDB concurrency group 7 passed / 35 assertions; React TypeScript checks, lint and production build passed.
+- The concurrency group now proves simultaneous allocation, duplicate branch-sequence creation rejection, and caller-transaction rollback behavior. No production service, migration, schema, API, or numbering policy changed.
+- DEC-011 remains open. Manual SO/PO document-number overrides, draft fallback, and operational document-number unique-key scope remain unchanged pending Operations + Finance approval.
