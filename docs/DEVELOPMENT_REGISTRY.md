@@ -673,3 +673,12 @@ Reservation creation intentionally remains in Sales Fulfillment because that flo
 | Operational event catalogue | Goods Receipt, Purchase Invoice, Supplier Payment, Purchase Return, Sales Invoice, Customer Receipt, Sales Return, stock adjustment are candidate events only. | No debit/credit pairs approved. DEC-001/002/003/004/009 remain relevant blockers. |
 
 CHG-ERP-010 is documentation-only. It does not authorize journal or mapping implementation until account taxonomy, monetary policy, event treatment, mapping dimensions/precedence, fallback, period lock and permission decisions are approved.
+
+
+## Account Posting Mapping resolution decision — CHG-ERP-011 (2026-12-14)
+
+- Owner decision recorded: required mapping failures are fail-closed. Missing, inactive, out-of-effective-period, ambiguous, or COA-target-ineligible mappings abort posting; no implicit suspense/clearing/default fallback is allowed. An explicitly configured and approved suspense/clearing account is a deliberate mapping target, not a fallback.
+- A failed resolution must not commit partial journal legs, source-effect identity, or accounting outbox publication. Any failed-attempt diagnostic is separate from a posted accounting effect.
+- CHG-ERP-011 defines the resolver boundary, ordered validation stages, logical data-model candidates, stable failure categories and verification requirements.
+- Mapping dimensions, specificity precedence, effective-date overlap, maker-checker, version activation/backdating, event amount/recognition/tax contracts, monetary policy and period-close concurrency remain unresolved. No mapping catalogue, debit/credit pair, migration, API, resolver or automatic operational posting is authorized yet.
+- Verification: documentation-only source change. No application tests, CI, migration, browser UAT or production verification performed.
