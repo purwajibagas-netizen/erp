@@ -22,6 +22,14 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
  const detailSequence=useRef(0)
  const canView=!!user&&(user.is_super_admin||user.permissions.includes('accounting.coa.view'))
  const canManage=!!user&&(user.is_super_admin||user.permissions.includes('accounting.coa.manage'))
+ // Exclude the edited account and every known descendant from its parent choices.
+ const excludedParentIds=new Set<number>()
+ if(editing!==null){
+  const childrenByParent=new Map<number,number[]>()
+  for(const account of parents){if(account.parent_id!==null){const siblings=childrenByParent.get(account.parent_id)??[];siblings.push(account.id);childrenByParent.set(account.parent_id,siblings)}}
+  const pending=[editing]
+  while(pending.length){const current=pending.pop()!;if(excludedParentIds.has(current))continue;excludedParentIds.add(current);pending.push(...(childrenByParent.get(current)??[]))}
+ }
 
  const load=useCallback(async()=>{if(!canView)return;const request=++loadSequence.current;setLoading(true);setError('');try{
   const q=new URLSearchParams({page:String(page),per_page:String(perPage)});if(search)q.set('search',search);if(type)q.set('account_type',type);if(active)q.set('is_active',active)
@@ -60,7 +68,7 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
   {formOpen&&<div className="simple-modal-form"><form className="data-form" onSubmit={save}><div className="data-form-heading"><h3>{editing?'Ubah akun':'Tambah akun'}</h3><button className="modal-close" type="button" aria-label="Tutup form" disabled={saving} onClick={()=>{editSequence.current++;setFormOpen(false)}}>×</button></div>
    <label>Kode akun<input required maxLength={64} value={form.account_code} onChange={e=>setForm(v=>({...v,account_code:e.target.value}))}/></label>
    <label>Nama akun<input required maxLength={200} value={form.account_name} onChange={e=>setForm(v=>({...v,account_name:e.target.value}))}/></label>
-   <label>Akun induk<select disabled={parentLoading||!!parentError} value={form.parent_id} onChange={e=>setForm(v=>({...v,parent_id:e.target.value}))}><option value="">{parentLoading?'Memuat akun induk...':'Tanpa induk (akun root)'}</option>{parents.filter(p=>p.id!==editing).map(p=><option key={p.id} value={String(p.id)}>{p.account_code} — {p.account_name}</option>)}</select></label>
+   <label>Akun induk<select disabled={parentLoading||!!parentError} value={form.parent_id} onChange={e=>setForm(v=>({...v,parent_id:e.target.value}))}><option value="">{parentLoading?'Memuat akun induk...':'Tanpa induk (akun root)'}</option>{parents.filter(p=>!excludedParentIds.has(p.id)).map(p=><option key={p.id} value={String(p.id)}>{p.account_code} — {p.account_name}</option>)}</select></label>
    <label>Jenis akun<select value={form.account_type} onChange={e=>setForm(v=>({...v,account_type:e.target.value as AccountType}))}>{types.map(v=><option key={v}>{v}</option>)}</select></label>
    <label>Saldo normal<select value={form.normal_balance} onChange={e=>setForm(v=>({...v,normal_balance:e.target.value as FormState['normal_balance']}))}><option>DEBIT</option><option>CREDIT</option></select></label>
    <label className="remember-option"><input type="checkbox" checked={form.is_control_account} onChange={e=>setForm(v=>({...v,is_control_account:e.target.checked}))}/> Akun kontrol</label>
