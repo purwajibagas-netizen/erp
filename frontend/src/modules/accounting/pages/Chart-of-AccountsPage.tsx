@@ -13,7 +13,7 @@ export default function ChartOfAccountsPage({user}:{user:ChartOfAccountsUser}) {
  const [rows,setRows]=useState<Account[]>([]),[parents,setParents]=useState<Account[]>([])
  const [page,setPage]=useState(1),[perPage,setPerPage]=useState(50),[pagination,setPagination]=useState({current_page:1,last_page:1,total:0})
  const [searchText,setSearchText]=useState(''),[search,setSearch]=useState(''),[type,setType]=useState(''),[active,setActive]=useState('')
- const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[parentLoading,setParentLoading]=useState(false),[error,setError]=useState(''),[parentError,setParentError]=useState(''),[notice,setNotice]=useState('')
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[parentLoading,setParentLoading]=useState(false),[error,setError]=useState(''),[parentError,setParentError]=useState(''),[notice,setNotice]=useState('')
  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<number|null>(null),[form,setForm]=useState<FormState>(blank)
  const [detail,setDetail]=useState<Account|null>(null)
  const canView=!!user&&(user.is_super_admin||user.permissions.includes('accounting.coa.view'))
