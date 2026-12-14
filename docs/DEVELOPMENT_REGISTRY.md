@@ -693,3 +693,11 @@ CHG-ERP-010 is documentation-only. It does not authorize journal or mapping impl
 | Hierarchy integrity | Reject self-parent and descendant-parent cycles during update; FK restricts deleting referenced parent. | Concurrent hierarchy updates and parent-child delete policy require tests; no delete endpoint is exposed. |
 
 This is the first application-code slice only. It does not implement journal entries, account mappings, posting, GL, default account seeds or operational integrations. No test/CI result is claimed until run against this branch.
+
+
+## COA hierarchy concurrency regression test — CHG-ERP-017 (2026-12-14)
+
+- Added a dedicated PHPUnit group `mariadb-concurrency`, excluded from the ordinary suite and invoked after a fresh migration in the MariaDB 10.11 CI job.
+- Added an independent-process test for opposing parent moves. Workers synchronize at a socket barrier, discard inherited PDO state, reconnect independently, and invoke the existing `ChartOfAccountController::update` transaction/mutex path.
+- Expected result: exactly one request returns 200, the opposing cycle-forming request returns 422, and the committed graph contains exactly one parent edge.
+- The test is authored but not yet verified by CI on this branch. It does not cover child-create versus move, rollback injection, missing mutex, migration rollback, middleware/route binding, or browser UAT. No production application code or schema changed.

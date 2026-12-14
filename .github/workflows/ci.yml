@@ -48,7 +48,7 @@ jobs:
           php artisan key:generate
 
       - name: Run Laravel tests
-        run: php artisan test
+        run: php artisan test --exclude-group=mariadb-concurrency
 
   mariadb:
     name: Laravel tests on MariaDB 10.11
@@ -97,7 +97,13 @@ jobs:
           php artisan key:generate
 
       - name: Run Laravel tests on MariaDB
-        run: php artisan test
+        run: php artisan test --exclude-group=mariadb-concurrency
+
+      - name: Rebuild isolated MariaDB schema for COA concurrency test
+        run: php artisan migrate:fresh --force
+
+      - name: Run COA hierarchy concurrency test on MariaDB
+        run: php artisan test --group=mariadb-concurrency
 
   frontend:
     name: React TypeScript checks

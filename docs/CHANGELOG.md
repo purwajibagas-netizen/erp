@@ -803,3 +803,10 @@ All material repository changes are recorded here. This log does not replace the
 ### CHG-ERP-012 verification note
 - Reaffirmed the distinction between ordinary CI coverage and true hierarchy concurrency acceptance. Independent MariaDB 10.11 connections are still required for opposing re-parent races, child-create versus parent-move, and rollback/retry behavior.
 - CI run `49190520934` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks on PR #28 head `4244e6b2`. This does not certify concurrency safety.
+
+
+### CHG-ERP-017 — COA hierarchy concurrency regression test
+- Added a PHPUnit concurrency test group for the opposing-parent-move race using two forked workers, a socket start barrier, and independent MariaDB connections.
+- The workers invoke the existing COA controller update transaction and hierarchy mutex. The test asserts one HTTP 200, one HTTP 422, and an acyclic final parent graph.
+- Updated CI to exclude this dedicated test from the ordinary suite, rebuild the MariaDB test schema, and execute the group in a separate step.
+- Verification: implementation authored; dedicated MariaDB CI has not yet completed on this branch. No production application code or schema was changed. Other race scenarios and browser UAT remain pending.
