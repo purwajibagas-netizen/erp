@@ -99,6 +99,12 @@ jobs:
       - name: Run Laravel tests on MariaDB
         run: php artisan test
 
+      - name: Rebuild isolated MariaDB schema for COA concurrency test
+        run: php artisan migrate:fresh --force
+
+      - name: Run COA hierarchy concurrency test on MariaDB
+        run: php artisan test --filter=ChartOfAccountHierarchyConcurrencyTest
+
   frontend:
     name: React TypeScript checks
     runs-on: ubuntu-latest
