@@ -11,7 +11,7 @@ import { IdentityWorkspace } from './features/identity'
 import { SalesWorkspace } from './features/sales'
 import { PurchasingWorkspace } from './features/purchasing'
 import { InventoryWorkspace } from './features/inventory/InventoryWorkspace'
-import ChartOfAccountsPage from './modules/accounting/pages/Chart-of-AccountsPage'
+import { ChartOfAccountsPage } from './features/accounting'
 import { erpMenu, type MenuItem } from './menu/menu'
 import { MenuPage } from './pages/MenuPage'
 
