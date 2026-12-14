@@ -43,7 +43,7 @@ return new class extends Migration
             $table->decimal('base_line_total', 20, 4);
             $table->string('notes', 500)->nullable();
             $table->timestamps();
-            $table->unique(['supplier_quotation_id', 'rfq_item_id']);
+            $table->unique(['supplier_quotation_id', 'rfq_item_id'], 'sq_items_quotation_rfq_unique');
             $table->index(['supplier_quotation_id', 'line_no']);
         });
     }
