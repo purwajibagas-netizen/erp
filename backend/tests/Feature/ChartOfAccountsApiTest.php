@@ -175,6 +175,66 @@ class ChartOfAccountsApiTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_hierarchy_mutex_is_seeded_and_parent_account_can_be_created(): void
+    {
+        $user = $this->actor();
+        $parent = ChartOfAccount::query()->create([
+            'account_code' => '1000',
+            'account_name' => 'Aset',
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+
+        $this->assertDatabaseHas('chart_of_account_hierarchy_locks', [
+            'id' => 1,
+            'lock_name' => 'chart_of_accounts_parent_tree',
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->postJson('/api/v1/accounting/chart-of-accounts', [
+                'account_code' => '1100',
+                'account_name' => 'Kas',
+                'parent_id' => $parent->id,
+                'account_type' => 'ASSET',
+                'normal_balance' => 'DEBIT',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.parent_id', $parent->id);
+
+        $this->assertDatabaseHas('chart_of_accounts', [
+            'account_code' => '1100',
+            'parent_id' => $parent->id,
+        ]);
+    }
+
+    public function test_parent_can_be_cleared_without_creating_a_hierarchy_cycle(): void
+    {
+        $user = $this->actor();
+        $parent = ChartOfAccount::query()->create([
+            'account_code' => '1000',
+            'account_name' => 'Aset',
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+        $child = ChartOfAccount::query()->create([
+            'account_code' => '1100',
+            'account_name' => 'Kas',
+            'parent_id' => $parent->id,
+            'account_type' => 'ASSET',
+            'normal_balance' => 'DEBIT',
+        ]);
+
+        $this->actingAs($user, 'web')
+            ->patchJson('/api/v1/accounting/chart-of-accounts/'.$child->id, ['parent_id' => null])
+            ->assertOk()
+            ->assertJsonPath('data.parent_id', null);
+
+        $this->assertDatabaseHas('chart_of_accounts', [
+            'id' => $child->id,
+            'parent_id' => null,
+        ]);
+    }
+
     public function test_unknown_account_class_and_normal_balance_are_rejected(): void
     {
         $user = $this->actor();
