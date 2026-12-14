@@ -31,8 +31,8 @@
 
 - PR #28 adds a singleton mutex row and applies `SELECT FOR UPDATE` in a transaction to API child-account creation and every API `parent_id` update. Descendant validation is performed after mutex acquisition; root creation and non-hierarchy updates do not acquire the mutex.
 - The mutex protocol is only enforced in the inspected COA controller. Future importers, jobs, commands, services, and direct database writes must not mutate `parent_id` outside the same transaction/lock boundary.
-- Feature tests cover mutex seeding, API child creation, clearing a parent, and existing sequential cycle rejection. The workflow is being re-triggered against the latest PR head; a passing suite still does not replace independent-connection race tests.
-- Acceptance remains pending: SQLite and MariaDB 10.11 CI, independent-connection races (opposing re-parent operations and child-create vs parent-move), rollback/retry behavior, migration verification, and browser UAT. Do not mark COA hierarchy concurrency accepted based on the mutex implementation alone.
+- Feature tests cover mutex seeding, API child creation, clearing a parent, and existing sequential cycle rejection. CI run `49190520934` passed Laravel tests, MariaDB 10.11 tests, and React TypeScript checks on head `4244e6b2`. A passing suite still does not replace independent-connection race tests.
+- Acceptance remains pending: independent-connection races (opposing re-parent operations and child-create vs parent-move), rollback/retry behavior, migration rollback verification, and browser UAT. Standard SQLite and MariaDB 10.11 CI passed at the recorded head. Do not mark COA hierarchy concurrency accepted based on the mutex implementation alone.
 
 ## Phase and feature registry
 
