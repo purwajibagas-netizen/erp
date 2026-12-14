@@ -27,14 +27,15 @@ export default function ChartOfAccountsPage() {
   const p=r.meta?.pagination;setPagination(p?{current_page:p.current_page,last_page:p.last_page,total:p.total}:{current_page:1,last_page:1,total:0})
  }catch(e){setError(e instanceof Error?e.message:'Gagal memuat akun.')}finally{setLoading(false)}},[canView,page,search,type,active])
  useEffect(()=>{void load()},[load])
- useEffect(()=>{if(!canView)return;let alive=true;api('/api/v1/accounting/chart-of-accounts?per_page=100').then(r=>{if(alive)setParents((r.data as Account[])??[])}).catch(()=>{if(alive)setParents([])});return()=>{alive=false}},[canView])
+ const loadParents=useCallback(async()=>{if(!canView)return;const first=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page=1');const all=[...((first.data as Account[])??[])];const lastPage=first.meta?.pagination?.last_page??1;for(let current=2;current<=lastPage;current++){const r=await api('/api/v1/accounting/chart-of-accounts?per_page=100&page='+current);all.push(...((r.data as Account[])??[]))}setParents(all)},[canView])
+ useEffect(()=>{let alive=true;if(canView)void loadParents().catch(()=>{if(alive)setParents([])});return()=>{alive=false}},[canView,loadParents])
 
  function submitSearch(e:FormEvent){e.preventDefault();setPage(1);setSearch(searchText.trim())}
  async function edit(account:Account){setError('');try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);const a=r.data as Account;setEditing(a.id);setForm({account_code:a.account_code,account_name:a.account_name,parent_id:a.parent_id===null?'':String(a.parent_id),account_type:a.account_type,normal_balance:a.normal_balance,is_control_account:a.is_control_account,is_active:a.is_active});setFormOpen(true)}catch(e){setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
  async function showDetail(account:Account){try{const r=await api('/api/v1/accounting/chart-of-accounts/'+account.id);setDetail(r.data as Account)}catch(e){setError(e instanceof Error?e.message:'Gagal memuat detail akun.')}}
  async function save(e:FormEvent){e.preventDefault();if(saving)return;setSaving(true);setError('');setNotice('')
   const payload={...form,account_code:form.account_code.trim(),account_name:form.account_name.trim(),parent_id:form.parent_id===''?null:Number(form.parent_id)}
-  try{await api(editing?'/api/v1/accounting/chart-of-accounts/'+editing:'/api/v1/accounting/chart-of-accounts',{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});setFormOpen(false);setNotice(editing?'Perubahan akun berhasil disimpan.':'Akun berhasil dibuat.');await load();const p=await api('/api/v1/accounting/chart-of-accounts?per_page=100');setParents((p.data as Account[])??[])}
+  try{await api(editing?'/api/v1/accounting/chart-of-accounts/'+editing:'/api/v1/accounting/chart-of-accounts',{method:editing?'PATCH':'POST',body:JSON.stringify(payload)});setFormOpen(false);setNotice(editing?'Perubahan akun berhasil disimpan.':'Akun berhasil dibuat.');await load();await loadParents()}
   catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan akun.')}finally{setSaving(false)}
  }
  if(authLoading)return <section className="workspace-card" aria-busy="true"><p className="loading-note" role="status">Memeriksa sesi dan hak akses...</p></section>
