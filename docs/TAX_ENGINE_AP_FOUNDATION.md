@@ -24,6 +24,7 @@ Under authenticated `/api/v1/accounting`:
 - `POST /tax/codes`
 - `GET /tax/codes/{taxCode}/rates`
 - `POST /tax/codes/{taxCode}/rates`
+- `POST /tax/codes/{taxCode}/preview` — resolves the effective rate for a transaction date and previews a purchase-line percentage calculation.
 
 Tax rates are append-only through this API. Overlapping effective periods are rejected. Correcting a published rate should be handled by a future audited amendment/supersession workflow rather than silently editing history.
 
@@ -33,6 +34,14 @@ Tax rates are append-only through this API. Overlapping effective periods are re
 - `tax_codes`: calculation/application/recoverability configuration and validity.
 - `tax_rates`: effective-dated percentage values with a source reference.
 - `purchase_invoice_item_taxes`: transaction-level tax snapshot schema. The snapshot stores code/name/type/rate/base/amount and calculation metadata independently of future master-data changes.
+
+## Calculation preview semantics
+
+- Exclusive price: tax is calculated from the supplied pre-tax base; gross is base plus tax.
+- Inclusive price: tax is extracted from the supplied gross amount; taxable base is gross minus tax.
+- Amounts use four decimal places, rates use six decimal places, and rounding is half-up to four places.
+- Missing/inactive Tax Code or missing effective rate is a validation error; the engine does not silently treat missing configuration as a zero rate.
+- Preview is currently limited to percentage tax codes with `purchase_line` scope. It does not persist a transaction snapshot.
 
 ## Required next implementation slices
 
