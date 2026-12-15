@@ -233,26 +233,37 @@ class StockOpnameController extends Controller
             }
 
             $countedAt = Carbon::now();
-            $hasVariance = false;
+            $dimensionIds = $items->pluck('stock_dimension_id')->map(fn ($id) => (int) $id)->all();
+            $movementDeltas = DB::table('stock_ledger')
+                ->where('warehouse_id', $warehouse->id)
+                ->whereIn('stock_dimension_id', $dimensionIds)
+                ->where('posted_at', '>', $opname->cutoff_at)
+                ->where('posted_at', '<=', $countedAt)
+                ->select('stock_dimension_id')
+                ->selectRaw('COALESCE(SUM(qty_in - qty_out), 0) AS movement_delta')
+                ->groupBy('stock_dimension_id')
+                ->pluck('movement_delta', 'stock_dimension_id');
+
             foreach ($items as $item) {
                 $countedQuantity = (string) $submitted->get((int) $item->id)['counted_quantity'];
-                $movementDelta = (string) DB::table('stock_ledger')
-                    ->where('warehouse_id', $warehouse->id)
-                    ->where('stock_dimension_id', $item->stock_dimension_id)
-                    ->where('posted_at', '>', $opname->cutoff_at)
-                    ->where('posted_at', '<=', $countedAt)
-                    ->selectRaw('COALESCE(SUM(qty_in - qty_out), 0) AS movement_delta')
-                    ->value('movement_delta');
+                $movementDelta = (string) ($movementDeltas->get((int) $item->stock_dimension_id) ?? '0.000000');
 
                 // Let the database perform fixed-point arithmetic; PHP floats are not used for stock quantities.
                 DB::update(
                     'UPDATE stock_opname_items SET counted_quantity = ?, movement_delta_at_count = ?, expected_at_count = cutoff_on_hand + ?, variance_quantity = ? - (cutoff_on_hand + ?), counted_at = ?, counted_by = ?, count_status = ? , updated_at = ? WHERE id = ?',
                     [$countedQuantity, $movementDelta, $movementDelta, $countedQuantity, $movementDelta, $countedAt, $request->user()->id, 'counted', $countedAt, $item->id]
                 );
-                if (DB::table('stock_opname_items')->where('id', $item->id)->whereRaw('variance_quantity <> 0')->exists()) {
-                    $hasVariance = true;
-                    DB::table('stock_opname_items')->where('id', $item->id)->update(['count_status' => 'recount_required']);
-                }
+            }
+
+            $hasVariance = DB::table('stock_opname_items')
+                ->where('stock_opname_id', $opname->id)
+                ->whereRaw('variance_quantity <> 0')
+                ->exists();
+            if ($hasVariance) {
+                DB::table('stock_opname_items')
+                    ->where('stock_opname_id', $opname->id)
+                    ->whereRaw('variance_quantity <> 0')
+                    ->update(['count_status' => 'recount_required', 'updated_at' => $countedAt]);
             }
 
             $opname->forceFill([
