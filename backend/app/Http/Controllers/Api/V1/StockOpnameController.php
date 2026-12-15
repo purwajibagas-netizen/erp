@@ -187,7 +187,100 @@ class StockOpnameController extends Controller
             ]);
         }, 3);
 
-        return $this->success(['stock_opname' => $started]);
+        return $this->success(['stock_opname' => $this->applyBlindCountVisibility($started)]);
+    }
+
+    public function submitCounts(Request $request, StockOpname $stockOpname): JsonResponse
+    {
+        Gate::authorize('inventory.stock.manage');
+        abort_unless($request->user()->canAccessWarehouse((int) $stockOpname->warehouse_id), 403);
+
+        $data = $request->validate([
+            'counts' => ['required', 'array', 'min:1', 'max:5000'],
+            'counts.*.stock_opname_item_id' => ['required', 'integer', 'distinct'],
+            'counts.*.counted_quantity' => ['required', 'regex:/^\\d{1,14}(?:\\.\\d{1,6})?$/'],
+        ]);
+
+        $completed = DB::transaction(function () use ($stockOpname, $request, $data): StockOpname {
+            // Match start() lock order: opname first, then warehouse.
+            $opname = StockOpname::query()->lockForUpdate()->findOrFail($stockOpname->id);
+            if ($opname->status !== 'counting' || !$opname->cutoff_at) {
+                throw ValidationException::withMessages([
+                    'status' => 'Hasil hitung hanya dapat dikirim untuk Stock Opname berstatus counting.',
+                ]);
+            }
+
+            $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($opname->warehouse_id);
+            if (!$warehouse->is_active || !$warehouse->branch?->is_active) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang dan cabangnya harus aktif saat hasil hitung dikirim.',
+                ]);
+            }
+
+            $items = $opname->items()->orderBy('id')->lockForUpdate()->get();
+            $submitted = collect($data['counts'])->keyBy(fn ($row) => (int) $row['stock_opname_item_id']);
+            $expectedIds = $items->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
+            $submittedIds = $submitted->keys()->map(fn ($id) => (int) $id)->sort()->values();
+            if ($expectedIds->all() !== $submittedIds->all()) {
+                throw ValidationException::withMessages([
+                    'counts' => 'Seluruh item Stock Opname harus dikirim tepat satu kali; item di luar dokumen ditolak.',
+                ]);
+            }
+            if ($items->contains(fn ($item) => $item->counted_at !== null || $item->counted_by !== null)) {
+                throw ValidationException::withMessages([
+                    'counts' => 'Hasil hitung awal sudah pernah dikirim dan tidak dapat ditimpa.',
+                ]);
+            }
+
+            $countedAt = Carbon::now();
+            $hasVariance = false;
+            foreach ($items as $item) {
+                $countedQuantity = (string) $submitted->get((int) $item->id)['counted_quantity'];
+                $movementDelta = (string) DB::table('stock_ledger')
+                    ->where('warehouse_id', $warehouse->id)
+                    ->where('stock_dimension_id', $item->stock_dimension_id)
+                    ->where('posted_at', '>', $opname->cutoff_at)
+                    ->where('posted_at', '<=', $countedAt)
+                    ->selectRaw('COALESCE(SUM(qty_in - qty_out), 0) AS movement_delta')
+                    ->value('movement_delta');
+
+                // Let the database perform fixed-point arithmetic; PHP floats are not used for stock quantities.
+                DB::update(
+                    'UPDATE stock_opname_items SET counted_quantity = ?, movement_delta_at_count = ?, expected_at_count = cutoff_on_hand + ?, variance_quantity = ? - (cutoff_on_hand + ?), counted_at = ?, counted_by = ?, count_status = ? , updated_at = ? WHERE id = ?',
+                    [$countedQuantity, $movementDelta, $movementDelta, $countedQuantity, $movementDelta, $countedAt, $request->user()->id, 'counted', $countedAt, $item->id]
+                );
+                $variance = DB::table('stock_opname_items')->where('id', $item->id)->value('variance_quantity');
+                if (bccomp((string) $variance, '0', 6) !== 0) {
+                    $hasVariance = true;
+                    DB::table('stock_opname_items')->where('id', $item->id)->update(['count_status' => 'recount_required']);
+                }
+            }
+
+            $opname->forceFill([
+                'status' => $hasVariance ? 'recount_required' : 'pending_approval',
+                'completed_at' => $countedAt,
+            ])->save();
+
+            return $opname->fresh()->load([
+                'warehouse:id,branch_id,code,name',
+                'items.dimension.product:id,code,name',
+                'items.counter:id,name',
+            ]);
+        }, 3);
+
+        return $this->success(['stock_opname' => $completed]);
+    }
+
+    private function applyBlindCountVisibility(StockOpname $opname): StockOpname
+    {
+        if ($opname->status === 'counting') {
+            $opname->items?->each(fn ($item) => $item->makeHidden([
+                'cutoff_on_hand', 'movement_delta_at_count', 'expected_at_count', 'variance_quantity',
+                'counted_quantity', 'counted_at', 'counted_by', 'recount_quantity', 'recounted_at', 'recounted_by',
+            ]));
+        }
+
+        return $opname;
     }
 
     public function show(Request $request, StockOpname $stockOpname): JsonResponse
@@ -196,7 +289,7 @@ class StockOpnameController extends Controller
 
         abort_unless($request->user()->canAccessWarehouse((int) $stockOpname->warehouse_id), 403);
 
-        return $this->success($stockOpname->load([
+        $stockOpname->load([
             'warehouse:id,branch_id,code,name',
             'creator:id,name',
             'approver:id,name',
@@ -209,6 +302,8 @@ class StockOpnameController extends Controller
             'items.dimension.serial:id,product_id,serial_no,status',
             'items.counter:id,name',
             'items.recounter:id,name',
-        ]));
+        ]);
+
+        return $this->success($this->applyBlindCountVisibility($stockOpname));
     }
 }
