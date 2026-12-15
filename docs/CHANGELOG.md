@@ -3,6 +3,8 @@
 ### CHG-INV-002 — Add Stock Opname quantity schema foundation
 - Added additive `stock_opnames` and `stock_opname_items` tables with branch/warehouse scope, document lifecycle timestamps, actor audit references, unique document/posting identifiers, canonical stock-dimension references, cutoff quantity snapshots, movement-adjusted reconciliation fields and independent recount fields.
 - Added Eloquent models and relationships for Stock Opname headers and items.
+- Added permission-protected, warehouse-scoped GET list/detail endpoints with warehouse/status/count-mode/search filters and related count-dimension context.
+- Added feature tests for the quantity schema contract and warehouse-scope enforcement; these tests have not yet been executed.
 - Deliberately excluded valuation columns, ledger posting logic, approval-request linkage and serial-tracked posting because costing decision DEC-001, workflow source-adapter semantics and serial lifecycle remain unresolved.
 - Migration execution, model behavior, MariaDB 10.11 compatibility and automated tests have not yet been run; this is a source change only, not a verified runtime result.
 
