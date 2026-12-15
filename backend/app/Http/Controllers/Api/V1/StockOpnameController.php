@@ -81,7 +81,7 @@ class StockOpnameController extends Controller
                     (int) $warehouse->branch_id,
                     Carbon::now()
                 );
-            } catch (\\RuntimeException | \\InvalidArgumentException $exception) {
+            } catch (\RuntimeException | \InvalidArgumentException $exception) {
                 throw ValidationException::withMessages([
                     'document_sequence' => 'Sequence Stock Opname belum dikonfigurasi untuk cabang dan tahun buku aktif.',
                 ]);
@@ -124,6 +124,70 @@ class StockOpnameController extends Controller
         }, 3);
 
         return $this->success(['stock_opname' => $opname], 201);
+    }
+
+
+    public function start(Request $request, StockOpname $stockOpname): JsonResponse
+    {
+        Gate::authorize('inventory.stock.manage');
+        abort_unless($request->user()->canAccessWarehouse((int) $stockOpname->warehouse_id), 403);
+
+        $started = DB::transaction(function () use ($stockOpname, $request): StockOpname {
+            $opname = StockOpname::query()->lockForUpdate()->findOrFail($stockOpname->id);
+            if ($opname->status !== 'draft') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya Stock Opname berstatus draft yang dapat dimulai.',
+                ]);
+            }
+
+            // This is the same serialization boundary used by inventory movement commands.
+            $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($opname->warehouse_id);
+            if (!$warehouse->is_active || !$warehouse->branch?->is_active) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang dan cabangnya harus aktif untuk memulai Stock Opname.',
+                ]);
+            }
+
+            $cutoffAt = Carbon::now();
+            $items = $opname->items()->orderBy('id')->get(['id', 'stock_dimension_id']);
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Stock Opname tidak memiliki item untuk dihitung.',
+                ]);
+            }
+
+            foreach ($items->chunk(500) as $chunk) {
+                $dimensionIds = $chunk->pluck('stock_dimension_id')->map(fn ($id) => (int) $id)->all();
+                $balances = DB::table('stock_balances')
+                    ->where('warehouse_id', $warehouse->id)
+                    ->whereIn('stock_dimension_id', $dimensionIds)
+                    ->lockForUpdate()
+                    ->get(['stock_dimension_id', 'on_hand'])
+                    ->keyBy('stock_dimension_id');
+
+                foreach ($chunk as $item) {
+                    $balance = $balances->get($item->stock_dimension_id);
+                    DB::table('stock_opname_items')->where('id', $item->id)->update([
+                        'cutoff_on_hand' => $balance ? $balance->on_hand : '0.000000',
+                        'count_status' => 'pending',
+                        'updated_at' => $cutoffAt,
+                    ]);
+                }
+            }
+
+            $opname->forceFill([
+                'status' => 'counting',
+                'cutoff_at' => $cutoffAt,
+                'started_at' => $cutoffAt,
+            ])->save();
+
+            return $opname->fresh()->load([
+                'warehouse:id,branch_id,code,name',
+                'items.dimension.product:id,code,name',
+            ]);
+        }, 3);
+
+        return $this->success(['stock_opname' => $started]);
     }
 
     public function show(Request $request, StockOpname $stockOpname): JsonResponse
