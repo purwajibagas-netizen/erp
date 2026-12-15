@@ -1280,3 +1280,10 @@ All material repository changes are recorded here. This log does not replace the
 - This removes the known inverse destination-then-source lock sequence for opposite-direction receipts.
 - Static audit confirmed warehouse-first locking in manual adjustment, Goods Receipt, Delivery Order posting, reservation creation and reservation release; Stock Transfer dispatch locks its single source warehouse.
 - No claim of global deadlock freedom is made. The opposing-direction MariaDB multi-process regression and Stock Opname-vs-movement concurrency tests remain pending and have not been executed.
+
+
+### CHG-INV-006 — Opposing transfer receipt concurrency regression
+
+- Added a MariaDB-only, multi-process regression test for simultaneous receipt of A→B and B→A stock transfers.
+- The test verifies both receipt workers complete and checks final balances plus ledger, transfer-leg and outbox cardinality.
+- Test is assigned to the `mariadb-concurrency` group but has not been executed. Stock Opname-vs-movement concurrency coverage remains pending.
