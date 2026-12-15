@@ -1262,3 +1262,13 @@ All material repository changes are recorded here. This log does not replace the
 - Routes any non-zero variance to `recount_required`; zero-variance documents move to `pending_approval`. Independent recount, approval, posting, valuation and journal integration are not implemented in this stage.
 - Added feature tests for blind visibility, ledger movement reconciliation, variance routing, duplicate submission and item-scope validation. Tests have not been executed; no PHP runtime, SQLite/MariaDB migration, MariaDB concurrency test, frontend build or GitHub Actions run has been performed.
 - Warehouse locking is present in the Stock Opname start and count-submission transactions, but all inventory movement writers have not yet been proven to share the same mutex and compatible lock order. Production cutoff safety remains unverified.
+
+
+## [Unreleased] — CHG-INV-004 Independent Stock Opname recount
+
+- Added an idempotent batch recount endpoint for every item with non-zero initial variance. The submitted scope must match the complete set of items requiring recount.
+- Enforced independent recount: the recount actor cannot be the original counter. A reason is mandatory for each recount, and repeated recount overwrite is rejected.
+- Preserved initial count quantity, actor and timestamp. Stored recount quantity, actor, timestamp and reason separately; recalculated final variance against the reconciled expected quantity.
+- After all required recounts are complete, the document transitions to `pending_approval`. A remaining variance is retained for reviewer/approver evaluation; recount does not post stock.
+- Added feature tests for actor segregation, immutable initial count, final variance calculation and reason/scope validation. Tests have not been executed; runtime, database-engine compatibility and MariaDB concurrency remain unverified.
+- No approval workflow integration, valuation, journal posting, inventory posting or serial-tracked posting was added. DEC-001 costing policy and workflow source adapter/routing remain blockers.
