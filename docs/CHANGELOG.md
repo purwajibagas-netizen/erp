@@ -1,7 +1,7 @@
 ## 2026-12-15
 
 ### CHG-INV-001 — Record Stock Opname controlled-movement policy baseline
-- Confirmed product-configured costing: Stock Opname must use the product's existing FIFO or Moving Average valuation path; posting is blocked if a supported valuation cannot be determined. No Stock Opname-specific costing method or estimated cost is permitted.
+- Costing decision DEC-001 remains open. The repository does not currently expose a verified product valuation configuration or FIFO / Moving Weighted Average costing service. Quantity variance may be recorded, but valuation-dependent posting and automatic journal integration remain blocked until the costing policy is approved and implemented.
 - Every non-zero variance requires an independent recount by a different user. No quantity or monetary tolerance is applied in the initial release.
 - Every Stock Opname requires approval before posting. Approval and posting remain separate actions; the counter cannot approve their own count.
 - Retained controlled movement cutoff reconciliation based on server-side ledger posted_at, immutable ledger entries, atomic balance updates, idempotent posting and negative-stock prevention.
