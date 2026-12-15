@@ -1,6 +1,6 @@
 # Stock Opname — Technical Design (Controlled Movement)
 
-Status: quantity schema/model foundation implemented on the feature branch; API, lifecycle behavior, costing, workflow integration and runtime verification remain pending.
+Status: quantity schema/model foundation, scoped read API, and draft creation API implemented on the feature branch; cutoff/count lifecycle, costing, workflow integration, frontend and runtime verification remain pending.
 
 ## 1. Source-of-truth constraints
 
@@ -99,7 +99,7 @@ No status transition is permitted solely by changing a client-supplied status fi
 - unique (opname item id, stock_ledger id)
 - only add if query/audit requirements justify retaining a per-movement snapshot; otherwise derive movement delta from immutable ledger with indexed range query.
 
-Implemented additive migration `2026_12_15_100000_create_stock_opname_tables.php` and Eloquent models `StockOpname` / `StockOpnameItem`. The migration stores quantity snapshots only; it deliberately does not add valuation columns or workflow foreign keys. It uses branch/warehouse/stock-dimension references, RESTRICT audit-user deletes, explicit compact index names, and separate initial/recount actor fields. Document numbering remains a start-operation prerequisite and requires an active branch/FY `stock_opname` sequence.
+Implemented additive migration `2026_12_15_100000_create_stock_opname_tables.php` and Eloquent models `StockOpname` / `StockOpnameItem`. The migration stores quantity snapshots only; it deliberately does not add valuation columns or workflow foreign keys. It uses branch/warehouse/stock-dimension references, RESTRICT audit-user deletes, explicit compact index names, and separate initial/recount actor fields. Draft creation now allocates the final document number inside the same transaction using `DocumentNumberService::next('stock_opname', branch_id, now())`; an active branch-specific sequence (or the service's configured global fallback) and exactly one financial year are required. Missing configuration is returned as a validation failure and rolls back the draft.
 
 ## 5. API contract proposal
 
@@ -277,8 +277,17 @@ Before enabling opname cutoff, add MariaDB multi-process tests using actual cont
 
 Do not claim the warehouse mutex is globally deadlock-safe until these tests pass on MariaDB 10.11. If necessary, standardize all multi-warehouse commands on ascending warehouse ID lock order in a separate reviewed change before Stock Opname depends on that guarantee.
 
-### 12.5 Current implementation boundary
+### 12.6 Draft creation and count scope implementation
+
+- `POST /api/v1/inventory/stock-opnames` creates only a `draft`; it does not capture cutoff, lock stock balances, accept counts, or post ledger movements.
+- Full Count scope is server-derived from all active stock-item `stock_dimensions` in the selected warehouse. The client cannot provide or narrow the dimension list.
+- Cycle Count requires explicit unique `dimension_ids`; every selected dimension must belong to the selected warehouse and reference an active stock item.
+- Both modes require warehouse access, `inventory.stock.manage`, and an active warehouse and branch. The route uses the existing idempotency middleware.
+- Document number allocation uses the existing `DocumentNumberService` in the draft transaction. Missing active sequence / unambiguous financial-year configuration fails closed; the draft and sequence increment roll back together.
+- Initial `cutoff_on_hand` remains zero as a placeholder until the separate start/cutoff operation snapshots the locked balances. Do not expose this placeholder as an actual stock quantity in the UI.
+
+## 12.5 Current implementation boundary
 
 Approved operational rules now include independent recount for every non-zero variance, mandatory approval before posting, and separation of approval from posting. Remaining blockers are DEC-001 costing method/effective-dated policy, exact workflow source adapter/routing semantics, and serial lifecycle/status/location transition rules. Quantity-only schema and read/count APIs may be implemented, but valuation-dependent posting and serial-tracked posting must remain disabled.
 
-A schema feature test has been added at `backend/tests/Feature/StockOpnameSchemaTest.php`. No local runtime or CI execution has yet verified the migration, test, MariaDB compatibility or application behavior.
+Feature tests now cover schema fields, warehouse-scoped reads, and draft request scope validation (`StockOpnameSchemaTest`, `StockOpnameReadApiTest`, `StockOpnameDraftApiTest`). These tests have not yet been executed; migration, MariaDB compatibility and application behavior remain unverified.
