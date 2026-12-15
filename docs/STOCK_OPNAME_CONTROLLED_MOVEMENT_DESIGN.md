@@ -28,11 +28,24 @@ For each counted stock dimension:
 Important:
 - Use `posted_at` as the ordering boundary, not user-supplied `occurred_at` or `transaction_date`; those fields may be backdated and are not a reliable commit-order cursor.
 - Cutoff baseline must be captured transactionally while locking the warehouse row, using the same warehouse lock convention as stock movement services.
-- At count submission, acquire the warehouse lock before setting `counted_at` and reading post-cutoff ledger movements. This serializes the boundary against movement posting only if every stock-writing path follows the existing warehouse-lock convention. Audit every writer before enabling the feature.
+- At count submission, acquire the warehouse lock before setting `counted_at` and reading post-cutoff ledger movements. This serializes the boundary against movement posting only if every stock-writing path follows the existing warehouse-lock convention.
 - Reservations do not change on-hand and must not be added to the on-hand movement sum. Reservation quantity is displayed separately as context.
 - Transfers are accounted for by ledger movements in the relevant warehouse/dimension. In-transit is not counted as on-hand at either warehouse.
 - A stock dimension created after cutoff has a zero cutoff baseline; its post-cutoff ledger movements are still included if it is in the count scope.
 - Do not adjust the live balance during count or reconciliation.
+
+### 2.1 Stock-writer audit on current main
+
+The following source paths were inspected:
+- Manual adjustment: `InventoryController::adjust()` locks the warehouse row before dimension/balance work.
+- Goods Receipt posting: `GoodsReceiptController` is a stock writer and uses the warehouse row lock in its posting transaction.
+- Delivery Order posting: `DeliveryOrderController` locks the warehouse row before stock consumption and ledger creation.
+- Transfer dispatch: `StockTransferController::dispatch()` locks the source warehouse before reducing on-hand and appending ledger.
+- Transfer receipt: `StockTransferController::receive()` locks destination and source warehouse rows before receipt; current code acquires destination then source, unlike transfer creation which sorts warehouse IDs. This existing lock-order difference requires a concurrency/deadlock review before enabling opname against both ends of an active transfer.
+
+This is a static source audit, not a concurrency proof. Before implementing cutoff capture/count submission, add MariaDB multi-connection tests that race each stock writer against opname boundary capture and count submission. Re-check any newly added stock writer.
+
+Reservation creation/release changes reserved quantity, not on-hand. It must still be surfaced as a separate count context and protected from posting a variance that would violate eligible-stock/reservation rules.
 
 ## 3. Proposed document lifecycle
 
@@ -101,7 +114,7 @@ All endpoints under authenticated `/api/v1/inventory/stock-opnames`, with wareho
 - POST {opname}/post: lock warehouse and affected balances in deterministic dimension order; revalidate state; create one adjustment ledger row per non-zero variance; update balances; persist posting UUID atomically.
 - POST {opname}/close; POST {opname}/cancel.
 
-The exact route naming and whether approval uses the shared workflow engine must be reconciled with existing workflow conventions before implementation.
+Repository currently has generic `inventory.stock.view` and `inventory.stock.manage` permissions; no dedicated opname/recount/approval permissions were found in the inspected permission seeder. Reuse of `inventory.stock.manage` for count, approve and post would collapse segregation of duties. Before implementing workflow, define dedicated permissions or configure the shared approval engine with an explicit approver route. Do not infer approver roles from role names.
 
 ## 6. Posting invariants
 
@@ -123,14 +136,20 @@ The exact route naming and whether approval uses the shared workflow engine must
 - Recount threshold/tolerance must be configuration-backed; do not hardcode currency/quantity thresholds without an approved policy.
 - Batch products count by batch/location dimension. Serial products require serial-by-serial verification and quantity exactly one per serial. Existing Inventory adjustment flow currently blocks serial-tracked adjustments; serial opname posting must remain blocked until serial lifecycle/status transition and location reassignment semantics are explicitly implemented.
 
-## 8. Required verification
+## 8. Frontend integration findings
+
+The current `InventoryWorkspace` route map does not include `/inventory/stock-opname`; it falls through to the unsupported-route state. The UI implementation therefore requires an explicit route registration and a dedicated Stock Opname feature/page rather than merely adding a title to the shared route map.
+
+The UI guide requires list filters, pagination, loading/empty/no-result/error states, server-owned statuses, permission-gated actions, field-level validation, double-submit prevention and responsive behavior.
+
+## 9. Required verification
 
 Feature tests:
 - blind count response omits system quantity before submit;
 - cutoff baseline and post-cutoff movement reconciliation;
 - movement posted before/after count boundary;
 - backdated occurred_at does not alter posted_at ordering;
-- movement from all existing writers is serialized by warehouse lock;
+- every existing writer is serialized by the same warehouse lock;
 - reservations do not change on-hand reconciliation;
 - full/cycle scope, new dimensions after cutoff and batch dimension behavior;
 - recount and segregation-of-duties;
@@ -145,10 +164,10 @@ Feature tests:
 
 CI acceptance: Laravel tests, MariaDB 10.11 migration/tests and concurrency tests, TypeScript checks, lint, production build, browser E2E and UAT. Passing SQLite alone is insufficient.
 
-## 9. Explicit implementation gates
+## 10. Explicit implementation gates
 
 Before migration/API implementation:
-1. Audit all stock ledger writers and prove they lock the same warehouse row.
+1. Complete MariaDB race/deadlock proof for all stock writers, especially transfer receipt lock ordering.
 2. Confirm document numbering convention and permission naming in repository.
 3. Decide recount threshold and who can approve; use configuration/workflow rather than invented constants.
 4. Confirm cycle-count scope semantics (location, product, batch/serial).
