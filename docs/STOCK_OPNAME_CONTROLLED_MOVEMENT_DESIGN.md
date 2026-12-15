@@ -99,7 +99,7 @@ No status transition is permitted solely by changing a client-supplied status fi
 - unique (opname item id, stock_ledger id)
 - only add if query/audit requirements justify retaining a per-movement snapshot; otherwise derive movement delta from immutable ledger with indexed range query.
 
-Schema review must confirm document numbering conventions, branch scope, user FK delete actions, index names/length limits, nullable rules and whether item-level movement snapshots are necessary before writing migrations.
+Schema review confirms branch and warehouse ownership, canonical stock dimension references, RESTRICT user/warehouse/product delete behavior and explicit index names <=64 characters. The initial additive migration stores quantity snapshots only; it deliberately does not add valuation columns or workflow foreign keys. Document numbering remains a start-operation prerequisite and requires an active branch/FY `stock_opname` sequence.
 
 ## 5. API contract proposal
 
@@ -279,6 +279,6 @@ Do not claim the warehouse mutex is globally deadlock-safe until these tests pas
 
 ### 12.5 Current implementation boundary
 
-The audit now confirms enough of the storage contract to design additive opname header/detail migrations, but it does not settle the operational rules required to activate the workflow: recount threshold/mandatory policy, role assignments, workflow amount/currency routing semantics, costing treatment for variance, and serial lifecycle. A schema-only implementation could prematurely encode these unresolved rules into status transitions or posting fields. Therefore the next safe implementation increment remains a migration/model/API skeleton only after the workflow and costing contracts are defined; no posting behavior should be exposed yet.
+Approved operational rules now include independent recount for every non-zero variance, mandatory approval before posting, and separation of approval from posting. Remaining blockers are DEC-001 costing method/effective-dated policy, exact workflow source adapter/routing semantics, and serial lifecycle/status/location transition rules. Quantity-only schema and read/count APIs may be implemented, but valuation-dependent posting and serial-tracked posting must remain disabled.
 
-Static source review only. No Stock Opname runtime code, migration or automated test was added or executed in this audit.
+Static source review only. Any migration/model/API implementation must be verified by the corresponding Laravel and MariaDB tests before it is described as complete.
