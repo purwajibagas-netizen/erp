@@ -1,6 +1,8 @@
 ## 2026-12-15
 
 ### CHG-INV-002 — Add Stock Opname quantity schema foundation
+- Added `POST /api/v1/inventory/stock-opnames/{id}/start` to start only draft records. The operation locks the opname and warehouse rows, captures the cutoff timestamp after acquiring the warehouse lock, locks matching stock-balance rows, snapshots `on_hand` per stock dimension (missing balance = zero), and atomically transitions the opname to `counting`.
+- Added a feature test for snapshot quantity, status transition, and rejection of a repeated start. Tests have been authored but not executed. The warehouse-lock serialization contract across every inventory writer and MariaDB concurrency behavior remain unverified; no production-safety claim is made.
 - Added `POST /api/v1/inventory/stock-opnames` for atomic draft creation. Full Count derives its scope from all active stock-item dimensions in the selected warehouse; Cycle Count requires an explicit, distinct list of dimensions belonging to that warehouse. Both modes reject inactive warehouses/branches and enforce warehouse access plus `inventory.stock.manage`.
 - Draft numbering uses the existing transaction-scoped `DocumentNumberService` with document type `stock_opname`; missing financial-year or sequence configuration fails closed with a validation response. The operation is idempotency-middleware protected.
 - Added request validation tests for mandatory Cycle Count scope and prohibition of client-supplied Full Count scope. Tests are authored but have not been executed.
