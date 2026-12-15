@@ -188,6 +188,7 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->
     Route::post('/stock-opnames', [StockOpnameController::class, 'store'])->middleware('idempotency')->name('stock-opnames.store');
     Route::post('/stock-opnames/{stockOpname}/start', [StockOpnameController::class, 'start'])->whereNumber('stockOpname')->middleware('idempotency')->name('stock-opnames.start');
     Route::post('/stock-opnames/{stockOpname}/counts', [StockOpnameController::class, 'submitCounts'])->whereNumber('stockOpname')->middleware('idempotency')->name('stock-opnames.counts');
+    Route::post('/stock-opnames/{stockOpname}/recounts', [StockOpnameController::class, 'submitRecounts'])->whereNumber('stockOpname')->middleware('idempotency')->name('stock-opnames.recounts');
     Route::get('/stock-opnames/{stockOpname}', [StockOpnameController::class, 'show'])->whereNumber('stockOpname')->name('stock-opnames.show');
     Route::get('/transfers', [StockTransferController::class, 'index'])->name('transfers.index');
     Route::post('/transfers', [StockTransferController::class, 'store'])->middleware('idempotency')->name('transfers.store');
