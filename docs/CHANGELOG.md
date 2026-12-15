@@ -1272,3 +1272,11 @@ All material repository changes are recorded here. This log does not replace the
 - After all required recounts are complete, the document transitions to `pending_approval`. A remaining variance is retained for reviewer/approver evaluation; recount does not post stock.
 - Added feature tests for actor segregation, immutable initial count, final variance calculation and reason/scope validation. Tests have not been executed; runtime, database-engine compatibility and MariaDB concurrency remain unverified.
 - No approval workflow integration, valuation, journal posting, inventory posting or serial-tracked posting was added. DEC-001 costing policy and workflow source adapter/routing remain blockers.
+
+
+### CHG-INV-005 — Deterministic multi-warehouse transfer receipt locking
+
+- Changed Stock Transfer receipt to lock source and destination warehouse rows in ascending warehouse ID order before mutating source in-transit and destination on-hand balances.
+- This removes the known inverse destination-then-source lock sequence for opposite-direction receipts.
+- Static audit confirmed warehouse-first locking in manual adjustment, Goods Receipt, Delivery Order posting, reservation creation and reservation release; Stock Transfer dispatch locks its single source warehouse.
+- No claim of global deadlock freedom is made. The opposing-direction MariaDB multi-process regression and Stock Opname-vs-movement concurrency tests remain pending and have not been executed.
