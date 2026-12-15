@@ -222,3 +222,52 @@ These model facts confirm the field names and dimension shape, but do not prove 
 7. Resolve serial stock lifecycle/location reassignment and costing/valuation policy before allowing serial or valuation-sensitive variance posting.
 
 This audit is static source inspection only. No Stock Opname migration, controller, route, frontend page, feature test or MariaDB concurrency test has been added or executed by this update.
+
+
+## 12. Follow-up audit — inventory posting and database contract (2026-12-15)
+
+### 12.1 Existing adjustment is not a valid Stock Opname posting adapter
+
+The current `InventoryController::adjust` implementation:
+- Authorizes `inventory.stock.manage`, locks the warehouse row, then locks the Product row and the relevant StockBalance row.
+- Rejects serial-tracked products because serial lifecycle policy is not complete.
+- For outbound adjustment, atomically decrements on-hand only when `on_hand - qty_quarantine - qty_damaged >= reserved_quantity + quantity`; inbound adjustment increments on-hand.
+- Appends immutable ledger movements with `movement_type=adjustment_in|adjustment_out`, `source_type=manual_adjustment`, a UUID event/transaction key and server `posted_at`.
+- Does not set `unit_cost` or `total_cost` on the adjustment ledger row. Thus the existing endpoint does not establish a valuation/costing policy for opname variance posting.
+
+Implementation consequence: do not call this endpoint internally or copy it unchanged for Stock Opname. A dedicated posting service must reuse the same warehouse/balance locking and eligible-on-hand invariant, but costing treatment must be explicitly defined before creating ledger entries. Do not derive a unit cost of zero or silently omit accounting valuation effects.
+
+### 12.2 Verified dimension and balance schema details
+
+The current migration history establishes:
+- `stock_dimensions` is the canonical grain with branch, warehouse, product, optional variant, location, batch and serial; `canonical_key` is unique.
+- `stock_balances` is keyed to `stock_dimension_id` and stores on-hand, in-transit, reserved, quarantine and damaged quantities. The available quantity is on-hand less quarantine, damaged and reserved; in-transit is separate.
+- `stock_ledger` stores event/transaction UUID, branch, stock dimension, qty_in/qty_out, quantity_delta, optional unit_cost/total_cost, source identifiers, occurred_at, transaction_date and posted_at.
+- FK delete behavior in these inventory tables is generally RESTRICT; explicit index names are used in later migrations to control identifier lengths.
+
+Schema consequence: an opname item should reference the canonical stock dimension and preserve immutable dimension/product labels or equivalent audit snapshots if master data can change. The proposed movement snapshot table remains optional; query/index design must be measured against the real ledger volume before adding it.
+
+### 12.3 Numbering is implementable but configuration is external
+
+The exact `DocumentNumberService::next` contract was verified: it requires an active outer transaction; exactly one FinancialYear must contain the document date; it selects an active sequence for the document type and financial year, prefers a branch-specific sequence and falls back to global; it locks the sequence row; and it accepts only `reset_policy=year` with period format `year|month|none`. Missing sequence or ambiguous financial year throws rather than falling back.
+
+This means the Stock Opname draft-creation service can allocate `stock_opname` inside its creation transaction once Operations configures the sequence. The implementation should fail closed if the financial year/sequence is missing. No prefix or branch/global uniqueness policy is inferred here.
+
+### 12.4 Transfer receipt lock order and concurrency evidence
+
+Static inspection of `StockTransferController::receive` shows it locks the transfer row, then destination warehouse, then source warehouse, and then processes source/destination dimensions and balances. Dispatch locks the transfer row then source warehouse. A prior development-registry entry describes an endpoint-level MariaDB test for concurrent duplicate receipt, but that test alone does not prove deadlock freedom when receipt races with opname cutoff/count submission or another cross-warehouse operation.
+
+Before enabling opname cutoff, add MariaDB multi-process tests using actual controller/service transactions for:
+- receipt vs cutoff/count submission on source and destination warehouses;
+- dispatch vs cutoff/count submission on source warehouse;
+- two transfers with opposite source/destination pairs, to expose lock-order cycles;
+- goods receipt, delivery posting and manual adjustment vs cutoff/count submission;
+- reservation create/release vs count/post (reserved quantity is not an on-hand ledger movement, but it constrains eligible stock).
+
+Do not claim the warehouse mutex is globally deadlock-safe until these tests pass on MariaDB 10.11. If necessary, standardize all multi-warehouse commands on ascending warehouse ID lock order in a separate reviewed change before Stock Opname depends on that guarantee.
+
+### 12.5 Current implementation boundary
+
+The audit now confirms enough of the storage contract to design additive opname header/detail migrations, but it does not settle the operational rules required to activate the workflow: recount threshold/mandatory policy, role assignments, workflow amount/currency routing semantics, costing treatment for variance, and serial lifecycle. A schema-only implementation could prematurely encode these unresolved rules into status transitions or posting fields. Therefore the next safe implementation increment remains a migration/model/API skeleton only after the workflow and costing contracts are defined; no posting behavior should be exposed yet.
+
+Static source review only. No Stock Opname runtime code, migration or automated test was added or executed in this audit.
