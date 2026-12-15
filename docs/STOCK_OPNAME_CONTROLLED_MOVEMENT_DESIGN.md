@@ -301,3 +301,16 @@ Do not claim the warehouse mutex is globally deadlock-safe until these tests pas
 Approved operational rules now include independent recount for every non-zero variance, mandatory approval before posting, and separation of approval from posting. Remaining blockers are DEC-001 costing method/effective-dated policy, exact workflow source adapter/routing semantics, and serial lifecycle/status/location transition rules. Quantity-only schema and read/count APIs may be implemented, but valuation-dependent posting and serial-tracked posting must remain disabled.
 
 Feature tests now cover schema fields, warehouse-scoped reads, and draft request scope validation (`StockOpnameSchemaTest`, `StockOpnameReadApiTest`, `StockOpnameDraftApiTest`). These tests have not yet been executed; migration, MariaDB compatibility and application behavior remain unverified.
+
+
+## 12.8 Blind count submission and controlled-movement reconciliation
+
+- Added `POST /api/v1/inventory/stock-opnames/{stockOpname}/counts`, protected by `inventory.stock.manage` and the existing idempotency middleware.
+- The endpoint accepts the complete set of opname item IDs and counted quantities in one request. Partial submissions, duplicate item IDs, foreign item IDs, resubmission, negative values and values beyond six fractional digits are rejected.
+- While status is `counting`, detail and start responses hide cutoff on-hand, counted values, movement delta, expected quantity and variance fields. The initial count is not exposed through the blind-count read response.
+- Submission locks the opname and then its warehouse, matching the existing start-operation order. It captures one server timestamp after the warehouse lock and uses only ledger rows where `cutoff_at < posted_at <= counted_at`, scoped by warehouse and stock dimension.
+- Reconciliation formula: `expected_at_count = cutoff_on_hand + SUM(qty_in - qty_out)`; `variance_quantity = counted_quantity - expected_at_count`. Fixed-point arithmetic is delegated to the database; PHP floating-point arithmetic is not used.
+- The initial count actor and timestamp are stored once and cannot be overwritten. Any non-zero variance moves the item and header to `recount_required`; all-zero variance moves the header to `pending_approval`. This endpoint does not implement recount, approval, posting, valuation or journal integration.
+- Added feature-test cases for blind-field suppression, movement reconciliation, non-zero variance routing, zero-variance routing, immutable initial count and item-scope validation. Tests are authored but have not been executed.
+- Important concurrency limitation remains: locking the warehouse in Stock Opname does not prove that every inventory writer uses the same warehouse mutex and compatible lock order. Existing receipt, delivery, transfer, reservation and adjustment paths still need a complete audit and MariaDB 10.11 concurrent-process verification. Do not treat cutoff/reconciliation as production-safe until that evidence exists.
+- DEC-001 costing policy, workflow source adapter/routing and serial lifecycle remain blockers for valuation-dependent posting, workflow approval activation and serial-tracked posting.
