@@ -1,6 +1,6 @@
 # Stock Opname — Technical Design (Controlled Movement)
 
-Status: implementation baseline; subject to schema/API review and test verification.
+Status: quantity schema/model foundation implemented on the feature branch; API, lifecycle behavior, costing, workflow integration and runtime verification remain pending.
 
 ## 1. Source-of-truth constraints
 
@@ -99,7 +99,7 @@ No status transition is permitted solely by changing a client-supplied status fi
 - unique (opname item id, stock_ledger id)
 - only add if query/audit requirements justify retaining a per-movement snapshot; otherwise derive movement delta from immutable ledger with indexed range query.
 
-Schema review confirms branch and warehouse ownership, canonical stock dimension references, RESTRICT user/warehouse/product delete behavior and explicit index names <=64 characters. The initial additive migration stores quantity snapshots only; it deliberately does not add valuation columns or workflow foreign keys. Document numbering remains a start-operation prerequisite and requires an active branch/FY `stock_opname` sequence.
+Implemented additive migration `2026_12_15_100000_create_stock_opname_tables.php` and Eloquent models `StockOpname` / `StockOpnameItem`. The migration stores quantity snapshots only; it deliberately does not add valuation columns or workflow foreign keys. It uses branch/warehouse/stock-dimension references, RESTRICT audit-user deletes, explicit compact index names, and separate initial/recount actor fields. Document numbering remains a start-operation prerequisite and requires an active branch/FY `stock_opname` sequence.
 
 ## 5. API contract proposal
 
@@ -281,4 +281,4 @@ Do not claim the warehouse mutex is globally deadlock-safe until these tests pas
 
 Approved operational rules now include independent recount for every non-zero variance, mandatory approval before posting, and separation of approval from posting. Remaining blockers are DEC-001 costing method/effective-dated policy, exact workflow source adapter/routing semantics, and serial lifecycle/status/location transition rules. Quantity-only schema and read/count APIs may be implemented, but valuation-dependent posting and serial-tracked posting must remain disabled.
 
-Static source review only. Any migration/model/API implementation must be verified by the corresponding Laravel and MariaDB tests before it is described as complete.
+A schema feature test has been added at `backend/tests/Feature/StockOpnameSchemaTest.php`. No local runtime or CI execution has yet verified the migration, test, MariaDB compatibility or application behavior.
