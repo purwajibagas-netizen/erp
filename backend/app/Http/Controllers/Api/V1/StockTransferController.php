@@ -203,8 +203,23 @@ class StockTransferController extends Controller
         $transfer = DB::transaction(function () use ($request, $stockTransfer): StockTransfer {
             $transfer = StockTransfer::query()->lockForUpdate()->with('items')->findOrFail($stockTransfer->id);
             if ($transfer->status !== 'in_transit') throw ValidationException::withMessages(['status' => 'Hanya transfer in-transit yang dapat diterima.']);
-            $destination = Warehouse::query()->lockForUpdate()->findOrFail($transfer->destination_warehouse_id);
-            $source = Warehouse::query()->lockForUpdate()->findOrFail($transfer->source_warehouse_id);
+            // Always acquire both warehouse mutexes in ascending primary-key order.
+            // Opposing transfers must not lock destination/source in opposite sequences.
+            $warehouses = Warehouse::query()
+                ->whereIn('id', [$transfer->source_warehouse_id, $transfer->destination_warehouse_id])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $source = $warehouses->get((int) $transfer->source_warehouse_id);
+            $destination = $warehouses->get((int) $transfer->destination_warehouse_id);
+
+            if (!$source || !$destination) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang sumber atau tujuan transfer tidak ditemukan.',
+                ]);
+            }
             foreach ($transfer->items->sortBy(fn ($line) => sprintf('%020d-%020d', $line->product_id, $line->variant_id ?? 0)) as $line) {
                 $sourceDimension = app(StockDimensionService::class)->getOrCreate(
                     $source,
