@@ -1,5 +1,11 @@
 ## 2026-12-15
 
+### CHG-INV-002 — Add Stock Opname quantity schema foundation
+- Added additive `stock_opnames` and `stock_opname_items` tables with branch/warehouse scope, document lifecycle timestamps, actor audit references, unique document/posting identifiers, canonical stock-dimension references, cutoff quantity snapshots, movement-adjusted reconciliation fields and independent recount fields.
+- Added Eloquent models and relationships for Stock Opname headers and items.
+- Deliberately excluded valuation columns, ledger posting logic, approval-request linkage and serial-tracked posting because costing decision DEC-001, workflow source-adapter semantics and serial lifecycle remain unresolved.
+- Migration execution, model behavior, MariaDB 10.11 compatibility and automated tests have not yet been run; this is a source change only, not a verified runtime result.
+
 ### CHG-INV-001 — Record Stock Opname controlled-movement policy baseline
 - Costing decision DEC-001 remains open. The repository does not currently expose a verified product valuation configuration or FIFO / Moving Weighted Average costing service. Quantity variance may be recorded, but valuation-dependent posting and automatic journal integration remain blocked until the costing policy is approved and implemented.
 - Every non-zero variance requires an independent recount by a different user. No quantity or monetary tolerance is applied in the initial release.
