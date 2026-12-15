@@ -75,11 +75,17 @@ class StockOpnameController extends Controller
                 }
             }
 
-            $documentNo = app(DocumentNumberService::class)->next(
-                'stock_opname',
-                (int) $warehouse->branch_id,
-                Carbon::now()
-            );
+            try {
+                $documentNo = app(DocumentNumberService::class)->next(
+                    'stock_opname',
+                    (int) $warehouse->branch_id,
+                    Carbon::now()
+                );
+            } catch (\\RuntimeException | \\InvalidArgumentException $exception) {
+                throw ValidationException::withMessages([
+                    'document_sequence' => 'Sequence Stock Opname belum dikonfigurasi untuk cabang dan tahun buku aktif.',
+                ]);
+            }
 
             $header = StockOpname::query()->create([
                 'opname_no' => $documentNo,
