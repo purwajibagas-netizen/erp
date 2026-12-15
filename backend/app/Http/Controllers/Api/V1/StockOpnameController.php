@@ -281,6 +281,89 @@ class StockOpnameController extends Controller
         return $this->success(['stock_opname' => $completed]);
     }
 
+    public function submitRecounts(Request $request, StockOpname $stockOpname): JsonResponse
+    {
+        Gate::authorize('inventory.stock.manage');
+        abort_unless($request->user()->canAccessWarehouse((int) $stockOpname->warehouse_id), 403);
+
+        $data = $request->validate([
+            'recounts' => ['required', 'array', 'min:1', 'max:5000'],
+            'recounts.*.stock_opname_item_id' => ['required', 'integer', 'distinct'],
+            'recounts.*.recount_quantity' => ['required', 'regex:/^\d{1,14}(?:\.\d{1,6})?$/'],
+            'recounts.*.reason' => ['required', 'string', 'min:3', 'max:1000'],
+        ]);
+
+        $completed = DB::transaction(function () use ($stockOpname, $request, $data): StockOpname {
+            // Preserve the established opname -> warehouse lock order.
+            $opname = StockOpname::query()->lockForUpdate()->findOrFail($stockOpname->id);
+            if ($opname->status !== 'recount_required') {
+                throw ValidationException::withMessages([
+                    'status' => 'Recount hanya dapat dikirim untuk Stock Opname berstatus recount_required.',
+                ]);
+            }
+
+            $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($opname->warehouse_id);
+            if (!$warehouse->is_active || !$warehouse->branch?->is_active) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang dan cabangnya harus aktif saat recount dikirim.',
+                ]);
+            }
+
+            $items = $opname->items()->whereRaw('variance_quantity <> 0')->orderBy('id')->lockForUpdate()->get();
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'recounts' => 'Tidak ada item dengan variance non-zero yang memerlukan recount.',
+                ]);
+            }
+
+            $submitted = collect($data['recounts'])->keyBy(fn ($row) => (int) $row['stock_opname_item_id']);
+            $expectedIds = $items->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
+            $submittedIds = $submitted->keys()->map(fn ($id) => (int) $id)->sort()->values();
+            if ($expectedIds->all() !== $submittedIds->all()) {
+                throw ValidationException::withMessages([
+                    'recounts' => 'Seluruh item variance non-zero harus direcount tepat satu kali; item lain ditolak.',
+                ]);
+            }
+
+            foreach ($items as $item) {
+                if ((int) $item->counted_by === (int) $request->user()->id) {
+                    throw ValidationException::withMessages([
+                        'recounts' => 'Petugas recount harus berbeda dari petugas hitung awal.',
+                    ]);
+                }
+                if ($item->recounted_at !== null || $item->recounted_by !== null) {
+                    throw ValidationException::withMessages([
+                        'recounts' => 'Hasil recount tidak dapat ditimpa.',
+                    ]);
+                }
+            }
+
+            $recountedAt = Carbon::now();
+            foreach ($items as $item) {
+                $entry = $submitted->get((int) $item->id);
+                $recountQuantity = (string) $entry['recount_quantity'];
+                DB::update(
+                    'UPDATE stock_opname_items SET recount_quantity = ?, variance_quantity = ? - expected_at_count, recounted_at = ?, recounted_by = ?, variance_reason = ?, count_status = ?, updated_at = ? WHERE id = ?',
+                    [$recountQuantity, $recountQuantity, $recountedAt, $request->user()->id, trim($entry['reason']), 'recounted', $recountedAt, $item->id]
+                );
+            }
+
+            $opname->forceFill([
+                'status' => 'pending_approval',
+                'completed_at' => $recountedAt,
+            ])->save();
+
+            return $opname->fresh()->load([
+                'warehouse:id,branch_id,code,name',
+                'items.dimension.product:id,code,name',
+                'items.counter:id,name',
+                'items.recounter:id,name',
+            ]);
+        }, 3);
+
+        return $this->success(['stock_opname' => $completed]);
+    }
+
     private function applyBlindCountVisibility(StockOpname $opname): StockOpname
     {
         if ($opname->status === 'counting') {
