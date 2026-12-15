@@ -1,22 +1,22 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Branch;
-use App\\Models\\Permission;
-use App\\Models\\Product;
-use App\\Models\\ProductCategory;
-use App\\Models\\Role;
-use App\\Models\\StockBalance;
-use App\\Models\\StockOpname;
-use App\\Models\\StockOpnameItem;
-use App\\Models\\Unit;
-use App\\Models\\User;
-use App\\Models\\Warehouse;
-use App\\Services\\Inventory\\StockDimensionService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Str;
-use Tests\\TestCase;
+use App\Models\Branch;
+use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Role;
+use App\Models\StockBalance;
+use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
+use App\Models\Unit;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Inventory\StockDimensionService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
 
 class StockOpnameCountSubmissionApiTest extends TestCase
 {
@@ -79,7 +79,7 @@ class StockOpnameCountSubmissionApiTest extends TestCase
         [$user, $warehouse, $opname, $item, $dimension] = $this->makeCountingOpname('10.000000');
         $movementAt = now()->subMinutes(5);
         $eventId = (string) Str::uuid();
-        \\Illuminate\\Support\\Facades\\DB::table('stock_ledger')->insert([
+        \Illuminate\Support\Facades\DB::table('stock_ledger')->insert([
             'event_id' => $eventId, 'transaction_uuid' => $eventId, 'branch_id' => $opname->branch_id,
             'stock_dimension_id' => $dimension->id, 'warehouse_id' => $warehouse->id,
             'product_id' => $dimension->product_id, 'variant_id' => null, 'movement_type' => 'goods_receipt',
