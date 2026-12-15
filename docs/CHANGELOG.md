@@ -1252,3 +1252,13 @@ All material repository changes are recorded here. This log does not replace the
 - GitHub Actions run 49251098702 passed all jobs. Laravel suite: 138 passed (896 assertions); MariaDB 10.11 full Laravel suite passed and log explicitly reports both new concurrency tests passed; React TypeScript checks, lint and build passed.
 - Evidence is tied to PR #34 code head before this documentation-only update. Latest-head CI remains required after the documentation commit.
 - No schema, API, permission, close/reopen policy, posting behavior or business rule changed. Browser UAT and code review remain open; no production-readiness claim is made.
+
+
+## [Unreleased] — CHG-INV-003 Blind count submission and controlled movement reconciliation
+
+- Added an idempotent batch count-submission endpoint for a complete Stock Opname item scope. Partial, duplicate, foreign-scope and repeat submissions are rejected; the initial count actor, timestamp and quantity are persisted without overwrite.
+- Hid cutoff stock, entered quantities and reconciliation values from the detail/start response while the opname remains in `counting`, preserving blind-count behavior.
+- Reconciles each dimension using immutable `stock_ledger.posted_at` boundaries and `SUM(qty_in - qty_out)`; fixed-point arithmetic is performed by the database.
+- Routes any non-zero variance to `recount_required`; zero-variance documents move to `pending_approval`. Independent recount, approval, posting, valuation and journal integration are not implemented in this stage.
+- Added feature tests for blind visibility, ledger movement reconciliation, variance routing, duplicate submission and item-scope validation. Tests have not been executed; no PHP runtime, SQLite/MariaDB migration, MariaDB concurrency test, frontend build or GitHub Actions run has been performed.
+- Warehouse locking is present in the Stock Opname start and count-submission transactions, but all inventory movement writers have not yet been proven to share the same mutex and compatible lock order. Production cutoff safety remains unverified.
