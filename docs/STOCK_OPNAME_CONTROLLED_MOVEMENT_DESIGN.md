@@ -314,3 +314,5 @@ Feature tests now cover schema fields, warehouse-scoped reads, and draft request
 - Added feature-test cases for blind-field suppression, movement reconciliation, non-zero variance routing, zero-variance routing, immutable initial count and item-scope validation. Tests are authored but have not been executed.
 - Important concurrency limitation remains: locking the warehouse in Stock Opname does not prove that every inventory writer uses the same warehouse mutex and compatible lock order. Existing receipt, delivery, transfer, reservation and adjustment paths still need a complete audit and MariaDB 10.11 concurrent-process verification. Do not treat cutoff/reconciliation as production-safe until that evidence exists.
 - DEC-001 costing policy, workflow source adapter/routing and serial lifecycle remain blockers for valuation-dependent posting, workflow approval activation and serial-tracked posting.
+
+- Ledger movement deltas are aggregated in one grouped query for the complete opname dimension scope, rather than issuing one aggregate query per item. Per-item fixed-point updates remain inside the same transaction.
