@@ -249,8 +249,7 @@ class StockOpnameController extends Controller
                     'UPDATE stock_opname_items SET counted_quantity = ?, movement_delta_at_count = ?, expected_at_count = cutoff_on_hand + ?, variance_quantity = ? - (cutoff_on_hand + ?), counted_at = ?, counted_by = ?, count_status = ? , updated_at = ? WHERE id = ?',
                     [$countedQuantity, $movementDelta, $movementDelta, $countedQuantity, $movementDelta, $countedAt, $request->user()->id, 'counted', $countedAt, $item->id]
                 );
-                $variance = DB::table('stock_opname_items')->where('id', $item->id)->value('variance_quantity');
-                if (bccomp((string) $variance, '0', 6) !== 0) {
+                if (DB::table('stock_opname_items')->where('id', $item->id)->whereRaw('variance_quantity <> 0')->exists()) {
                     $hasVariance = true;
                     DB::table('stock_opname_items')->where('id', $item->id)->update(['count_status' => 'recount_required']);
                 }
