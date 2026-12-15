@@ -316,3 +316,14 @@ Feature tests now cover schema fields, warehouse-scoped reads, and draft request
 - DEC-001 costing policy, workflow source adapter/routing and serial lifecycle remain blockers for valuation-dependent posting, workflow approval activation and serial-tracked posting.
 
 - Ledger movement deltas are aggregated in one grouped query for the complete opname dimension scope, rather than issuing one aggregate query per item. Per-item fixed-point updates remain inside the same transaction.
+
+
+## 12.9 Independent recount implementation
+
+- Added `POST /api/v1/inventory/stock-opnames/{stockOpname}/recounts`, protected by `inventory.stock.manage` and idempotency middleware.
+- The endpoint is available only when the header is `recount_required`. The submitted item set must exactly match every item whose current variance is non-zero; partial, duplicate and unrelated item submissions are rejected.
+- Every recount requires a quantity and a non-empty reason. The recount actor must differ from the original counter for every affected item. A recount cannot overwrite a prior recount.
+- Initial `counted_quantity`, `counted_by` and `counted_at` remain unchanged. Recount quantity, actor, timestamp and reason are persisted separately. The final variance is recalculated against the previously reconciled `expected_at_count`.
+- Once all required independent recounts are submitted, the header transitions to `pending_approval`, even if a variance remains. Approval must review the final recount quantity and variance; recount does not post inventory or imply acceptance of the variance.
+- Added feature tests for independent actor enforcement, immutable initial count, final variance recalculation, mandatory reason and complete recount scope. Tests are authored but not executed.
+- This stage does not implement approval workflow integration, posting, costing, journal entries or serial-tracked posting. DEC-001 and workflow source adapter/routing remain unresolved.
