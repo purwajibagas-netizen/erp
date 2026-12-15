@@ -175,3 +175,50 @@ Before migration/API implementation:
 6. Review proposed FK/index schema against MariaDB 10.11 and existing migration conventions.
 
 Until these gates are closed, this file is a design baseline, not evidence of implemented or accepted functionality.
+
+
+## 11. Follow-up source audit — shared workflow and numbering (2026-12-15)
+
+This section supersedes the earlier statement in section 5 that the repository only has generic inventory permissions and no reusable approval engine. The audit was expanded against the current `main` source at commit `940074f6fbe8115f15e5e0271375580f1200935f5dd681c212039dd83ead05b4`.
+
+### 11.1 Shared approval workflow exists, but Stock Opname integration is not complete
+
+Verified in source:
+- `WorkflowController` exposes workflow definition/version creation and publication, approval request submission/resubmission, approver inbox, approve, reject and request-changes actions.
+- Workflow routing supports role/user approvers, branch/currency/amount conditions, serial/parallel steps, immutable resolved approver snapshots and self-approval prevention.
+- Generic approval submission accepts non-order document types only when the caller supplies a 64-character SHA-256 document hash. Existing source adapters and source-hash locking/verification are explicitly implemented for Sales Order, Purchase Order and Purchase Request; arbitrary document types use the supplied hash and do not automatically lock/re-read a Stock Opname source.
+- The workflow submission contract requires `document_type`, `document_id`, `branch_id`, `amount`, `currency_id` and `document_hash` for an unsupported source adapter. Therefore Stock Opname must integrate through a dedicated source adapter or a server-owned orchestration service that locks the opname, derives branch/amount/currency (where applicable), computes the canonical hash, submits the request and persists its approval-request linkage atomically. Do not accept a client-provided hash as authoritative.
+- The existing workflow controller changes Sales/Purchase source status as part of its built-in source adapters. A generic Stock Opname request will not automatically update opname status or enforce the opname lifecycle. Approval decision callbacks/events must be consumed by an explicit Stock Opname integration; approval alone must never post inventory.
+- Existing generic permissions are `workflow.definitions.view/manage`, `workflow.requests.submit/inbox/decide`. Inventory permissions must remain separate from workflow administration. A dedicated permission matrix for create/count/recount/review/submit/post/close/cancel still requires approval; do not grant approval/post capability merely because a user can manage stock.
+
+Implementation consequence: reuse the shared workflow engine, but add Stock Opname-specific source locking/hash verification, status synchronization, approval request linkage, decision handling and post authorization. Verify outbox/worker delivery semantics before relying on asynchronous events for a synchronous posting gate; posting must re-read and lock the authoritative approval request in its own transaction.
+
+### 11.2 Document numbering integration
+
+Verified in source:
+- `DocumentNumberService::next(documentType, branchId, date)` requires an active caller transaction, resolves exactly one financial year containing the document date, selects an active branch-specific sequence with global fallback, locks the sequence row, increments its counter and formats prefix/period/padded counter.
+- Sequence reset policy must be `year`; supported period formats are `year`, `month` and `none`.
+- Existing Sales Order and Purchase Order consumers use this service inside creation transactions. Missing configuration currently has a legacy fallback in those consumers; Stock Opname must not silently copy that fallback without an approved operational numbering policy.
+
+Implementation consequence: use a dedicated document type (proposed `stock_opname`) only after the corresponding active sequence is configured for each required financial year and branch/global scope. Allocate the number in the same transaction that creates the draft. Define behavior for a missing financial year/sequence as a deployment/configuration error rather than inventing a fallback. The branch/global uniqueness policy and prefix remain subject to the master decision register.
+
+### 11.3 Inventory ledger and balance facts
+
+Verified in source:
+- `StockLedger` contains `posted_at`, `qty_in`, `qty_out`, `quantity_delta`, `unit_cost`, `total_cost`, source identifiers and transaction metadata; Eloquent model hooks reject update and delete.
+- `StockBalance::available_quantity` subtracts quarantine, damaged and reserved quantities from on-hand. In-transit is represented separately and is not part of on-hand availability.
+- `StockDimension` includes warehouse, product, variant, location, batch and serial dimensions.
+
+These model facts confirm the field names and dimension shape, but do not prove the required database indexes, ledger query plan, all writer lock ordering or MariaDB race behavior. Those remain mandatory schema and runtime checks before enabling cutoff/count submission.
+
+### 11.4 Revised open gates
+
+1. Add a Stock Opname source adapter/integration for the shared approval engine, including authoritative source hash and decision-to-status synchronization; never trust client-supplied approval amount/hash.
+2. Confirm workflow document type, currency/amount semantics for a non-monetary stock count, and published routing configuration. If the shared workflow's amount routing is not meaningful for Stock Opname, use a documented neutral routing contract or extend the engine explicitly; do not invent a monetary value.
+3. Confirm dedicated Inventory permission codes and role assignments for count, recount, review, submit, approve (through workflow), post and close/cancel.
+4. Confirm active `stock_opname` document sequences per branch/financial year and approved missing-sequence behavior.
+5. Complete MariaDB race/deadlock proof for each stock writer against cutoff capture and count submission, especially transfer receipt's destination/source lock order.
+6. Confirm full/cycle scope selection and recount threshold/segregation policy.
+7. Resolve serial stock lifecycle/location reassignment and costing/valuation policy before allowing serial or valuation-sensitive variance posting.
+
+This audit is static source inspection only. No Stock Opname migration, controller, route, frontend page, feature test or MariaDB concurrency test has been added or executed by this update.
