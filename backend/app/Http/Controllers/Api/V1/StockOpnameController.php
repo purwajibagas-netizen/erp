@@ -198,7 +198,7 @@ class StockOpnameController extends Controller
         $data = $request->validate([
             'counts' => ['required', 'array', 'min:1', 'max:5000'],
             'counts.*.stock_opname_item_id' => ['required', 'integer', 'distinct'],
-            'counts.*.counted_quantity' => ['required', 'regex:/^\\d{1,14}(?:\\.\\d{1,6})?$/'],
+            'counts.*.counted_quantity' => ['required', 'regex:/^\d{1,14}(?:\.\d{1,6})?$/'],
         ]);
 
         $completed = DB::transaction(function () use ($stockOpname, $request, $data): StockOpname {
