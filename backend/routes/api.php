@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\DeliveryOrderController;
 use App\Http\Controllers\Api\V1\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\PurchaseInvoiceController;
 use App\Http\Controllers\Api\V1\StockTransferController;
+use App\Http\Controllers\Api\V1\StockOpnameController;
 use App\Http\Controllers\Api\V1\ChartOfAccountController;
 use App\Http\Controllers\Api\V1\JournalEntryController;
 use App\Http\Controllers\Api\V1\AccountPostingMappingController;
@@ -184,6 +185,7 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('api.inventory.')->
     Route::post('/reservations', [StockReservationController::class, 'store'])->middleware('idempotency')->name('reservations.store');
     Route::post('/reservations/{reservation}/release', [StockReservationController::class, 'release'])->whereNumber('reservation')->middleware('idempotency')->name('reservations.release');
     Route::get('/stock-opnames', [StockOpnameController::class, 'index'])->name('stock-opnames.index');
+    Route::post('/stock-opnames', [StockOpnameController::class, 'store'])->middleware('idempotency')->name('stock-opnames.store');
     Route::get('/stock-opnames/{stockOpname}', [StockOpnameController::class, 'show'])->whereNumber('stockOpname')->name('stock-opnames.show');
     Route::get('/transfers', [StockTransferController::class, 'index'])->name('transfers.index');
     Route::post('/transfers', [StockTransferController::class, 'store'])->middleware('idempotency')->name('transfers.store');
