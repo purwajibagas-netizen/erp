@@ -1,6 +1,9 @@
 ## 2026-12-15
 
 ### CHG-INV-002 — Add Stock Opname quantity schema foundation
+- Added `POST /api/v1/inventory/stock-opnames` for atomic draft creation. Full Count derives its scope from all active stock-item dimensions in the selected warehouse; Cycle Count requires an explicit, distinct list of dimensions belonging to that warehouse. Both modes reject inactive warehouses/branches and enforce warehouse access plus `inventory.stock.manage`.
+- Draft numbering uses the existing transaction-scoped `DocumentNumberService` with document type `stock_opname`; missing financial-year or sequence configuration fails closed with a validation response. The operation is idempotency-middleware protected.
+- Added request validation tests for mandatory Cycle Count scope and prohibition of client-supplied Full Count scope. Tests are authored but have not been executed.
 - Added additive `stock_opnames` and `stock_opname_items` tables with branch/warehouse scope, document lifecycle timestamps, actor audit references, unique document/posting identifiers, canonical stock-dimension references, cutoff quantity snapshots, movement-adjusted reconciliation fields and independent recount fields.
 - Added Eloquent models and relationships for Stock Opname headers and items.
 - Added permission-protected, warehouse-scoped GET list/detail endpoints with warehouse/status/count-mode/search filters and related count-dimension context.
