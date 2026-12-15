@@ -4,6 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Branch;
 use App\Models\Permission;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Unit;
+use App\Services\Inventory\StockDimensionService;
 use App\Models\Role;
 use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
@@ -32,6 +36,15 @@ class StockOpnameRecountApiTest extends TestCase
         $counter->branchAccess()->attach($branch, ['assigned_at' => now()]);
         $recounter->branchAccess()->attach($branch, ['assigned_at' => now()]);
 
+        $category = ProductCategory::create(['code' => 'RECOUNT-CAT', 'name' => 'Recount Category']);
+        $unit = Unit::create(['code' => 'RECOUNT-PC', 'name' => 'Pieces', 'unit_type' => 'quantity', 'decimal_places' => 0]);
+        $product = Product::create([
+            'public_id' => (string) Str::uuid(), 'code' => 'RECOUNT-ITEM', 'name' => 'Recount Item',
+            'category_id' => $category->id, 'product_type' => 'stock', 'base_unit_id' => $unit->id,
+            'tracking_type' => 'none', 'is_stock_item' => true, 'is_purchasable' => true, 'is_sellable' => true,
+        ]);
+        $dimension = app(StockDimensionService::class)->getOrCreate($warehouse, (int) $product->id, null, (int) $counter->id);
+
         $opname = StockOpname::query()->create([
             'opname_no' => 'RECOUNT/'.Str::upper(Str::random(8)), 'branch_id' => $branch->id,
             'warehouse_id' => $warehouse->id, 'count_mode' => 'full', 'status' => 'recount_required',
@@ -39,7 +52,7 @@ class StockOpnameRecountApiTest extends TestCase
             'completed_at' => now(),
         ]);
         $item = StockOpnameItem::query()->create([
-            'stock_opname_id' => $opname->id, 'stock_dimension_id' => 1,
+            'stock_opname_id' => $opname->id, 'stock_dimension_id' => $dimension->id,
             'cutoff_on_hand' => '10.000000', 'counted_quantity' => '8.000000',
             'counted_at' => now()->subMinutes(5), 'counted_by' => $counter->id,
             'movement_delta_at_count' => '0.000000', 'expected_at_count' => '10.000000',
