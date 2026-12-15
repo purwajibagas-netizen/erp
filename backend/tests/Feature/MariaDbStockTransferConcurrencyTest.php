@@ -256,7 +256,7 @@ PHP;
         $workerCode = <<<'PHP'
 require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
-$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $input = json_decode(base64_decode($argv[1]), true, 512, JSON_THROW_ON_ERROR);
 $deadline = microtime(true) + 10;
 while (! is_file($input['barrier'])) {
@@ -267,11 +267,11 @@ while (! is_file($input['barrier'])) {
     usleep(10000);
 }
 try {
-    Illuminate\\Support\\Facades\\Auth::loginUsingId((int) $input['actor_id']);
-    $request = Illuminate\\Http\\Request::create('/api/v1/inventory/transfers/'.$input['transfer_id'].'/receive', 'POST');
-    $request->setUserResolver(fn () => Illuminate\\Support\\Facades\\Auth::user());
-    $document = App\\Models\\StockTransfer::query()->findOrFail($input['transfer_id']);
-    $response = app(App\\Http\\Controllers\\Api\\V1\\StockTransferController::class)->receive($request, $document);
+    Illuminate\Support\Facades\Auth::loginUsingId((int) $input['actor_id']);
+    $request = Illuminate\Http\Request::create('/api/v1/inventory/transfers/'.$input['transfer_id'].'/receive', 'POST');
+    $request->setUserResolver(fn () => Illuminate\Support\Facades\Auth::user());
+    $document = App\Models\StockTransfer::query()->findOrFail($input['transfer_id']);
+    $response = app(App\Http\Controllers\Api\V1\StockTransferController::class)->receive($request, $document);
     echo json_encode(['ok' => true, 'status' => $response->getStatusCode()], JSON_THROW_ON_ERROR);
 } catch (Throwable $exception) {
     echo json_encode([
