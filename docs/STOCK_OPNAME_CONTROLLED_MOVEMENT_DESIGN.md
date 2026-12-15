@@ -335,4 +335,9 @@ Static audit confirmed that Stock Transfer receipt previously locked the destina
 
 The existing single-warehouse stock writers inspected in this stage acquire the warehouse mutex before balance mutation: manual adjustment, Goods Receipt, Delivery Order posting, reservation creation and reservation release. Stock Transfer dispatch acquires only its source warehouse mutex. This is a source-level audit, not proof that every inventory writer in the repository or every future writer follows the convention.
 
-Verification limitation: the opposing-transfer MariaDB multi-process regression test has not yet been added or executed in this stage. Existing duplicate-dispatch/duplicate-receipt tests do not prove the opposite-direction lock-order case. Do not claim deadlock freedom or production readiness until that regression and Stock Opname-vs-movement concurrency cases pass on MariaDB 10.11.
+Verification limitation: a MariaDB multi-process regression test for two opposing transfer receipts has now been authored. It dispatches A→B and B→A transfers, starts independent receipt workers behind a barrier, and asserts both receipts complete with balanced stock, ledger, transfer-leg and outbox records. The test has not been executed. Stock Opname-vs-movement concurrency cases also remain pending. Do not claim deadlock freedom or production readiness until these tests pass on MariaDB 10.11.
+
+
+## 12.11 Opposing transfer receipt concurrency regression
+
+Added `MariaDbStockTransferConcurrencyTest::test_opposing_transfer_receipts_complete_with_deterministic_warehouse_lock_order`, assigned to the `mariadb-concurrency` PHPUnit group. The test prepares stock in two warehouses, dispatches transfers in both directions, then starts two independent PHP application workers concurrently to receive them. It asserts both receipts complete and the final on-hand/in-transit quantities, stock ledger rows, transfer legs and outbox messages reconcile. The test is authored only; it has not been run in this environment. This test does not cover Stock Opname cutoff racing with stock movements.
