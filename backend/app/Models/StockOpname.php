@@ -11,7 +11,7 @@ class StockOpname extends Model
     protected $fillable = [
         'opname_no', 'branch_id', 'warehouse_id', 'count_mode', 'status',
         'cutoff_at', 'started_at', 'completed_at', 'approved_at', 'posted_at',
-        'closed_at', 'created_by', 'approved_by', 'posted_by', 'posting_uuid',
+        'closed_at', 'created_by', 'approved_by', 'posted_by', 'closed_by', 'posting_uuid',
         'notes', 'cancellation_reason',
     ];
 
@@ -34,5 +34,6 @@ class StockOpname extends Model
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
     public function approver(): BelongsTo { return $this->belongsTo(User::class, 'approved_by'); }
     public function poster(): BelongsTo { return $this->belongsTo(User::class, 'posted_by'); }
+    public function closer(): BelongsTo { return $this->belongsTo(User::class, 'closed_by'); }
     public function items(): HasMany { return $this->hasMany(StockOpnameItem::class); }
 }
