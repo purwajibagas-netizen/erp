@@ -24,6 +24,7 @@ return new class extends Migration
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->foreignId('approved_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->foreignId('posted_by')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignId('closed_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->uuid('posting_uuid')->nullable()->unique('stock_opname_posting_uuid_uq');
             $table->text('notes')->nullable();
             $table->text('cancellation_reason')->nullable();
