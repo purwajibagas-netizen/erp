@@ -3,10 +3,16 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\StockDimension;
 use App\Models\StockOpname;
+use App\Models\Warehouse;
+use App\Services\DocumentNumberService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class StockOpnameController extends Controller
 {
@@ -25,20 +31,93 @@ class StockOpnameController extends Controller
             ->with(['warehouse:id,branch_id,code,name', 'creator:id,name'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
-        if (!empty($data['warehouse_id'])) {
-            $query->where('warehouse_id', $data['warehouse_id']);
-        }
-        if (!empty($data['status'])) {
-            $query->where('status', $data['status']);
-        }
-        if (!empty($data['count_mode'])) {
-            $query->where('count_mode', $data['count_mode']);
-        }
-        if (!empty($data['search'])) {
-            $query->where('opname_no', 'like', '%'.$data['search'].'%');
-        }
+        if (!empty($data['warehouse_id'])) $query->where('warehouse_id', $data['warehouse_id']);
+        if (!empty($data['status'])) $query->where('status', $data['status']);
+        if (!empty($data['count_mode'])) $query->where('count_mode', $data['count_mode']);
+        if (!empty($data['search'])) $query->where('opname_no', 'like', '%'.$data['search'].'%');
 
         return $this->success($query->latest('id')->paginate(50));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.manage');
+
+        $data = $request->validate([
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'count_mode' => ['required', 'in:full,cycle'],
+            'dimension_ids' => ['required_if:count_mode,cycle', 'prohibited_if:count_mode,full', 'array', 'min:1', 'max:5000'],
+            'dimension_ids.*' => ['required', 'integer', 'distinct', 'exists:stock_dimensions,id'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        abort_unless($request->user()->canAccessWarehouse((int) $data['warehouse_id']), 403);
+
+        $opname = DB::transaction(function () use ($data, $request): StockOpname {
+            $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($data['warehouse_id']);
+            if (!$warehouse->is_active || !$warehouse->branch?->is_active) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => 'Gudang dan cabangnya harus aktif untuk membuat Stock Opname.',
+                ]);
+            }
+
+            $dimensions = StockDimension::query()
+                ->where('warehouse_id', $warehouse->id)
+                ->whereHas('product', fn ($query) => $query->where('is_active', true)->where('is_stock_item', true));
+
+            if ($data['count_mode'] === 'cycle') {
+                $requestedIds = collect($data['dimension_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+                $validIds = (clone $dimensions)->whereIn('id', $requestedIds)->pluck('id');
+                if ($validIds->count() !== $requestedIds->count()) {
+                    throw ValidationException::withMessages([
+                        'dimension_ids' => 'Seluruh stock dimension harus aktif, merupakan item stok, dan berada pada gudang yang dipilih.',
+                    ]);
+                }
+            }
+
+            $documentNo = app(DocumentNumberService::class)->next(
+                'stock_opname',
+                (int) $warehouse->branch_id,
+                Carbon::now()
+            );
+
+            $header = StockOpname::query()->create([
+                'opname_no' => $documentNo,
+                'branch_id' => $warehouse->branch_id,
+                'warehouse_id' => $warehouse->id,
+                'count_mode' => $data['count_mode'],
+                'status' => 'draft',
+                'created_by' => $request->user()->id,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            $selectedDimensions = $data['count_mode'] === 'cycle'
+                ? (clone $dimensions)->whereIn('id', $requestedIds)
+                : $dimensions;
+
+            $selectedDimensions->orderBy('id')->chunkById(500, function ($items) use ($header): void {
+                $rows = $items->map(fn (StockDimension $dimension) => [
+                    'stock_opname_id' => $header->id,
+                    'stock_dimension_id' => $dimension->id,
+                    'cutoff_on_hand' => 0,
+                    'count_status' => 'pending',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ])->all();
+
+                DB::table('stock_opname_items')->insert($rows);
+            });
+
+            if (!$header->items()->exists()) {
+                throw ValidationException::withMessages([
+                    'warehouse_id' => 'Tidak ada stock dimension item yang memenuhi cakupan Stock Opname.',
+                ]);
+            }
+
+            return $header->load(['warehouse:id,branch_id,code,name', 'creator:id,name', 'items']);
+        }, 3);
+
+        return $this->success(['stock_opname' => $opname], 201);
     }
 
     public function show(Request $request, StockOpname $stockOpname): JsonResponse
