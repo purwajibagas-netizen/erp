@@ -130,6 +130,17 @@ Repository currently has generic `inventory.stock.view` and `inventory.stock.man
 
 ## 7. Blind count and recount
 
+Approved policy baseline:
+- Every non-zero variance requires a recount; no quantity or monetary tolerance is applied in the initial release.
+- Recount must be performed by a different user from the first counter.
+- Initial count remains blind: do not return cutoff balance, movement delta, expected quantity or variance before count submission.
+- Reconciliation details become visible only to authorized reviewers after submission.
+- Recount quantity, counter, timestamp and reason are retained separately from the initial count; neither result is overwritten.
+- After recount, the reconciled result proceeds to mandatory approval for every opname.
+- Full and cycle count scopes must both enforce the same recount and approval controls.
+- Batch products count by batch/location dimension. Serial products require serial-by-serial verification and quantity exactly one per serial. Existing Inventory adjustment flow currently blocks serial-tracked adjustments; serial opname posting must remain blocked until serial lifecycle/status transition and location reassignment semantics are explicitly implemented.
+
+
 - Count entry must not return cutoff balance, movement delta, expected quantity or variance to the counter before count submission.
 - After submission, reconciliation details become visible only to roles with the appropriate review permission.
 - Recount must be performed by a different user from the first count where segregation-of-duties is enabled.
