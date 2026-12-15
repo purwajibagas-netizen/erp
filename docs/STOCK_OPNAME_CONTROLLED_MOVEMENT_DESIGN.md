@@ -327,3 +327,12 @@ Feature tests now cover schema fields, warehouse-scoped reads, and draft request
 - Once all required independent recounts are submitted, the header transitions to `pending_approval`, even if a variance remains. Approval must review the final recount quantity and variance; recount does not post inventory or imply acceptance of the variance.
 - Added feature tests for independent actor enforcement, immutable initial count, final variance recalculation, mandatory reason and complete recount scope. Tests are authored but not executed.
 - This stage does not implement approval workflow integration, posting, costing, journal entries or serial-tracked posting. DEC-001 and workflow source adapter/routing remain unresolved.
+
+
+## 12.10 Multi-warehouse lock-order correction (2026-12-15)
+
+Static audit confirmed that Stock Transfer receipt previously locked the destination warehouse before the source warehouse. Two receipts for opposite-direction transfers could therefore acquire the same warehouse mutexes in opposite orders. The receipt operation now selects both warehouse rows with `ORDER BY id FOR UPDATE`, then resolves source and destination from the locked set. This establishes one deterministic warehouse-lock order for this multi-warehouse command.
+
+The existing single-warehouse stock writers inspected in this stage acquire the warehouse mutex before balance mutation: manual adjustment, Goods Receipt, Delivery Order posting, reservation creation and reservation release. Stock Transfer dispatch acquires only its source warehouse mutex. This is a source-level audit, not proof that every inventory writer in the repository or every future writer follows the convention.
+
+Verification limitation: the opposing-transfer MariaDB multi-process regression test has not yet been added or executed in this stage. Existing duplicate-dispatch/duplicate-receipt tests do not prove the opposite-direction lock-order case. Do not claim deadlock freedom or production readiness until that regression and Stock Opname-vs-movement concurrency cases pass on MariaDB 10.11.
