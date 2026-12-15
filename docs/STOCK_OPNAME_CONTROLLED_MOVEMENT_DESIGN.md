@@ -1,13 +1,3 @@
-## 12.7 Start operation and cutoff snapshot implementation
-
-- `POST /api/v1/inventory/stock-opnames/{stockOpname}/start` is permission-protected by `inventory.stock.manage`, checks warehouse access, and uses the existing idempotency middleware.
-- The operation locks the opname row, then the warehouse row. The warehouse row is the serialization boundary also used by the manual inventory adjustment path.
-- After acquiring the warehouse lock, the server captures `cutoff_at` and copies `stock_balances.on_hand` into each scoped `stock_opname_items.cutoff_on_hand` by `stock_dimension_id`. A dimension with no balance row is snapshotted as zero.
-- Matching balance rows are selected with `FOR UPDATE`; snapshot and transition to `counting` occur in one transaction. Only a `draft` can start; an empty opname is rejected.
-- This implementation does not yet calculate post-cutoff movements, expose count-entry APIs, or prove that every inventory writer consistently locks the warehouse. All goods receipt, delivery, transfer, reservation and adjustment paths still require a lock-order audit and MariaDB concurrency verification before relying on this cutoff contract in production.
-- The cutoff timestamp is application-generated after the warehouse lock is acquired. The next stage must reconcile ledger rows using the immutable `posted_at` boundary, not `occurred_at` or `transaction_date`.
-- The initial zero `cutoff_on_hand` placeholder is replaced by the snapshot during start. Do not start the operation twice; non-draft status rejects repeated starts.
-
 # Stock Opname — Technical Design (Controlled Movement)
 
 Status: quantity schema/model foundation, scoped read API, and draft creation API implemented on the feature branch; cutoff/count lifecycle, costing, workflow integration, frontend and runtime verification remain pending.
@@ -296,6 +286,16 @@ Do not claim the warehouse mutex is globally deadlock-safe until these tests pas
 - Document number allocation uses the existing `DocumentNumberService` in the draft transaction. Missing active sequence / unambiguous financial-year configuration fails closed; the draft and sequence increment roll back together.
 - Initial `cutoff_on_hand` remains zero as a placeholder until the separate start/cutoff operation snapshots the locked balances. Do not expose this placeholder as an actual stock quantity in the UI.
 
+
+## 12.7 Start operation and cutoff snapshot implementation
+
+- `POST /api/v1/inventory/stock-opnames/{stockOpname}/start` is permission-protected by `inventory.stock.manage`, checks warehouse access, and uses the existing idempotency middleware.
+- The operation locks the opname row, then the warehouse row. The warehouse row is the serialization boundary also used by the manual inventory adjustment path.
+- After acquiring the warehouse lock, the server captures `cutoff_at` and copies `stock_balances.on_hand` into each scoped `stock_opname_items.cutoff_on_hand` by `stock_dimension_id`. A dimension with no balance row is snapshotted as zero.
+- Matching balance rows are selected with `FOR UPDATE`; snapshot and transition to `counting` occur in one transaction. Only a `draft` can start; an empty opname is rejected.
+- This implementation does not yet calculate post-cutoff movements, expose count-entry APIs, or prove that every inventory writer consistently locks the warehouse. All goods receipt, delivery, transfer, reservation and adjustment paths still require a lock-order audit and MariaDB concurrency verification before relying on this cutoff contract in production.
+- The cutoff timestamp is application-generated after the warehouse lock is acquired. The next stage must reconcile ledger rows using the immutable `posted_at` boundary, not `occurred_at` or `transaction_date`.
+- The initial zero `cutoff_on_hand` placeholder is replaced by the snapshot during start. Do not start the operation twice; non-draft status rejects repeated starts.
 ## 12.5 Current implementation boundary
 
 Approved operational rules now include independent recount for every non-zero variance, mandatory approval before posting, and separation of approval from posting. Remaining blockers are DEC-001 costing method/effective-dated policy, exact workflow source adapter/routing semantics, and serial lifecycle/status/location transition rules. Quantity-only schema and read/count APIs may be implemented, but valuation-dependent posting and serial-tracked posting must remain disabled.
