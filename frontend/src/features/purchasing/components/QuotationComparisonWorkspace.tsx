@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../../lib/api/client'
+import { collectionRows } from '../utils/response'
 
 type Row = Record<string, unknown> & { id?: number }
 type Offer = Row & { supplier_quotation_item_id?: number; supplier?: Row; quotation?: Row }
@@ -31,9 +32,9 @@ export function QuotationComparisonWorkspace({ user }: { user: { permissions: st
         api('/api/v1/purchasing/quotation-comparisons'),
         api('/api/v1/purchasing/rfqs'),
       ])
-      const comparisons = Array.isArray(comparisonResult.data) ? comparisonResult.data as Row[] : []
+      const comparisons = collectionRows<Row>(comparisonResult.data)
       setRows(comparisons)
-      setRfqs((Array.isArray(rfqResult.data) ? rfqResult.data as Row[] : []).filter(row => ['issued', 'closed'].includes(String(row.status))))
+      setRfqs(collectionRows<Row>(rfqResult.data).filter(row => ['issued', 'closed'].includes(String(row.status))))
       if (selectedId && !comparisons.some(row => String(row.id) === selectedId)) setSelectedId('')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat Quotation Comparison.') }
     finally { setLoading(false) }

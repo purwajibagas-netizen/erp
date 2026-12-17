@@ -144,6 +144,8 @@ export const erpMenu: MenuItem[] = [
     leaf('Dashboard Akuntansi', '/accounting/dashboard'),
     leaf('Chart of Accounts', '/accounting/chart-of-accounts'),
     leaf('Jurnal Umum', '/accounting/journal-entries'),
+    leaf('AP Subledger & Supplier Payment', '/accounting/ap'),
+    leaf('Bank Reconciliation', '/accounting/bank-reconciliation'),
     leaf('Pemetaan Akun Jurnal', '/accounting/account-posting-mappings'),
     leaf('General Ledger', '/accounting/general-ledger'),
     leaf('Trial Balance', '/accounting/trial-balance'),

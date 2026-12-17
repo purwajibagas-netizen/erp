@@ -31,10 +31,10 @@ Repository-wide audit baseline is recorded in `docs/changes/CHG-ERP-001-reposito
 | Project foundation and API conventions | COMPLETED | Bootstrap and foundation CI runs are recorded in Development Registry. | Reopen only for a demonstrated regression or approved Change ID. |
 | Core & Organization | FOUNDATION COMPLETED | Company profile, currencies, exchange rates, branches, warehouses, financial years/periods and related screens/APIs are recorded as implemented. | Browser integration and targeted MariaDB checks; period close/reopen only after audit and posting controls are defined. |
 | Identity & Authorization | COMPLETED / administration foundation | Sanctum SPA authentication, RBAC, user/role administration and organization scope are recorded with test evidence. | Deployment-domain/session verification and browser integration. |
-| Master Data catalog | FOUNDATION IN PROGRESS | Catalog schema/APIs/UI and test evidence exist; product costing remains blocked by DEC-001. | Close remaining catalog and commercial-master-data acceptance, MariaDB and browser E2E. |
+| Master Data catalog | FOUNDATION IN PROGRESS | Catalog schema/APIs/UI and test evidence exist; product costing must implement FIFO as the default and retain per-product FIFO/MWA configuration under DEC-001. | Close remaining catalog and commercial-master-data acceptance, MariaDB and browser E2E. |
 | Commercial Master Data | FOUNDATION IN PROGRESS | Customer/supplier, groups, supplier products and price-list workflows are recorded. | Define unresolved price-list duplicate/overlap policy; complete browser and MariaDB acceptance. |
 | Shared Services / Workflow | FOUNDATION IN PROGRESS | Idempotency, outbox and approval foundations and CI evidence are recorded. | Notification listeners, approval operational controls, department/SLA/delegation decisions and outbox worker verification. |
-| Inventory & Warehouse | FOUNDATION PARTIAL — ACCEPTANCE GATES PENDING | Stock ledger, dimensions, reservations, Goods Receipt, Delivery Order and Stock Transfer foundations are recorded. | Stock Opname, valuation/costing after DEC-001, picking/packing/tasks, complete reconciliation, browser E2E and UAT. |
+| Inventory & Warehouse | FOUNDATION PARTIAL — ACCEPTANCE GATES PENDING | Stock ledger, dimensions, reservations, Goods Receipt, Delivery Order and Stock Transfer foundations are recorded. | Stock Opname, valuation/costing with FIFO default and per-product FIFO/MWA (DEC-001), picking/packing/tasks, complete reconciliation, browser E2E and UAT. |
 | Sales & Purchasing | FOUNDATION IMPLEMENTED — ACCEPTANCE GATES PENDING | Multi-item SO/PO create/list/detail/draft edit, approval integration and CI evidence are recorded. | Pagination/search where outstanding, browser E2E/UAT, document numbering integration after contract approval. |
 | Document numbering | IMPLEMENTED — VERIFICATION BLOCKED | PR #5 has been merged to `main` as commit `3de8454`; fiscal-year-scoped allocator, branch/global selection, and additive uniqueness migrations are present. Automated tests are authored but have not been demonstrated to execute. | Restore/verify GitHub Actions execution; run SQLite and MariaDB suites; verify migrations, rollback and concurrency; resolve legacy sequence policy and FY-label formatting; then configuration API/UI and consumers. |
 | Finance & Accounting | NOT YET ACCEPTED / detailed scope audit required | Current registry notes Finance & Accounting is not yet delivered as an accepted module. | Audit requirements, dependencies, open decisions and actual repository coverage before implementation. |
@@ -135,9 +135,9 @@ Use these statuses consistently:
 
 | ID | Decision / blocker | Affected work | Rule |
 |---|---|---|---|
-| DEC-001 | Inventory/product costing valuation method | Master Data costing, Inventory valuation, Manufacturing costing, Accounting | Do not implement valuation-dependent behavior until resolved. |
+| DEC-001 | Inventory/product costing valuation method | Master Data costing, Inventory valuation, Manufacturing costing, Accounting | Implement FIFO as the default and retain per-product FIFO/MWA selection; complete effective-dated controlled-transition policy and valuation acceptance before production posting. |
 | DEC-002 | Base currency | Core, Finance, Accounting, AR/AP, reporting | Do not assume a company base currency. |
-| DEC-003 | Tax policy and period | Sales, Purchasing, Tax, invoices and journal posting | Validate policy and effective dates before implementation. |
+| DEC-003 | Tax policy and period | Sales, Purchasing, Tax, invoices and journal posting | Configurable PPN/PPh selection per document is approved; company PKP status and tax computation/posting details still require validation. |
 | DEC-004 | Three-way match tolerance | Purchasing invoice matching | Do not invent tolerance thresholds. |
 | DEC-005 | Depreciation method | Fixed Assets and Accounting | Require explicit policy. |
 | DEC-006 | Payroll / PPh 21 / BPJS | HR & Payroll and Tax | Validate regulation effective at implementation date. |
@@ -210,7 +210,7 @@ The following is the execution breakdown for planning and tracking. It does not 
 
 **Commercial:** customer groups -> customers -> supplier groups -> suppliers -> supplier-product relationship -> preferred supplier -> customer price-list headers -> price-list items -> duplicate/overlap validation policy.
 
-Product and variants must use the approved parent/child model and supported API save flow. Costing/valuation behavior remains blocked by DEC-001. Do not invent catalog or commercial fields.
+Product and variants must use the approved parent/child model and supported API save flow. Costing/valuation must use FIFO as the default with per-product FIFO/MWA support; effective-dated transitions and valuation acceptance remain required. Do not invent catalog or commercial fields.
 
 ### 05 — Shared Services / Workflow
 1. Workflow definition.
@@ -254,7 +254,7 @@ Product and variants must use the approved parent/child model and supported API 
 23. Cost adjustment.
 24. Ledger-to-balance reconciliation.
 
-Valuation and costing-dependent steps must wait for DEC-001. Tracked-item flows must carry batch/serial identity end-to-end; a master-data screen alone is not operational support.
+Valuation and costing-dependent steps must follow the approved DEC-001 default (FIFO) and per-product FIFO/MWA capability; do not post until valuation implementation and controlled transitions are accepted. Tracked-item flows must carry batch/serial identity end-to-end; a master-data screen alone is not operational support.
 
 ### 07 — Purchasing
 1. Purchase Request.
@@ -344,7 +344,7 @@ DEC-002 base currency and applicable posting/period policies must be resolved be
 11. Tax reporting.
 12. Tax reconciliation.
 
-DEC-003 is a blocker. Verify Indonesian rules and effective dates at implementation time; do not hardcode assumed rates.
+DEC-003: PPN/PPh support and per-document selection are approved. Company PKP status, applicable tax codes/rates, input-tax recoverability, withholding, rounding, price tax treatment and reporting periods remain unresolved. Verify rules and effective dates before enabling automated tax calculation or posting; do not hardcode assumed rates.
 
 ### 11 — Manufacturing
 1. Bill of Materials.
@@ -475,3 +475,53 @@ This sequence is a recommendation based on the current registry and dependency p
 - The Master ERP document's 190-table count is inherited scope, not evidence of completed/validated migrations. The document itself says it is not final executable SQL or production-ready.
 - Changelog IDs must be globally unique within the repository change history. See the 2026-12-14 changelog consolidation and `docs/SOURCE_DOCUMENT_REGISTER.md`.
 - Status in this plan is an index only. Current implementation and verification evidence remain in Development Registry and commit/CI records.
+
+## Decision status update - Purchasing owner decisions (2026-12-16)
+
+The owner has selected FIFO as the default valuation method (DEC-001; per-product FIFO/MWA remains supported), IDR (DEC-002), configurable PPN/PPh selection per document (DEC-003), 0% price variance tolerance (DEC-004), and hybrid approval mode (DEC-009). Purchase Return may conditionally accept previously used goods after inspection and special approval.
+
+DEC-003 detail: company PKP status is not determined. Each document can select no tax, PPN, PPh, or both PPN and PPh. Do not infer tax status or automatically apply a tax type. Tax rates, applicability, input-tax recoverability, withholding treatment, rounding, tax-inclusive/exclusive pricing and reporting periods remain unresolved. DEC-009 still requires approval thresholds, role matrix, document coverage, SoD, delegation and SLA/escalation. Return inspection disposition and inventory/AP/tax posting contracts also remain open. Do not represent dependent features as complete until these details and acceptance tests are closed.
+
+
+## CHG-PUR-010 progress update (2026-12-16)
+- Completed: positive Stock Opname variance requires documented base-currency unit cost and source evidence; FIFO/MWA valuation is posted atomically.
+- Completed: MWA reconciliation is separated into one paginated row per warehouse/product scope; no repeated aggregate values in the dimension-level table.
+- Completed: serial-linked MWA receipt cost resolution; FIFO serial receipt/return layer provenance remains fail-closed.
+- In progress: Purchase Return first vertical slice (posted GR source, inspection/SoD, approval quantity reservation, FIFO/MWA stock posting, lifecycle API and UI) implemented and functionally tested.
+- Outstanding: Supplier Credit Note, supplier credit balance/refunds, explicit invoice allocation, AP/GL journals and reversals; scrap disposal and quarantine release; FIFO multi-layer/serial return; tax/GL/period integration; MariaDB concurrency validation.
+- Latest full backend regression: 196 passed / 1,283 assertions; 22 MariaDB/MySQL/process-concurrency tests skipped. Frontend build previously passed with 284 modules; rerun after inspector selector update.
+
+
+### Supplier Credit Note implementation progress (2026-12-16)
+- Implemented CN draft/submit/approve/post/cancel lifecycle, sequence numbering, multiple Purchase Return references with active draft reservations, explicit multi-invoice AP allocations, supplier credit balance and immutable balance movement history.
+- CN posting is fail-closed unless period and active semantic GL mapping exist; mapped posting tested for AP reduction and supplier credit balance. Tax-bearing and foreign currency are blocked pending validated snapshots/conversion.
+- Remaining: full DEC-009 workflow integration, refund, future invoice credit-balance application, reversal/counter-document, tax and FX, comprehensive audit/reconciliation, MariaDB concurrency tests.
+- Full backend: 198 passed / 1,317 assertions; 22 concurrency tests skipped. Frontend: 285 modules built.
+
+
+### Supplier Credit Balance settlement API progress (2026-12-16)
+- Added explicit AP application and supplier refund request/approval/processing APIs, with transactional balance locks, branch/supplier/currency checks, mapping-driven journal posting, immutable settlement movement history, and a per-CN remaining-credit cap for applications.
+- CHG-PUR-011 adds the initial permission-aware AP application and refund workflow UI, a branch-scoped paginated refund list endpoint, and a shared purchasing workspace visual baseline.
+- Remaining: complete Purchasing screen-by-screen UI acceptance, dedicated application/refund lifecycle and concurrency tests, external refund confirmation/reconciliation, CN reversal, full reconciliation, browser E2E/UAT and DEC-009 workflow integration. Status remains IN PROGRESS.
+
+## CHG-ERP-036A - Inventory receipt valuation linkage design (2026-12-16)
+
+- Read-only call-path review confirmed one Goods Receipt item can emit multiple Stock Ledger rows (serial/dimension units), while three-way match permits partial/many-to-many invoice allocations.
+- A single `stock_ledger_id` on the receipt cost resolution is not a safe general representation. A many-to-many provenance/allocation relation is the candidate; quantitative serial FIFO/MWA allocation semantics still require explicit owner approval.
+- Preserve decisions already recorded in this plan: FIFO default, per-product FIFO/MWA; IDR base currency; configurable per-document selection of no tax, PPN, PPh or both. Do not describe these high-level choices as wholly undecided. Their detailed transition, FX, PKP/tax-rate/recoverability/rounding policies remain open.
+- Inventory-to-GL trigger timing, GRNI/accrual, account mapping, price variance and reversal contract remain unapproved. No journal posting implementation should begin until Finance provides the posting contract.
+- Design record: `docs/changes/CHG-ERP-036A-receipt-cost-linkage-design.md`. No code/schema/database change. Inventory valuation remains PARTIAL / implementation blocked by the detailed allocation and Finance decisions.
+
+## Owner-approved inventory serial costing policy (2026-12-16)
+
+- MWA serial-tracked products: valuation scope remains warehouse + product; serial number is for physical traceability, not individual average cost.
+- FIFO serial-tracked products: each invoice matching allocation must explicitly identify the serial units billed. Only selected serials are cost-resolved; remaining serials stay pending. Serial selection must be unique and tied to the originating Goods Receipt item.
+- This policy is implemented as the first vertical slice in CHG-ERP-036B. Detailed sequential invoice, serial lifecycle, concurrency, reconciliation and UAT acceptance remain open.
+- This policy does not approve inventory-to-GL timing, GRNI, account mappings, tax/landed-cost treatment or reversal journals. Those remain Finance-owned decisions.
+
+## CHG-ERP-036C — MariaDB validation checkpoint (2026-12-16)
+
+- The new serial allocation migration and complete 62-migration set passed on an isolated local MariaDB 10.4.32 schema. The target migration rollback/reapply and FK/unique constraints were verified.
+- PurchaseInvoiceApiTest passed 22/22 (211 assertions) on that MariaDB schema after two MWA test fixtures were corrected to provide mandatory Stock Ledger stock dimensions.
+- Full SQLite regression passed 200 tests / 1,344 assertions; 22 independent-connection concurrency tests were skipped.
+- This checkpoint is not MariaDB 10.11 acceptance. Run the full MariaDB 10.11 CI suite and dedicated concurrency group before considering database/concurrency acceptance complete.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../lib/api/client'
+import { collectionRows } from '../utils/response'
 
 type Row = Record<string, unknown> & { id?: number }
 
@@ -31,8 +32,8 @@ export function SupplierQuotationWorkspace({ user }: { user: { permissions: stri
         api('/api/v1/purchasing/rfqs'),
         api('/api/v1/organization/currencies'),
       ])
-      setRows(Array.isArray(quotationResult.data) ? quotationResult.data as Row[] : [])
-      setRfqs((Array.isArray(rfqResult.data) ? rfqResult.data as Row[] : []).filter(row => row.status === 'issued'))
+      setRows(collectionRows<Row>(quotationResult.data))
+      setRfqs(collectionRows<Row>(rfqResult.data).filter(row => row.status === 'issued'))
       setCurrencies((Array.isArray(currencyResult.data) ? currencyResult.data as Row[] : []).filter(row => row.is_active))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat Supplier Quotation.') }
     finally { setLoading(false) }

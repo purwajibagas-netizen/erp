@@ -28,7 +28,7 @@ class GoodsReceiptController extends Controller
     {
         Gate::authorize('purchasing.receipts.view');
         $query = GoodsReceipt::query()
-            ->with(['purchaseOrder:id,document_no,supplier_id', 'purchaseOrder.supplier:id,code,name', 'warehouse:id,code,name', 'items.product:id,code,name', 'items.batch:id,product_id,batch_no,expiry_date', 'items.serial:id,product_id,serial_no', 'items.serialLinks.serial:id,product_id,serial_no', 'items.serialLinks.stockDimension:id,warehouse_id,serial_id', 'items.stockDimension:id,canonical_key,location_id,batch_id'])
+            ->with(['purchaseOrder:id,document_no,supplier_id', 'purchaseOrder.supplier:id,code,name', 'warehouse:id,code,name', 'items.product:id,code,name,tracking_type,valuation_method', 'items.batch:id,product_id,batch_no,expiry_date', 'items.serial:id,product_id,serial_no', 'items.serialLinks.serial:id,product_id,serial_no', 'items.serialLinks.stockDimension:id,warehouse_id,serial_id', 'items.serialLinks.matchAllocation', 'items.stockDimension:id,canonical_key,location_id,batch_id'])
             ->whereHas('warehouse', fn ($warehouse) => $warehouse->visibleTo($request->user()));
 
         if ($request->filled('purchase_order_id')) {
@@ -205,6 +205,7 @@ class GoodsReceiptController extends Controller
                     $unit = $receiptUnit['unit'];
                     /** @var \\App\\Models\\StockDimension $dimension */
                     $dimension = $unit['dimension'];
+                    app(\App\Services\Inventory\StockOpnameFreezeService::class)->assertDimensionMovable((int) $dimension->id);
                     $quantity = $unit['quantity'];
                     $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)->lockForUpdate()->first();
                     if (!$balance) {
@@ -217,8 +218,6 @@ class GoodsReceiptController extends Controller
                             'on_hand' => '0.000000',
                         ]);
                     }
-                    $balance->increment('on_hand', $quantity);
-
                     if ($unit['serial_id'] !== null) {
                         DB::table('serial_numbers')->where('id', $unit['serial_id'])->update([
                             'current_stock_dimension_id' => $dimension->id,
@@ -228,7 +227,7 @@ class GoodsReceiptController extends Controller
                     }
 
                     $eventId = (string) Str::uuid();
-                    StockLedger::query()->create([
+                    $ledger = StockLedger::query()->create([
                         'event_id' => $eventId,
                         'transaction_uuid' => $eventId,
                         'branch_id' => $order->branch_id,
@@ -250,6 +249,10 @@ class GoodsReceiptController extends Controller
                         'transaction_date' => $data['received_at'],
                         'posted_at' => now(),
                     ]);
+                    app(\App\Services\Inventory\StockConditionBalanceService::class)->increaseOnHand(
+                        (int) $dimension->id, (string) $quantity, 'available', 'goods_receipt',
+                        (int) $receipt->id, (int) $receiptItem->id, (int) $request->user()->id
+                    );
                 }
             }
 

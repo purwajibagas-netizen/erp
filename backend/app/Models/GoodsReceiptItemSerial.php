@@ -21,4 +21,5 @@ class GoodsReceiptItemSerial extends Model
     public function goodsReceiptItem(): BelongsTo { return $this->belongsTo(GoodsReceiptItem::class); }
     public function serial(): BelongsTo { return $this->belongsTo(SerialNumber::class); }
     public function stockDimension(): BelongsTo { return $this->belongsTo(StockDimension::class, 'stock_dimension_id'); }
+    public function matchAllocation(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(ThreeWayMatchAllocationSerial::class, 'goods_receipt_item_serial_id'); }
 }

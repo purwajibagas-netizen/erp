@@ -9,7 +9,6 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
-use App\Models\QuotationComparison;
 use App\Models\Rfq;
 use App\Models\RfqItem;
 use App\Models\RfqSupplier;
@@ -80,7 +79,7 @@ class QuotationComparisonApiTest extends TestCase
                 'rfq_id' => $rfq->id, 'supplier_id' => $supplier->id, 'invitation_status' => 'responded',
             ]);
             $quotation = SupplierQuotation::create([
-                'document_no' => 'SQ-QC-00' . ($index + 1), 'rfq_id' => $rfq->id, 'rfq_supplier_id' => $rfqSupplier->id,
+                'document_no' => 'SQ-QC-00'.($index + 1), 'rfq_id' => $rfq->id, 'rfq_supplier_id' => $rfqSupplier->id,
                 'supplier_id' => $supplier->id, 'currency_id' => $currency->id, 'exchange_rate' => $rate,
                 'quotation_date' => today(), 'status' => 'submitted', 'subtotal' => $lineTotal,
                 'base_subtotal' => '200.0000', 'recorded_by' => $user->id, 'submitted_at' => now(),
@@ -105,7 +104,7 @@ class QuotationComparisonApiTest extends TestCase
             ->assertStatus(409);
 
         $this->withHeader('Idempotency-Key', 'quotation-comparison-award-incomplete')
-            ->postJson('/api/v1/purchasing/quotation-comparisons/' . $comparisonId . '/award', ['awards' => []])
+            ->postJson('/api/v1/purchasing/quotation-comparisons/'.$comparisonId.'/award', ['awards' => []])
             ->assertStatus(422);
 
         $this->assertDatabaseCount('quotation_comparison_offers', 2);
@@ -132,6 +131,13 @@ class QuotationComparisonApiTest extends TestCase
             'rfq_item_id' => $rfqItem->id,
             'awarded_quotation_item_id' => $quoteItems[1]->id,
         ]);
+
+        $product->update(['is_active' => false]);
+        $this->withHeader('Idempotency-Key', 'quotation-comparison-po-inactive-product')
+            ->postJson("/api/v1/purchasing/quotation-comparisons/{$comparisonId}/create-purchase-orders")
+            ->assertStatus(422);
+        $this->assertDatabaseCount('purchase_orders', 0);
+        $product->update(['is_active' => true]);
 
         $generated = $this->withHeader('Idempotency-Key', 'quotation-comparison-po-create-001')
             ->postJson("/api/v1/purchasing/quotation-comparisons/{$comparisonId}/create-purchase-orders")

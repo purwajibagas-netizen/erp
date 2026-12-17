@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use PHPUnit\Framework\Attributes\Group;
+
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
+#[Group('mariadb-concurrency')]
 class MariaDbWarehouseLockConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;

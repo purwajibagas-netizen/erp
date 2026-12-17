@@ -136,7 +136,7 @@ class PurchaseOrderController extends Controller
 
         $order = DB::transaction(function () use ($data, $request, $purchaseOrder): PurchaseOrder {
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($purchaseOrder->id);
-            abort_unless($order->status === 'draft', 409, 'Hanya Purchase Order berstatus draft yang dapat diubah.');
+            abort_unless(in_array($order->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Purchase Order hanya dapat diubah saat draft atau membutuhkan revisi.');
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
             $warehouse = Warehouse::query()->whereKey($data['warehouse_id'])->where('branch_id', $branch->id)->where('is_active', true)->firstOrFail();
             abort_unless($request->user()->canAccessWarehouse((int) $warehouse->id), 403);

@@ -71,6 +71,8 @@ class InventoryReconciliationMultipleTransfersTest extends TestCase
                 'warehouse_id' => $source->id,
                 'product_id' => $product->id,
                 'direction' => 'in',
+                'unit_cost_base' => '1.25000000',
+                'source_reference' => 'TEST-COST-EVIDENCE',
                 'quantity' => '10.000000',
                 'reason' => 'Opening stock for multiple transfer reconciliation',
             ])->assertCreated();

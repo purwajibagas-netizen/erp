@@ -137,6 +137,70 @@ class InventoryController extends Controller
         return $this->success($query->orderBy('dimensions.warehouse_id')->orderBy('dimensions.product_id')->orderBy('dimensions.id')->paginate(50));
     }
 
+
+    public function valuationReconciliation(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.view');
+
+        $layerTotals = DB::table('inventory_cost_layers')
+            ->select('stock_dimension_id')
+            ->selectRaw('SUM(remaining_quantity) AS valued_quantity')
+            ->selectRaw('SUM(remaining_quantity * unit_cost_base) AS remaining_value_base')
+            ->where('status', 'open')
+            ->groupBy('stock_dimension_id');
+
+        $pendingReceiptTotals = DB::table('goods_receipt_items as items')
+            ->join('goods_receipts as receipts', 'receipts.id', '=', 'items.goods_receipt_id')
+            ->select('items.stock_dimension_id')
+            ->selectRaw('SUM(items.qty_received - items.valuation_resolved_qty) AS pending_receipt_quantity')
+            ->where('receipts.status', 'posted')
+            ->whereNotNull('items.stock_dimension_id')
+            ->whereRaw('items.qty_received > items.valuation_resolved_qty')
+            ->groupBy('items.stock_dimension_id');
+
+        $query = DB::table('stock_dimensions as dimensions')
+            ->join('warehouses', 'warehouses.id', '=', 'dimensions.warehouse_id')
+            ->join('products', 'products.id', '=', 'dimensions.product_id')
+            ->leftJoin('stock_balances as balances', 'balances.stock_dimension_id', '=', 'dimensions.id')
+            ->leftJoinSub($layerTotals, 'layers', fn ($join) => $join->on('layers.stock_dimension_id', '=', 'dimensions.id'))
+            ->leftJoinSub($pendingReceiptTotals, 'pending', fn ($join) => $join->on('pending.stock_dimension_id', '=', 'dimensions.id'))
+            ->whereIn('dimensions.warehouse_id', Warehouse::query()->visibleTo($request->user())->select('id'))
+            ->select([
+                'dimensions.id as stock_dimension_id', 'dimensions.branch_id', 'dimensions.warehouse_id',
+                'warehouses.code as warehouse_code', 'warehouses.name as warehouse_name',
+                'dimensions.product_id', 'products.code as product_code', 'products.name as product_name',
+                'products.valuation_method', 'dimensions.variant_id', 'dimensions.location_id',
+                'dimensions.batch_id', 'dimensions.serial_id',
+            ])
+            ->selectRaw('COALESCE(balances.on_hand, 0) AS on_hand_quantity')
+            ->selectRaw('COALESCE(layers.valued_quantity, 0) AS valued_quantity')
+            ->selectRaw('COALESCE(balances.on_hand, 0) - COALESCE(layers.valued_quantity, 0) AS unvalued_or_overvalued_quantity_gap')
+            ->selectRaw('COALESCE(pending.pending_receipt_quantity, 0) AS pending_receipt_quantity')
+            ->selectRaw('COALESCE(layers.remaining_value_base, 0) AS remaining_value_base');
+
+        if ($request->filled('warehouse_id')) $query->where('dimensions.warehouse_id', $request->integer('warehouse_id'));
+        if ($request->filled('product_id')) $query->where('dimensions.product_id', $request->integer('product_id'));
+
+        return $this->success($query->orderBy('dimensions.warehouse_id')->orderBy('dimensions.product_id')->orderBy('dimensions.id')->paginate(50));
+    }
+    public function mwaValuationScopes(Request $request): JsonResponse
+    {
+        Gate::authorize('inventory.stock.view');
+        $query = DB::table('inventory_mwa_balances as balances')
+            ->join('warehouses', 'warehouses.id', '=', 'balances.warehouse_id')
+            ->join('products', 'products.id', '=', 'balances.product_id')
+            ->whereIn('balances.warehouse_id', Warehouse::query()->visibleTo($request->user())->select('id'))
+            ->select([
+                'balances.warehouse_id', 'warehouses.code as warehouse_code', 'warehouses.name as warehouse_name',
+                'balances.product_id', 'products.code as product_code', 'products.name as product_name',
+                'balances.quantity_on_hand', 'balances.inventory_value_base', 'balances.average_unit_cost_base',
+                'balances.updated_at',
+            ]);
+        if ($request->filled('warehouse_id')) $query->where('balances.warehouse_id', $request->integer('warehouse_id'));
+        if ($request->filled('product_id')) $query->where('balances.product_id', $request->integer('product_id'));
+        return $this->success($query->orderBy('balances.warehouse_id')->orderBy('balances.product_id')->paginate(50));
+    }
+
     public function adjust(Request $request): JsonResponse
     {
         Gate::authorize('inventory.stock.manage');
@@ -148,8 +212,9 @@ class InventoryController extends Controller
             'location_id' => ['nullable', 'integer', 'exists:warehouse_locations,id'],
             'direction' => ['required', 'in:in,out'],
             'quantity' => ['required', 'string', 'numeric', 'gt:0', 'decimal:0,6'],
+            'unit_cost_base' => ['required_if:direction,in', 'nullable', 'string', 'numeric', 'min:0', 'decimal:0,8'],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
-            'source_reference' => ['nullable', 'string', 'max:100'],
+            'source_reference' => ['required_if:direction,in', 'nullable', 'string', 'min:3', 'max:100'],
             'occurred_at' => ['sometimes', 'date'],
         ]);
 
@@ -183,6 +248,7 @@ class InventoryController extends Controller
                 locationId: isset($data['location_id']) ? (int) $data['location_id'] : null,
                 batchId: isset($data['batch_id']) ? (int) $data['batch_id'] : null,
             );
+            app(\App\Services\Inventory\StockOpnameFreezeService::class)->assertDimensionMovable((int) $dimension->id);
             $balance = StockBalance::query()->where('stock_dimension_id', $dimension->id)
                 ->lockForUpdate()->first();
 
@@ -198,22 +264,32 @@ class InventoryController extends Controller
             }
 
             $quantity = $data['quantity'];
+            $valuationMethod = $product->valuation_method ?? 'fifo';
+            $valuationService = app(\App\Services\Inventory\FifoCostLayerConsumptionService::class);
+            $mwaService = app(\App\Services\Inventory\MwaValuationService::class);
+            if ($data['direction'] === 'in' && (!isset($data['unit_cost_base']) || !isset($data['source_reference']))) {
+                throw ValidationException::withMessages(['unit_cost_base' => 'Biaya per unit dan referensi dokumen sumber wajib diisi untuk penyesuaian stok masuk.']);
+            }
+            $valuationPlan = $data['direction'] === 'out'
+                ? ($valuationMethod === 'mwa'
+                    ? $mwaService->planOutbound((int) $warehouse->id, (int) $product->id, (string) $quantity)
+                    : $valuationService->planForOutbound((int) $dimension->id, (string) $quantity))
+                : null;
+            $inboundUnitCost = $data['direction'] === 'in' ? (string) $data['unit_cost_base'] : null;
+            $inboundTotalCost = $inboundUnitCost !== null
+                ? bcadd(bcmul((string) $quantity, $inboundUnitCost, 5), '0.00005', 4)
+                : null;
             if ($data['direction'] === 'out') {
-                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand - qty_quarantine - qty_damaged >= reserved_quantity + ?', [$quantity])->decrement('on_hand', $quantity);
-                if ($updated !== 1) {
-                    throw ValidationException::withMessages(['quantity' => 'Stok tersedia tidak mencukupi setelah memperhitungkan reservation aktif.']);
-                }
                 $movementType = 'adjustment_out';
                 $delta = '-'.$quantity;
             } else {
-                $balance->increment('on_hand', $quantity);
                 $movementType = 'adjustment_in';
                 $delta = $quantity;
             }
 
             $eventId = (string) Str::uuid();
             $occurredAt = $data['occurred_at'] ?? now();
-            return StockLedger::query()->create([
+            $movement = StockLedger::query()->create([
                 'event_id' => $eventId,
                 'transaction_uuid' => $eventId,
                 'branch_id' => $warehouse->branch_id,
@@ -225,6 +301,8 @@ class InventoryController extends Controller
                 'quantity_delta' => $delta,
                 'qty_in' => $data['direction'] === 'in' ? $quantity : '0.000000',
                 'qty_out' => $data['direction'] === 'out' ? $quantity : '0.000000',
+                'unit_cost' => $valuationPlan['unit_cost'] ?? $inboundUnitCost,
+                'total_cost' => $valuationPlan['total_cost'] ?? $inboundTotalCost,
                 'source_type' => 'manual_adjustment',
                 'source_reference' => $data['source_reference'] ?? null,
                 'reason' => $data['reason'],
@@ -233,6 +311,38 @@ class InventoryController extends Controller
                 'transaction_date' => $occurredAt,
                 'posted_at' => now(),
             ]);
+            $conditionService = app(\App\Services\Inventory\StockConditionBalanceService::class);
+            if ($data['direction'] === 'in') {
+                $conditionService->increaseOnHand((int) $dimension->id, (string) $quantity, 'available', 'stock_ledger', (int) $movement->id, null, (int) $request->user()->id, ['movement_type' => $movementType]);
+            } else {
+                $conditionService->decreaseOnHand((int) $dimension->id, (string) $quantity, 'available', 'stock_ledger', (int) $movement->id, null, (int) $request->user()->id, ['movement_type' => $movementType], true);
+            }
+            if ($data['direction'] === 'in' && $valuationMethod === 'mwa') {
+                $mwaService->receive((int) $warehouse->id, (int) $product->id, (string) $quantity, (string) $inboundTotalCost, (int) $request->user()->id, 'manual_adjustment', (int) $movement->id, null, ledger: $movement, movementType: 'adjustment_in');
+            } elseif ($data['direction'] === 'in') {
+                $unitCost = $inboundUnitCost;
+                $layer = \App\Models\InventoryCostLayer::query()->create([
+                    'receipt_cost_resolution_id' => null, 'goods_receipt_item_id' => null,
+                    'stock_dimension_id' => $dimension->id, 'product_id' => $product->id,
+                    'branch_id' => $warehouse->branch_id, 'warehouse_id' => $warehouse->id,
+                    'layer_date' => $occurredAt, 'received_quantity' => $quantity,
+                    'remaining_quantity' => $quantity, 'unit_cost_base' => $unitCost,
+                    'original_total_cost_base' => $inboundTotalCost, 'status' => 'open',
+                ]);
+                \App\Models\InventoryCostLayerMovement::query()->create([
+                    'event_id' => (string) Str::uuid(), 'cost_layer_id' => $layer->id,
+                    'stock_ledger_id' => $movement->id, 'movement_type' => 'adjustment_in',
+                    'quantity_in' => $quantity, 'quantity_out' => '0.000000',
+                    'unit_cost_base' => $unitCost, 'total_cost_base' => $inboundTotalCost,
+                    'source_type' => 'manual_adjustment', 'source_id' => $movement->id,
+                    'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
+                ]);
+            } elseif ($valuationPlan !== null && $valuationMethod === 'mwa') {
+                $mwaService->recordOutbound($valuationPlan, $movement, (int) $request->user()->id, 'manual_adjustment', (int) $movement->id, null, 'adjustment_out');
+            } elseif ($valuationPlan !== null) {
+                $valuationService->recordOutboundConsumption($valuationPlan, $movement, (int) $request->user()->id, 'manual_adjustment', (int) $movement->id, null, 'adjustment_out');
+            }
+            return $movement;
         }, 3);
 
         return $this->success(['stock_movement' => $ledger->load(['warehouse:id,code,name', 'product:id,code,name', 'variant:id,sku,variant_name'])], 201);

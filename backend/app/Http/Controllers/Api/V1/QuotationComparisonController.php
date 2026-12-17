@@ -3,23 +3,26 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\OutboxMessage;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\QuotationComparison;
 use App\Models\QuotationComparisonOffer;
 use App\Models\QuotationComparisonPurchaseOrder;
-use App\Models\PurchaseOrder;
+use App\Models\Rfq;
+use App\Models\SupplierQuotation;
+use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\DocumentNumberService;
 use App\Support\DecimalAmount;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Log;
-use App\Models\Rfq;
-use App\Models\SupplierQuotation;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class QuotationComparisonController extends Controller
@@ -77,7 +80,7 @@ class QuotationComparisonController extends Controller
             $rfqItems = $rfq->items()->get();
             abort_if($rfqItems->isEmpty(), 422, 'RFQ tidak memiliki item.');
             $comparison = QuotationComparison::query()->create([
-                'document_no' => 'QC-' . now()->format('Ymd') . '-' . Str::upper(Str::random(8)),
+                'document_no' => 'QC-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
                 'rfq_id' => $rfq->id,
                 'status' => 'draft',
                 'notes' => $data['notes'] ?? null,
@@ -205,6 +208,8 @@ class QuotationComparisonController extends Controller
 
             $purchaseRequest = $rfq->purchaseRequest;
             abort_unless($purchaseRequest && $purchaseRequest->status === 'approved', 409, 'Purchase Request sumber harus berstatus approved.');
+            $branch = Branch::query()->whereKey($rfq->branch_id)->lockForUpdate()->firstOrFail();
+            abort_unless($branch->is_active, 422, 'Cabang RFQ harus aktif untuk membuat Purchase Order.');
             $warehouse = Warehouse::query()->whereKey($purchaseRequest->warehouse_id)
                 ->where('branch_id', $rfq->branch_id)->where('is_active', true)->firstOrFail();
             abort_unless($request->user()->canAccessWarehouse((int) $warehouse->id), 403);
@@ -221,6 +226,7 @@ class QuotationComparisonController extends Controller
                 abort_unless($quotation->status === 'submitted' && (int) $quotation->rfq_id === (int) $rfq->id, 409, 'Supplier Quotation terpilih tidak lagi valid.');
                 abort_if($quotation->valid_until && $quotation->valid_until->lt(today()), 422, 'Supplier Quotation terpilih sudah kedaluwarsa.');
                 abort_unless($quotation->currency && $quotation->currency->is_active, 422, 'Mata uang Supplier Quotation tidak aktif.');
+                abort_unless(preg_match('/[1-9]/', (string) $quotation->getRawOriginal('exchange_rate')) === 1, 422, 'Kurs Supplier Quotation harus lebih besar dari nol.');
                 $supplier = $quotation->supplier;
                 abort_unless($supplier && $supplier->is_active, 422, 'Supplier terpilih tidak aktif.');
 
@@ -231,7 +237,20 @@ class QuotationComparisonController extends Controller
                     $quoteItem = $comparisonLine->awardedQuotationItem;
                     abort_unless((int) $quoteItem->supplier_quotation_id === (int) $quotation->id && (int) $quoteItem->rfq_item_id === (int) $rfqItem->id, 422, 'Relasi item quotation tidak konsisten.');
                     $sourceItem = $rfqItem->purchaseRequestItem;
-                    abort_unless($sourceItem && (int) $sourceItem->purchase_request_id === (int) $purchaseRequest->id, 422, 'Item RFQ tidak cocok dengan Purchase Request sumber.');
+                    abort_unless(
+                        $sourceItem
+                        && (int) $sourceItem->purchase_request_id === (int) $purchaseRequest->id
+                        && (int) $sourceItem->product_id === (int) $rfqItem->product_id
+                        && (int) $sourceItem->unit_id === (int) $rfqItem->unit_id
+                        && (string) $sourceItem->getRawOriginal('qty') === (string) $rfqItem->getRawOriginal('qty'),
+                        422,
+                        'Item RFQ tidak konsisten dengan Purchase Request sumber.'
+                    );
+
+                    $product = Product::query()->with('baseUnit:id,unit_type')->lockForUpdate()->findOrFail($rfqItem->product_id);
+                    abort_unless($product->is_active && $product->is_purchasable, 422, 'Produk RFQ harus aktif dan dapat dibeli.');
+                    $unit = Unit::query()->lockForUpdate()->findOrFail($rfqItem->unit_id);
+                    abort_unless($unit->is_active && $product->baseUnit && $unit->unit_type === $product->baseUnit->unit_type, 422, 'Satuan RFQ harus aktif dan sesuai dengan jenis satuan dasar produk.');
 
                     $qty = (string) $rfqItem->getRawOriginal('qty');
                     $unitPrice = (string) $quoteItem->getRawOriginal('unit_price');
@@ -254,11 +273,11 @@ class QuotationComparisonController extends Controller
                     ? $purchaseRequest->required_date : $orderDate;
                 try {
                     $documentNo = app(DocumentNumberService::class)->next('purchase_order', (int) $rfq->branch_id, Carbon::parse($orderDate));
-                } catch (\RuntimeException | \InvalidArgumentException $exception) {
+                } catch (\RuntimeException|\InvalidArgumentException $exception) {
                     Log::warning('Purchase order numbering fallback while converting quotation award.', [
                         'quotation_comparison_id' => $document->id, 'supplier_id' => $supplierId, 'reason' => $exception->getMessage(),
                     ]);
-                    $documentNo = 'PO-DRAFT-' . Str::uuid();
+                    $documentNo = 'PO-DRAFT-'.Str::uuid();
                 }
 
                 $purchaseOrder = PurchaseOrder::query()->create([

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('quotation_comparison_purchase_orders', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('quotation_comparison_id')->constrained('quotation_comparisons', null, 'qcp_quotation_fk')->restrictOnDelete();
+            $table->foreignId('quotation_comparison_id')->constrained('quotation_comparisons', null, 'qc_po_comparison_fk')->restrictOnDelete();
             $table->foreignId('supplier_id')->constrained('suppliers')->restrictOnDelete();
             $table->foreignId('purchase_order_id')->unique()->constrained('purchase_orders')->restrictOnDelete();
             $table->timestamps();

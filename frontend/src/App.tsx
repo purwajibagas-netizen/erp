@@ -1,24 +1,32 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import './App.css'
 import { api, API_BASE_URL } from './lib/api/client'
-import { NotificationCenter } from './features/notifications'
-import { ApprovalWorkspace } from './features/approval'
-import { OrganizationWorkspace } from './features/organization'
-import { MasterDataWorkspace } from './features/master-data'
-import { CommercialMasterDataWorkspace } from './features/commercial-master-data'
-import { IdentityWorkspace } from './features/identity'
-import { SalesWorkspace } from './features/sales'
-import { PurchasingWorkspace } from './features/purchasing'
-import { PurchaseRequestWorkspace } from './features/purchasing/components/PurchaseRequestWorkspace'
-import { RfqWorkspace } from './features/purchasing/components/RfqWorkspace'
-import { SupplierQuotationWorkspace } from './features/purchasing/components/SupplierQuotationWorkspace'
-import { QuotationComparisonWorkspace } from './features/purchasing/components/QuotationComparisonWorkspace'
-import { PurchaseInvoiceWorkspace } from './features/purchasing/components/PurchaseInvoiceWorkspace'
-import { InventoryWorkspace } from './features/inventory/InventoryWorkspace'
-import { ChartOfAccountsPage, JournalEntryPage, AccountPostingMappingPage } from './features/accounting'
+const NotificationCenter = lazy(() => import('./features/notifications').then(module => ({ default: module.NotificationCenter })))
+const ApprovalWorkspace = lazy(() => import('./features/approval').then(module => ({ default: module.ApprovalWorkspace })))
+const OrganizationWorkspace = lazy(() => import('./features/organization').then(module => ({ default: module.OrganizationWorkspace })))
+const MasterDataWorkspace = lazy(() => import('./features/master-data').then(module => ({ default: module.MasterDataWorkspace })))
+const CommercialMasterDataWorkspace = lazy(() => import('./features/commercial-master-data').then(module => ({ default: module.CommercialMasterDataWorkspace })))
+const IdentityWorkspace = lazy(() => import('./features/identity').then(module => ({ default: module.IdentityWorkspace })))
+const SalesWorkspace = lazy(() => import('./features/sales').then(module => ({ default: module.SalesWorkspace })))
+const PurchasingWorkspace = lazy(() => import('./features/purchasing').then(module => ({ default: module.PurchasingWorkspace })))
+const PurchaseRequestWorkspace = lazy(() => import('./features/purchasing/components/PurchaseRequestWorkspace').then(module => ({ default: module.PurchaseRequestWorkspace })))
+const RfqWorkspace = lazy(() => import('./features/purchasing/components/RfqWorkspace').then(module => ({ default: module.RfqWorkspace })))
+const SupplierQuotationWorkspace = lazy(() => import('./features/purchasing/components/SupplierQuotationWorkspace').then(module => ({ default: module.SupplierQuotationWorkspace })))
+const QuotationComparisonWorkspace = lazy(() => import('./features/purchasing/components/QuotationComparisonWorkspace').then(module => ({ default: module.QuotationComparisonWorkspace })))
+const PurchaseInvoiceWorkspace = lazy(() => import('./features/purchasing/components/PurchaseInvoiceWorkspace').then(module => ({ default: module.PurchaseInvoiceWorkspace })))
+const PurchaseReturnWorkspace = lazy(() => import('./features/purchasing/components/PurchaseReturnWorkspace').then(module => ({ default: module.PurchaseReturnWorkspace })))
+const SupplierCreditNoteWorkspace = lazy(() => import('./features/purchasing/components/SupplierCreditNoteWorkspace').then(module => ({ default: module.SupplierCreditNoteWorkspace })))
+const SupplierCreditSettlementWorkspace = lazy(() => import('./features/purchasing/components/SupplierCreditSettlementWorkspace').then(module => ({ default: module.SupplierCreditSettlementWorkspace })))
+const InventoryWorkspace = lazy(() => import('./features/inventory/InventoryWorkspace').then(module => ({ default: module.InventoryWorkspace })))
+const ChartOfAccountsPage = lazy(() => import('./features/accounting').then(module => ({ default: module.ChartOfAccountsPage })))
+const JournalEntryPage = lazy(() => import('./features/accounting').then(module => ({ default: module.JournalEntryPage })))
+const AccountPostingMappingPage = lazy(() => import('./features/accounting').then(module => ({ default: module.AccountPostingMappingPage })))
+const ApSubledgerPage = lazy(() => import('./features/accounting').then(module => ({ default: module.ApSubledgerPage })))
+const BankReconciliationPage = lazy(() => import('./features/accounting/components/BankReconciliationPage'))
 import { erpMenu, type MenuItem } from './menu/menu'
 import { MenuPage } from './pages/MenuPage'
+import StockValuationPage from './modules/inventory/pages/Stock-ValuationPage'
 
 type ApiUser = {
   id: number; name: string; email: string; roles: string[]; permissions: string[]
@@ -134,21 +142,29 @@ function App() {
       if (path === '/purchasing/supplier-quotations') return <MenuPage item={activeItem} parent={parentLabel} implemented><SupplierQuotationWorkspace user={user}/></MenuPage>
     if (path === '/purchasing/quotation-comparison') return <MenuPage item={activeItem} parent={parentLabel} implemented><QuotationComparisonWorkspace user={user}/></MenuPage>
     if (path === '/purchasing/invoices') return <MenuPage item={activeItem} parent={parentLabel} implemented><PurchaseInvoiceWorkspace user={user}/></MenuPage>
+    if (path === '/purchasing/returns') return <MenuPage item={activeItem} parent={parentLabel} implemented><PurchaseReturnWorkspace user={user}/></MenuPage>
+    if (path === '/purchasing/credit-notes') return <MenuPage item={activeItem} parent={parentLabel} implemented><SupplierCreditNoteWorkspace user={user}/></MenuPage>
     if (path === '/purchasing/orders' || path === '/purchasing/goods-receipts') return <MenuPage item={activeItem} parent={parentLabel} implemented><PurchasingWorkspace user={user}/></MenuPage>
+    if (path === '/inventory/stock-valuation') return <MenuPage item={activeItem} parent={parentLabel} implemented><StockValuationPage user={user}/></MenuPage>
     if (path.startsWith('/inventory/') || path === '/warehouse/locations') return <MenuPage item={activeItem} parent={parentLabel} implemented><InventoryWorkspace key={path} user={user} activeRoute={path}/></MenuPage>
     if (path === '/settings/company-profile' || path === '/settings/branches' || path === '/settings/currencies' || path === '/warehouse/list') return <MenuPage item={activeItem} parent={parentLabel} implemented><OrganizationWorkspace key={path} page={path === '/settings/company-profile' ? 'Organisasi' : 'Pengaturan'} initialTab={({'/settings/company-profile':'profile','/settings/branches':'branches','/settings/currencies':'currencies','/warehouse/list':'warehouses'} as Record<string,string>)[path] ?? 'branches'} showTabs={false} user={user}/></MenuPage>
     if (path === '/settings/users' || path === '/settings/roles' || path === '/settings/permissions') return <MenuPage item={activeItem} parent={parentLabel} implemented><IdentityWorkspace key={path} user={user} showTabs={false} initialTab={path === '/settings/roles' || path === '/settings/permissions' ? 'roles' : 'users'}/></MenuPage>
     if (path === '/settings/approval-workflow') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApprovalWorkspace user={user} initialTab='definitions' showTabs={false}/></MenuPage>
     if (path === '/accounting/chart-of-accounts') return <MenuPage item={activeItem} parent={parentLabel} implemented><ChartOfAccountsPage key={path} user={user}/></MenuPage>
     if (path === '/accounting/journal-entries') return <MenuPage item={activeItem} parent={parentLabel} implemented><JournalEntryPage key={path} user={user}/></MenuPage>;
+    if (path === '/accounting/ap') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApSubledgerPage key={path} user={user}/></MenuPage>;
+    if (path === '/purchasing/supplier-payments') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApSubledgerPage key={path} user={user} initialTab='payments'/></MenuPage>;
+    if (path === '/purchasing/payment-allocations') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApSubledgerPage key={path} user={user} initialTab='open'/></MenuPage>;
+    if (path === '/purchasing/supplier-outstanding') return <MenuPage item={activeItem} parent={parentLabel} implemented><ApSubledgerPage key={path} user={user} initialTab='open'/><SupplierCreditSettlementWorkspace user={user}/></MenuPage>;
+    if (path === '/accounting/bank-reconciliation') return <MenuPage item={activeItem} parent={parentLabel} implemented><BankReconciliationPage key={path} user={user}/></MenuPage>;
     if (path === '/accounting/account-posting-mappings') return <MenuPage item={activeItem} parent={parentLabel} implemented><AccountPostingMappingPage key={path} user={user}/></MenuPage>;
     return <MenuPage item={activeItem} parent={parentLabel}/>
   }
 
   return <div className="app-shell"><aside className="sidebar"><Brand/><div className="workspace-label">WORKSPACE</div><nav className="erp-navigation" aria-label="Navigasi utama">{renderMenu(erpMenu)}</nav><div className="sidebar-footer"><span className="status-dot"/>Sesi terautentikasi<span className="version">v1</span></div></aside>
-    <main className="main-panel"><header className="topbar"><div className="breadcrumb"><button type="button" className="breadcrumb-home" onClick={()=>navigate('/dashboard')}>Workspace</button><span className="crumb-separator">/</span><span>{parentLabel}</span><span className="crumb-separator">/</span><strong>{activeItem.label}</strong></div><div className="user-context"><NotificationCenter canView={user.is_super_admin||user.permissions.includes('notifications.view')}/><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
+    <main className="main-panel"><header className="topbar"><div className="breadcrumb"><button type="button" className="breadcrumb-home" onClick={()=>navigate('/dashboard')}>Workspace</button><span className="crumb-separator">/</span><span>{parentLabel}</span><span className="crumb-separator">/</span><strong>{activeItem.label}</strong></div><div className="user-context"><Suspense fallback={<span role="status">Memuat notifikasi...</span>}><NotificationCenter canView={user.is_super_admin||user.permissions.includes('notifications.view')}/></Suspense><div className="user-details"><strong>{user.name}</strong><span>{user.email}</span></div><button className="logout-button" onClick={()=>void logout()} disabled={loggingOut}>{loggingOut?'Keluar...':'Keluar'}</button></div></header>
     <div className="page-content">{path === '/dashboard' && <div className="page-heading"><div><div className="eyebrow">BERANDA</div><h1>Dashboard</h1><p>Ringkasan dan akses cepat workspace ERP Single Company.</p></div><span className="environment-badge">Lingkungan pengembangan</span></div>}
-      {renderPage()}
+      <Suspense fallback={<div className="auth-loading" role="status">Memuat modul...</div>}>{renderPage()}</Suspense>
       <footer className="page-footer"><span>ERP Single Company</span><span>Platform internal · {CURRENT_YEAR}</span></footer>
     </div></main></div>
 }

@@ -5,19 +5,20 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceiptItem;
 use App\Models\MatchDispute;
+use App\Models\MatchDisputeEvent;
+use App\Models\InventoryValuationAuditEvent;
 use App\Models\OutboxMessage;
 use App\Models\PurchaseInvoice;
-use App\Models\PurchaseInvoiceItem;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\ThreeWayMatchAllocation;
 use App\Support\DecimalAmount;
+use App\Services\Inventory\ReceiptCostResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class PurchaseInvoiceController extends Controller
 {
@@ -31,6 +32,7 @@ class PurchaseInvoiceController extends Controller
         if (! $request->user()->isSuperAdmin()) {
             $query->whereIn('branch_id', $request->user()->branchAccess()->select('branches.id'));
         }
+
         return $this->success($query->latest('id')->paginate(50));
     }
 
@@ -38,6 +40,7 @@ class PurchaseInvoiceController extends Controller
     {
         Gate::authorize('purchasing.invoices.view');
         abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessBranch((int) $purchaseInvoice->branch_id), 403);
+
         return $this->success(['purchase_invoice' => $purchaseInvoice->load([
             'branch:id,code,name', 'supplier:id,code,name', 'currency:id,code,name',
             'items.product:id,code,name', 'items.unit:id,code,name',
@@ -45,6 +48,58 @@ class PurchaseInvoiceController extends Controller
             'items.matchAllocations.goodsReceiptItem.goodsReceipt:id,document_no',
             'disputes',
         ])]);
+    }
+
+
+    public function resolveReceiptCosts(Request $request, PurchaseInvoice $purchaseInvoice, ReceiptCostResolver $resolver): JsonResponse
+    {
+        Gate::authorize('purchasing.invoices.manage');
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessBranch((int) $purchaseInvoice->branch_id), 403);
+
+        $result = DB::transaction(function () use ($request, $purchaseInvoice, $resolver): array {
+            $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($purchaseInvoice->id);
+            $result = $resolver->resolvePostedInvoice((int) $invoice->id, (int) $request->user()->id);
+            InventoryValuationAuditEvent::query()->create([
+                'purchase_invoice_id' => $invoice->id,
+                'actor_id' => $request->user()->id,
+                'event_type' => 'receipt_cost_resolution_requested',
+                'resolved_allocations' => $result['resolved_allocations'],
+                'pending_allocations' => $result['pending_allocations'],
+                'occurred_at' => now(),
+            ]);
+            return $result;
+        }, 3);
+
+        return $this->success($result);
+    }
+    public function disputes(Request $request): JsonResponse
+    {
+        Gate::authorize('purchasing.invoices.view');
+
+        $query = MatchDispute::query()->with([
+            'invoice:id,document_no,branch_id,supplier_id,supplier_invoice_no,invoice_date,currency_id,matching_status,status',
+            'invoice.supplier:id,code,name',
+            'invoice.branch:id,code,name',
+            'resolver:id,name',
+            'events.actor:id,name',
+            'allocation.invoiceItem:id,purchase_invoice_id,line_no,product_id,unit_id,qty,unit_price,line_total',
+            'allocation.invoiceItem.product:id,code,name',
+            'allocation.invoiceItem.unit:id,code,name',
+            'allocation.purchaseOrderItem.purchaseOrder:id,document_no,status,order_date',
+            'allocation.purchaseOrderItem.product:id,code,name',
+            'allocation.purchaseOrderItem.unit:id,code,name',
+            'allocation.goodsReceiptItem.goodsReceipt:id,document_no,status,received_at',
+        ])->whereHas('invoice', function ($invoice) use ($request): void {
+            if (! $request->user()->isSuperAdmin()) {
+                $invoice->whereIn('branch_id', $request->user()->branchAccess()->select('branches.id'));
+            }
+        });
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        return $this->success($query->latest('id')->paginate(50));
     }
 
     public function store(Request $request): JsonResponse
@@ -96,7 +151,7 @@ class PurchaseInvoiceController extends Controller
                 $lines[] = ['line_no' => $index + 1, 'product_id' => $product->id, 'unit_id' => $unit->id, 'qty' => $item['qty'], 'unit_price' => $item['unit_price'], 'line_total' => $lineTotal];
             }
 
-            $documentNo = 'PI-' . now()->format('Ymd') . '-' . Str::upper(Str::random(8));
+            $documentNo = 'PI-'.now()->format('Ymd').'-'.Str::upper(Str::random(8));
             $header = PurchaseInvoice::query()->create([
                 'document_no' => $documentNo, 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
                 'supplier_invoice_no' => trim($data['supplier_invoice_no']), 'invoice_date' => $data['invoice_date'],
@@ -113,6 +168,7 @@ class PurchaseInvoiceController extends Controller
                 'payload' => ['purchase_invoice_id' => $header->id, 'branch_id' => $header->branch_id, 'supplier_id' => $header->supplier_id],
                 'occurred_at' => now(), 'available_at' => now(),
             ]);
+
             return $header->load(['branch:id,code,name', 'supplier:id,code,name', 'currency:id,code,name', 'items.product:id,code,name', 'items.unit:id,code,name']);
         }, 3);
 
@@ -128,6 +184,8 @@ class PurchaseInvoiceController extends Controller
             'allocations.*.purchase_order_item_id' => ['required', 'integer', 'exists:purchase_order_items,id'],
             'allocations.*.goods_receipt_item_id' => ['required', 'integer', 'exists:goods_receipt_items,id'],
             'allocations.*.matched_qty' => ['required', 'numeric', 'gt:0', 'decimal:0,6'],
+            'allocations.*.serial_ids' => ['sometimes', 'array', 'min:1', 'max:1000'],
+            'allocations.*.serial_ids.*' => ['required', 'integer', 'distinct', 'exists:serial_numbers,id'],
         ]);
 
         $result = DB::transaction(function () use ($data, $request, $purchaseInvoice): PurchaseInvoice {
@@ -140,6 +198,7 @@ class PurchaseInvoiceController extends Controller
             $allocatedByInvoiceItem = [];
             $allocatedByPoItem = [];
             $allocatedByReceiptItem = [];
+            $serialIdsInRequest = [];
             $pending = [];
             $hasException = false;
 
@@ -158,6 +217,25 @@ class PurchaseInvoiceController extends Controller
                 abort_unless($receipt && $receipt->status === 'posted' && (int) $receipt->purchase_order_id === (int) $order->id, 422, 'Goods Receipt harus posted dan berasal dari PO yang sama.');
                 abort_unless((int) $receiptItem->purchase_order_item_id === (int) $poItem->id, 422, 'Goods Receipt item tidak cocok dengan PO item.');
 
+                $serialIds = array_values(array_unique(array_map('intval', $allocation['serial_ids'] ?? [])));
+                $serialLinkIds = [];
+                $serialTrackedFifo = $receiptItem->product()->exists()
+                    && $receiptItem->product->tracking_type === 'serial'
+                    && $receiptItem->product->valuation_method === 'fifo';
+                if ($serialTrackedFifo) {
+                    $serialRows = DB::table('goods_receipt_item_serials')->where('goods_receipt_item_id', $receiptItem->id)
+                        ->whereIn('serial_id', $serialIds)->orderBy('id')->lockForUpdate()->get();
+                    abort_unless(count($serialIds) > 0 && count($serialIds) === $serialRows->count(), 422, 'Pilih serial yang benar-benar tercatat pada Goods Receipt item.');
+                    abort_unless(DecimalAmount::compareQuantities((string) count($serialIds), (string) $allocation['matched_qty']) === 0, 422, 'Jumlah serial yang dipilih harus sama dengan kuantitas invoice yang dialokasikan.');
+                    $serialLinkIds = $serialRows->pluck('id')->map(fn ($id) => (int) $id)->all();
+                    $alreadyUsed = DB::table('three_way_match_allocation_serials')
+                        ->join('goods_receipt_item_serials', 'goods_receipt_item_serials.id', '=', 'three_way_match_allocation_serials.goods_receipt_item_serial_id')
+                        ->whereIn('goods_receipt_item_serials.serial_id', $serialIds)->lockForUpdate()->exists();
+                    abort_unless(!$alreadyUsed && count(array_intersect($serialIds, $serialIdsInRequest)) === 0, 422, 'Serial sudah dialokasikan ke invoice lain atau duplikat pada matching ini.');
+                    $serialIdsInRequest = array_merge($serialIdsInRequest, $serialIds);
+                } else {
+                    abort_unless($serialIds === [], 422, 'Pemilihan serial hanya berlaku untuk produk FIFO dengan serial tracking.');
+                }
                 $qty = (string) $allocation['matched_qty'];
                 $allocatedByInvoiceItem[$invoiceItem->id] = DecimalAmount::addQuantities($allocatedByInvoiceItem[$invoiceItem->id] ?? '0', $qty);
                 $allocatedByPoItem[$poItem->id] = DecimalAmount::addQuantities($allocatedByPoItem[$poItem->id] ?? '0', $qty);
@@ -167,10 +245,11 @@ class PurchaseInvoiceController extends Controller
                 $poAmount = DecimalAmount::lineTotal($qty, (string) $poItem->unit_price);
                 $varianceAmount = DecimalAmount::compareAmounts($amount, $poAmount) === 0 ? '0.0000' : (DecimalAmount::compareAmounts($amount, $poAmount) > 0
                     ? DecimalAmount::subtractAmounts($amount, $poAmount)
-                    : '-' . DecimalAmount::subtractAmounts($poAmount, $amount));
+                    : '-'.DecimalAmount::subtractAmounts($poAmount, $amount));
                 $pending[] = [
                     'invoice_item' => $invoiceItem, 'po_item' => $poItem, 'receipt_item' => $receiptItem,
                     'qty' => $qty, 'amount' => $amount, 'variance_amount' => $varianceAmount,
+                    'serial_link_ids' => $serialLinkIds,
                     'result_status' => DecimalAmount::compareAmounts($amount, $poAmount) === 0 ? 'matched' : 'exception',
                 ];
                 $hasException = $hasException || DecimalAmount::compareAmounts($amount, $poAmount) !== 0;
@@ -201,12 +280,28 @@ class PurchaseInvoiceController extends Controller
                     'variance_qty' => '0.000000', 'variance_amount' => $row['variance_amount'],
                     'result_status' => $row['result_status'],
                 ]);
+                foreach ($row['serial_link_ids'] as $serialLinkId) {
+                    DB::table('three_way_match_allocation_serials')->insert([
+                        'three_way_match_allocation_id' => $match->id,
+                        'goods_receipt_item_serial_id' => $serialLinkId,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
                 if ($row['result_status'] === 'exception') {
-                    MatchDispute::query()->create([
+                    $dispute = MatchDispute::query()->create([
                         'purchase_invoice_id' => $invoice->id, 'match_allocation_id' => $match->id,
                         'reason_code' => 'UNIT_PRICE_VARIANCE',
                         'variance_detail' => ['invoice_unit_price' => $row['invoice_item']->unit_price, 'po_unit_price' => $row['po_item']->unit_price, 'variance_amount' => $row['variance_amount']],
                         'status' => 'open',
+                    ]);
+                    MatchDisputeEvent::query()->create([
+                        'match_dispute_id' => $dispute->id,
+                        'event_type' => 'DISPUTE_OPENED',
+                        'from_status' => null,
+                        'to_status' => 'open',
+                        'actor_id' => $request->user()->id,
+                        'details' => ['reason_code' => 'UNIT_PRICE_VARIANCE', 'allocation_id' => $match->id],
+                        'occurred_at' => now(),
                     ]);
                 }
             }
@@ -221,6 +316,7 @@ class PurchaseInvoiceController extends Controller
                 'payload' => ['purchase_invoice_id' => $invoice->id, 'matching_status' => $invoice->matching_status],
                 'occurred_at' => now(), 'available_at' => now(),
             ]);
+
             return $invoice->load(['items.product:id,code,name', 'items.unit:id,code,name', 'disputes']);
         }, 3);
 

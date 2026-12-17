@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../lib/api/client'
+import { allCollectionRows } from '../utils/response'
 
 type Row = Record<string, unknown> & { id?: number }
 
@@ -29,17 +30,17 @@ export function PurchaseRequestWorkspace({ user }: { user: { permissions: string
     setLoading(true); setError('')
     try {
       const [requests, branchResult, productResult, unitResult, warehouseResult] = await Promise.all([
-        api('/api/v1/purchasing/purchase-requests'),
-        api('/api/v1/organization/branches'),
-        api('/api/v1/master-data/products'),
-        api('/api/v1/master-data/units'),
-        api('/api/v1/organization/warehouses'),
+        allCollectionRows<Row>(page => api('/api/v1/purchasing/purchase-requests?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/organization/branches?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/master-data/products?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/master-data/units?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/organization/warehouses?page=' + page)),
       ])
-      setRows(Array.isArray(requests.data) ? requests.data as Row[] : [])
-      setBranches((Array.isArray(branchResult.data) ? branchResult.data as Row[] : []).filter(row => row.is_active))
-      setProducts((Array.isArray(productResult.data) ? productResult.data as Row[] : []).filter(row => row.is_active && row.is_purchasable))
-      setUnits((Array.isArray(unitResult.data) ? unitResult.data as Row[] : []).filter(row => row.is_active))
-      setWarehouses((Array.isArray(warehouseResult.data) ? warehouseResult.data as Row[] : []).filter(row => row.is_active))
+      setRows(requests)
+      setBranches(branchResult.filter(row => row.is_active))
+      setProducts(productResult.filter(row => row.is_active && row.is_purchasable))
+      setUnits(unitResult.filter(row => row.is_active))
+      setWarehouses(warehouseResult.filter(row => row.is_active))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat Purchase Request.') }
     finally { setLoading(false) }
   }, [canView])
@@ -135,8 +136,8 @@ export function PurchaseRequestWorkspace({ user }: { user: { permissions: string
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-notice" role="status">{notice}</div>}
     {!canView ? <p className="empty-table">Akun tidak memiliki izin melihat Purchase Request.</p> : <>
-      <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor PR</th><th>Tanggal</th><th>Dibutuhkan</th><th>Cabang</th><th>Pemohon</th><th>Warehouse</th><th>Item</th><th>Estimasi Total (IDR)</th><th>Status</th>{(canManage || canSubmit) && <th>Aksi</th>}</tr></thead><tbody>
-        {rows.map((row, index) => <tr key={String(row.id ?? index)}><td>{String(row.document_no ?? '-')}</td><td>{String(row.request_date ?? '-')}</td><td>{String(row.required_date ?? '-')}</td><td>{String((row.branch as Row | undefined)?.name ?? '-')}</td><td>{String((row.requester as Row | undefined)?.name ?? '-')}</td><td>{String((row.warehouse as Row | undefined)?.name ?? '-')}</td><td>{Array.isArray(row.items) ? row.items.length : 0}</td><td>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 }).format(Number(row.estimated_total ?? 0))}</td><td>{String(row.status ?? '-')}</td>{(canManage || canSubmit) && <td>{row.status === 'draft' ? <>{canManage && <button className="table-action" type="button" onClick={() => startEdit(row)}>Ubah Draft</button>}{canSubmit && <button className="table-action" type="button" disabled={busy} onClick={() => void submitForApproval(row)}>Ajukan Approval</button>}</> : '-'}</td>}</tr>)}
+      <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nomor PR</th><th>Tanggal</th><th>Dibutuhkan</th><th>Cabang</th><th>Pemohon</th><th>Warehouse</th><th>Item</th><th>Estimasi Total (Mata Uang Dasar)</th><th>Status</th>{(canManage || canSubmit) && <th>Aksi</th>}</tr></thead><tbody>
+        {rows.map((row, index) => <tr key={String(row.id ?? index)}><td>{String(row.document_no ?? '-')}</td><td>{String(row.request_date ?? '-')}</td><td>{String(row.required_date ?? '-')}</td><td>{String((row.branch as Row | undefined)?.name ?? '-')}</td><td>{String((row.requester as Row | undefined)?.name ?? '-')}</td><td>{String((row.warehouse as Row | undefined)?.name ?? '-')}</td><td>{Array.isArray(row.items) ? row.items.length : 0}</td><td>{new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(row.estimated_total ?? 0))} {String((row.currency as Row | undefined)?.code ?? '')}</td><td>{String(row.status ?? '-')}</td>{(canManage || canSubmit) && <td>{['draft', 'revision_required', 'approval_invalidated'].includes(String(row.status)) ? <>{canManage && <button className="table-action" type="button" onClick={() => startEdit(row)}>{row.status === 'draft' ? 'Ubah Draft' : 'Perbaiki Dokumen'}</button>}{canSubmit && <button className="table-action" type="button" disabled={busy} onClick={() => void submitForApproval(row)}>{row.status === 'draft' ? 'Ajukan Approval' : 'Ajukan Ulang'}</button>}</> : '-'}</td>}</tr>)}
       </tbody></table>{!loading && rows.length === 0 && <p className="empty-table">Belum ada Purchase Request.</p>}</div>
       {canManage && <form className="order-form" onSubmit={save}>
         <h3>{editingId ? 'Ubah Purchase Request draft' : 'Buat Purchase Request draft'}</h3>

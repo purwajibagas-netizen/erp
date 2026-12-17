@@ -352,4 +352,28 @@ class MasterDataApiTest extends TestCase
     }
 
 
+
+    public function test_product_valuation_method_rejects_mwa_until_runtime_support_is_available(): void
+    {
+        $this->actingAs($this->superAdmin(), 'web');
+        $category = $this->postJson('/api/v1/master-data/categories', ['code' => 'VAL-CAT', 'name' => 'Valuation'])->assertCreated()->json('data.category');
+        $unit = $this->postJson('/api/v1/master-data/units', ['code' => 'VAL-PCS', 'name' => 'Pieces', 'unit_type' => 'quantity'])->assertCreated()->json('data.unit');
+
+        $this->postJson('/api/v1/master-data/products', [
+            'code' => 'VAL-MWA-NEW', 'name' => 'Unsupported MWA Product', 'category_id' => $category['id'],
+            'product_type' => 'stock', 'base_unit_id' => $unit['id'], 'valuation_method' => 'mwa',
+        ])->assertUnprocessable()->assertJsonValidationErrors('valuation_method');
+        $this->assertDatabaseMissing('products', ['code' => 'VAL-MWA-NEW']);
+
+        $product = $this->postJson('/api/v1/master-data/products', [
+            'code' => 'VAL-FIFO', 'name' => 'FIFO Product', 'category_id' => $category['id'],
+            'product_type' => 'stock', 'base_unit_id' => $unit['id'], 'valuation_method' => 'fifo',
+        ])->assertCreated()->json('data.product');
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'valuation_method' => 'fifo']);
+
+        $this->patchJson('/api/v1/master-data/products/'.$product['id'], ['valuation_method' => 'mwa'])
+            ->assertUnprocessable()->assertJsonValidationErrors('valuation_method');
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'valuation_method' => 'fifo']);
+    }
+
 }

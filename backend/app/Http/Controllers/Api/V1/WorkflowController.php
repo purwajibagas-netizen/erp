@@ -7,19 +7,20 @@ use App\Models\ApprovalAction;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
 use App\Models\OutboxMessage;
-use App\Support\DecimalAmount;
-use Illuminate\Support\Str;
-use App\Models\Role;
-use App\Models\SalesOrder;
+use App\Models\PurchaseInvoice;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\SalesOrder;
 use App\Models\User;
 use App\Models\WorkflowDefinition;
 use App\Models\WorkflowStep;
 use App\Models\WorkflowVersion;
+use App\Support\DecimalAmount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class WorkflowController extends Controller
@@ -161,7 +162,7 @@ class WorkflowController extends Controller
         ]);
 
         abort_unless($request->user()->canAccessBranch((int) $data['branch_id']), 403);
-        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'purchase_request'], true) && empty($data['document_hash'])) {
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'purchase_request', 'purchase_invoice'], true) && empty($data['document_hash'])) {
             throw ValidationException::withMessages(['document_hash' => 'document_hash wajib untuk dokumen yang belum memiliki source adapter.']);
         }
 
@@ -214,6 +215,7 @@ class WorkflowController extends Controller
                     if ($step->is_required) {
                         throw ValidationException::withMessages(['workflow' => "Approver untuk step {$step->step_no} tidak ditemukan dalam scope cabang."]);
                     }
+
                     continue;
                 }
 
@@ -298,12 +300,21 @@ class WorkflowController extends Controller
         abort_unless((int) $approvalRequest->submitted_by === (int) $request->user()->id, 403);
         abort_unless($approvalRequest->status === 'revision_required', 409, 'Hanya dokumen yang meminta revisi dapat diajukan ulang.');
 
+        $source = match ($approvalRequest->document_type) {
+            'sales_order' => SalesOrder::query()->findOrFail((int) $approvalRequest->document_id),
+            'purchase_order' => PurchaseOrder::query()->findOrFail((int) $approvalRequest->document_id),
+            'purchase_request' => PurchaseRequest::query()->findOrFail((int) $approvalRequest->document_id),
+            'purchase_invoice' => PurchaseInvoice::query()->findOrFail((int) $approvalRequest->document_id),
+            default => null,
+        };
         $request->merge([
             'document_type' => $approvalRequest->document_type,
             'document_id' => $approvalRequest->document_id,
-            'branch_id' => $approvalRequest->branch_id,
-            'amount' => $approvalRequest->amount,
-            'currency_id' => $approvalRequest->currency_id,
+            'branch_id' => $source?->branch_id ?? $approvalRequest->branch_id,
+            'amount' => $source
+                ? ($source instanceof PurchaseRequest ? $source->estimated_total : $source->grand_total)
+                : $approvalRequest->amount,
+            'currency_id' => $source?->currency_id ?? $approvalRequest->currency_id,
         ]);
 
         return $this->submit($request);
@@ -362,6 +373,7 @@ class WorkflowController extends Controller
                     'occurred_at' => now(),
                     'available_at' => now(),
                 ]);
+
                 return null;
             }
 
@@ -405,6 +417,7 @@ class WorkflowController extends Controller
                 $nextStatus = $decision === 'reject' ? 'rejected' : 'revision_required';
                 $approval->update(['status' => $nextStatus, 'completed_at' => now()]);
                 $this->syncOrderSourceStatus($source, $nextStatus);
+
                 return $approval->fresh(['steps.approver', 'actions']);
             }
 
@@ -427,12 +440,14 @@ class WorkflowController extends Controller
             if ($approval->status === 'approved') {
                 $this->syncOrderSourceStatus($source, 'approved');
             }
+
             return $approval->load(['steps.approver', 'actions']);
         }, 3);
 
         if ($updated === null) {
             return response()->json(['success' => false, 'message' => 'Dokumen berubah setelah diajukan; approval request telah diinvalidasi.'], 409);
         }
+
         return $this->success(['approval_request' => $updated]);
     }
 
@@ -441,6 +456,7 @@ class WorkflowController extends Controller
         $nextStepNo = $approval->steps()->where('step_no', '>', $currentStepNo)->min('step_no');
         if ($nextStepNo === null) {
             $approval->update(['status' => 'approved', 'completed_at' => now()]);
+
             return;
         }
 
@@ -453,9 +469,9 @@ class WorkflowController extends Controller
         }
     }
 
-    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|PurchaseRequest|null
+    private function lockAndValidateOrderSource(array $data): SalesOrder|PurchaseOrder|PurchaseRequest|PurchaseInvoice|null
     {
-        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'purchase_request'], true)) {
+        if (! in_array($data['document_type'], ['sales_order', 'purchase_order', 'purchase_request', 'purchase_invoice'], true)) {
             return null;
         }
 
@@ -463,36 +479,108 @@ class WorkflowController extends Controller
         $source = match ($data['document_type']) {
             'sales_order' => SalesOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
             'purchase_order' => PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
+            'purchase_invoice' => PurchaseInvoice::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
             default => PurchaseRequest::query()->lockForUpdate()->findOrFail((int) $data['document_id']),
         };
 
         abort_unless(in_array($source->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Status dokumen tidak mengizinkan pengajuan approval.');
+        if ($source instanceof PurchaseInvoice) {
+            abort_unless($source->matching_status === 'matched', 409, 'Purchase Invoice harus lolos Three-Way Matching sebelum diajukan untuk approval AP.');
+        }
         $source->setRelation('items', $source->items()->lockForUpdate()->get());
+        if ($source instanceof PurchaseInvoice) {
+            $this->lockPurchaseInvoiceMatchingAllocations($source);
+        }
+
         return $source;
     }
 
-    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|PurchaseRequest|null
+    private function lockOrderSourceForApproval(ApprovalRequest $approval): SalesOrder|PurchaseOrder|PurchaseRequest|PurchaseInvoice|null
     {
         if ($approval->document_type === 'sales_order') {
             $source = SalesOrder::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
             $source->setRelation('items', $source->items()->lockForUpdate()->get());
+
             return $source;
         }
         if ($approval->document_type === 'purchase_order') {
             $source = PurchaseOrder::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
             $source->setRelation('items', $source->items()->lockForUpdate()->get());
+
             return $source;
         }
         if ($approval->document_type === 'purchase_request') {
             $source = PurchaseRequest::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
             $source->setRelation('items', $source->items()->lockForUpdate()->get());
+
             return $source;
         }
+        if ($approval->document_type === 'purchase_invoice') {
+            $source = PurchaseInvoice::query()->lockForUpdate()->findOrFail((int) $approval->document_id);
+            $source->setRelation('items', $source->items()->lockForUpdate()->get());
+            $this->lockPurchaseInvoiceMatchingAllocations($source);
+
+            return $source;
+        }
+
         return null;
     }
 
-    private function orderSourceHash(SalesOrder|PurchaseOrder|PurchaseRequest $order): string
+    private function lockPurchaseInvoiceMatchingAllocations(PurchaseInvoice $invoice): void
     {
+        DB::table('three_way_match_allocations')
+            ->whereIn('purchase_invoice_item_id', $invoice->items->pluck('id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id']);
+    }
+
+    private function orderSourceHash(SalesOrder|PurchaseOrder|PurchaseRequest|PurchaseInvoice $order): string
+    {
+        if ($order instanceof PurchaseInvoice) {
+            $snapshot = [
+                'document_type' => 'purchase_invoice',
+                'id' => (int) $order->id,
+                'document_no' => $order->document_no,
+                'branch_id' => (int) $order->branch_id,
+                'supplier_id' => (int) $order->supplier_id,
+                'supplier_invoice_no' => $order->supplier_invoice_no,
+                'invoice_date' => $order->invoice_date?->format('Y-m-d'),
+                'due_date' => $order->due_date?->format('Y-m-d'),
+                'currency_id' => (int) $order->currency_id,
+                'exchange_rate' => (string) $order->getRawOriginal('exchange_rate'),
+                'matching_status' => $order->matching_status,
+                'subtotal' => (string) $order->getRawOriginal('subtotal'),
+                'tax_total' => (string) $order->getRawOriginal('tax_total'),
+                'grand_total' => (string) $order->getRawOriginal('grand_total'),
+                'items' => $order->items->map(fn ($item): array => [
+                    'line_no' => (int) $item->line_no,
+                    'product_id' => (int) $item->product_id,
+                    'unit_id' => (int) $item->unit_id,
+                    'tax_code_id' => $item->tax_code_id === null ? null : (int) $item->tax_code_id,
+                    'qty' => (string) $item->getRawOriginal('qty'),
+                    'unit_price' => (string) $item->getRawOriginal('unit_price'),
+                    'line_total' => (string) $item->getRawOriginal('line_total'),
+                ])->values()->all(),
+                'matching_allocations' => DB::table('three_way_match_allocations')
+                    ->whereIn('purchase_invoice_item_id', $order->items->pluck('id'))
+                    ->orderBy('id')
+                    ->get(['id', 'purchase_invoice_item_id', 'purchase_order_item_id', 'goods_receipt_item_id', 'matched_qty', 'matched_amount', 'variance_qty', 'variance_amount', 'result_status'])
+                    ->map(fn ($allocation): array => [
+                        'id' => (int) $allocation->id,
+                        'purchase_invoice_item_id' => (int) $allocation->purchase_invoice_item_id,
+                        'purchase_order_item_id' => (int) $allocation->purchase_order_item_id,
+                        'goods_receipt_item_id' => (int) $allocation->goods_receipt_item_id,
+                        'matched_qty' => (string) $allocation->matched_qty,
+                        'matched_amount' => (string) $allocation->matched_amount,
+                        'variance_qty' => (string) $allocation->variance_qty,
+                        'variance_amount' => (string) $allocation->variance_amount,
+                        'result_status' => $allocation->result_status,
+                    ])->all(),
+            ];
+
+            return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
+        }
         if ($order instanceof PurchaseRequest) {
             $snapshot = [
                 'document_type' => 'purchase_request',
@@ -512,6 +600,7 @@ class WorkflowController extends Controller
                     'estimated_price' => (string) $item->getRawOriginal('estimated_price'),
                 ])->values()->all(),
             ];
+
             return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
         }
         $isSales = $order instanceof SalesOrder;
@@ -543,18 +632,19 @@ class WorkflowController extends Controller
         return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
-    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|PurchaseRequest|null $source, string $status): void
+    private function syncOrderSourceStatus(SalesOrder|PurchaseOrder|PurchaseRequest|PurchaseInvoice|null $source, string $status): void
     {
         if (! $source) {
             return;
         }
 
         $source->status = $status;
-        if ($status === 'approved' && ! ($source instanceof PurchaseRequest)) {
+        if ($status === 'approved' && ($source instanceof SalesOrder || $source instanceof PurchaseOrder)) {
             $source->approved_at = now();
         }
         $source->save();
     }
+
     private function storeSteps(WorkflowVersion $version, array $steps): void
     {
         foreach ($steps as $step) {

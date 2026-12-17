@@ -8,4 +8,5 @@ class ThreeWayMatchAllocation extends Model {
     public function invoiceItem(): BelongsTo { return $this->belongsTo(PurchaseInvoiceItem::class,'purchase_invoice_item_id'); }
     public function purchaseOrderItem(): BelongsTo { return $this->belongsTo(PurchaseOrderItem::class); }
     public function goodsReceiptItem(): BelongsTo { return $this->belongsTo(GoodsReceiptItem::class); }
+    public function serialAllocations(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(ThreeWayMatchAllocationSerial::class, 'three_way_match_allocation_id'); }
 }

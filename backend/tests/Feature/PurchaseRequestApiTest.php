@@ -25,8 +25,8 @@ class PurchaseRequestApiTest extends TestCase
     public function test_authorized_user_can_create_purchase_request_draft(): void
     {
         Artisan::call('db:seed', ['--class' => CurrencyBaseSeeder::class]);
-        $idr = Currency::query()->where('code', 'IDR')->firstOrFail();
-        CompanyProfile::create(['legal_name' => 'ERP Test Company', 'base_currency_id' => $idr->id]);
+        $baseCurrency = Currency::create(['code' => 'SGD', 'name' => 'Singapore Dollar', 'decimal_places' => 2]);
+        CompanyProfile::create(['legal_name' => 'ERP Test Company', 'base_currency_id' => $baseCurrency->id]);
 
         $user = User::create([
             'name' => 'Requester',
@@ -82,7 +82,7 @@ class PurchaseRequestApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.purchase_request.status', 'draft')
             ->assertJsonPath('data.purchase_request.items.0.qty', '5.000000')
-            ->assertJsonPath('data.purchase_request.currency.code', 'IDR')
+            ->assertJsonPath('data.purchase_request.currency.code', 'SGD')
             ->assertJsonPath('data.purchase_request.estimated_total', '62500.0000');
 
         $this->assertDatabaseHas('purchase_requests', [

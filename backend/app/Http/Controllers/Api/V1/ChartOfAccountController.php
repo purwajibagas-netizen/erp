@@ -9,10 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ChartOfAccountController extends Controller
 {
     private const ACCOUNT_TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'];
+
     private const NORMAL_BALANCES = ['DEBIT', 'CREDIT'];
 
     public function index(Request $request): JsonResponse
@@ -60,7 +62,7 @@ class ChartOfAccountController extends Controller
 
         return $this->success($chartOfAccount->load([
             'parent:id,account_code,account_name',
-            'children:id,account_code,account_name,parent_id,account_type,normal_balance,is_active',
+            'children:id,account_code,account_name,parent_id,account_type,normal_balance,cash_bank_type,is_active',
         ]));
     }
 
@@ -74,9 +76,14 @@ class ChartOfAccountController extends Controller
             'parent_id' => ['nullable', 'integer', 'exists:chart_of_accounts,id'],
             'account_type' => ['required', Rule::in(self::ACCOUNT_TYPES)],
             'normal_balance' => ['required', Rule::in(self::NORMAL_BALANCES)],
+            'cash_bank_type' => ['nullable', Rule::in(['CASH', 'BANK'])],
             'is_control_account' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        if (($data['cash_bank_type'] ?? null) !== null && (($data['account_type'] ?? null) !== 'ASSET' || ($data['normal_balance'] ?? null) !== 'DEBIT')) {
+            throw ValidationException::withMessages(['cash_bank_type' => 'Klasifikasi kas/bank hanya berlaku untuk akun ASSET dengan saldo normal DEBIT.']);
+        }
 
         $account = DB::transaction(function () use ($data): ChartOfAccount {
             if (($data['parent_id'] ?? null) !== null) {
@@ -99,9 +106,17 @@ class ChartOfAccountController extends Controller
             'parent_id' => ['sometimes', 'nullable', 'integer', 'exists:chart_of_accounts,id'],
             'account_type' => ['sometimes', 'required', Rule::in(self::ACCOUNT_TYPES)],
             'normal_balance' => ['sometimes', 'required', Rule::in(self::NORMAL_BALANCES)],
+            'cash_bank_type' => ['sometimes', 'nullable', Rule::in(['CASH', 'BANK'])],
             'is_control_account' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        $effectiveType = $data['account_type'] ?? $chartOfAccount->account_type;
+        $effectiveBalance = $data['normal_balance'] ?? $chartOfAccount->normal_balance;
+        $effectiveCashBankType = array_key_exists('cash_bank_type', $data) ? $data['cash_bank_type'] : $chartOfAccount->cash_bank_type;
+        if ($effectiveCashBankType !== null && ($effectiveType !== 'ASSET' || $effectiveBalance !== 'DEBIT')) {
+            throw ValidationException::withMessages(['cash_bank_type' => 'Klasifikasi kas/bank hanya berlaku untuk akun ASSET dengan saldo normal DEBIT.']);
+        }
 
         $account = DB::transaction(function () use ($data, $chartOfAccount): ChartOfAccount {
             if (array_key_exists('parent_id', $data)) {

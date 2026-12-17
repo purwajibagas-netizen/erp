@@ -16,6 +16,19 @@ use App\Models\SerialNumber;
 use App\Models\SalesOrderItem;
 use App\Models\StockBalance;
 use App\Models\StockReservation;
+use App\Models\Supplier;
+use App\Models\SupplierGroup;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
+use App\Models\PurchaseInvoice;
+use App\Models\PurchaseInvoiceItem;
+use App\Models\InventoryReceiptCostResolution;
+use App\Models\InventoryCostLayer;
+use App\Models\StockLedger;
+use App\Models\InventoryCostConsumption;
+use App\Models\InventoryCostLayerMovement;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -76,6 +89,76 @@ class DeliveryOrderApiTest extends TestCase
         return compact('branch', 'warehouse', 'currency', 'unit', 'product', 'customer', 'user');
     }
 
+    private function createFifoSerialCostLayer(array $refs, int $dimensionId, string $prefix): InventoryCostLayer
+    {
+        $supplierGroup = SupplierGroup::create(['code' => $prefix.'-GRP', 'name' => $prefix.' Supplier Group']);
+        $supplier = Supplier::create(['code' => $prefix.'-SUP', 'name' => $prefix.' Supplier', 'supplier_group_id' => $supplierGroup->id]);
+        $po = PurchaseOrder::create([
+            'document_no' => $prefix.'-PO', 'branch_id' => $refs['branch']->id, 'supplier_id' => $supplier->id,
+            'order_date' => '2026-12-12', 'expected_date' => '2026-12-20', 'currency_id' => $refs['currency']->id,
+            'exchange_rate' => '1.00000000', 'status' => 'received', 'subtotal' => '10.0000', 'tax_total' => '0.0000',
+            'grand_total' => '10.0000', 'created_by' => $refs['user']->id,
+        ]);
+        $poItem = PurchaseOrderItem::create([
+            'purchase_order_id' => $po->id, 'line_no' => 1, 'product_id' => $refs['product']->id,
+            'qty_ordered' => '1.000000', 'qty_received' => '1.000000', 'qty_invoiced' => '1.000000',
+            'unit_id' => $refs['unit']->id, 'unit_price' => '10.0000', 'discount_rate' => '0.0000', 'line_total' => '10.0000',
+        ]);
+        $gr = GoodsReceipt::create([
+            'document_no' => $prefix.'-GR', 'purchase_order_id' => $po->id, 'branch_id' => $refs['branch']->id,
+            'warehouse_id' => $refs['warehouse']->id, 'received_at' => '2026-12-12', 'status' => 'posted',
+            'created_by' => $refs['user']->id,
+        ]);
+        $grItem = GoodsReceiptItem::create([
+            'goods_receipt_id' => $gr->id, 'purchase_order_item_id' => $poItem->id, 'product_id' => $refs['product']->id,
+            'unit_id' => $refs['unit']->id, 'stock_dimension_id' => $dimensionId, 'qty_received' => '1.000000',
+            'valuation_status' => 'resolved', 'valuation_resolved_qty' => '1.000000',
+        ]);
+        $invoice = PurchaseInvoice::create([
+            'document_no' => $prefix.'-INV', 'branch_id' => $refs['branch']->id, 'supplier_id' => $supplier->id,
+            'supplier_invoice_no' => $prefix.'-SUP-INV', 'invoice_date' => '2026-12-12', 'due_date' => '2027-01-12',
+            'currency_id' => $refs['currency']->id, 'exchange_rate' => '1.00000000', 'status' => 'posted',
+            'matching_status' => 'matched', 'subtotal' => '10.0000', 'tax_total' => '0.0000', 'grand_total' => '10.0000',
+            'posted_at' => now(), 'created_by' => $refs['user']->id,
+        ]);
+        $invoiceItem = PurchaseInvoiceItem::create([
+            'purchase_invoice_id' => $invoice->id, 'line_no' => 1, 'product_id' => $refs['product']->id,
+            'unit_id' => $refs['unit']->id, 'qty' => '1.000000', 'unit_price' => '10.0000', 'line_total' => '10.0000',
+        ]);
+        $resolution = InventoryReceiptCostResolution::create([
+            'goods_receipt_item_id' => $grItem->id, 'purchase_invoice_item_id' => $invoiceItem->id,
+            'currency_id' => $refs['currency']->id, 'exchange_rate_snapshot' => '1.00000000', 'resolved_quantity' => '1.000000',
+            'source_goods_amount' => '10.0000', 'base_goods_amount' => '10.0000', 'base_total_cost' => '10.0000',
+            'allocation_basis' => 'matched_quantity', 'allocation_evidence' => ['test_fixture' => true],
+            'resolver_version' => 1, 'resolved_by' => $refs['user']->id, 'resolved_at' => now(),
+        ]);
+        $receiptLedger = StockLedger::create([
+            'event_id' => (string) Str::uuid(), 'transaction_uuid' => (string) Str::uuid(),
+            'branch_id' => $refs['branch']->id, 'stock_dimension_id' => $dimensionId,
+            'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
+            'movement_type' => 'goods_receipt', 'quantity_delta' => '1.000000', 'qty_in' => '1.000000', 'qty_out' => '0.000000',
+            'source_type' => 'goods_receipt', 'source_id' => $gr->id, 'source_line_id' => $grItem->id,
+            'reason' => 'FIFO serial receipt fixture', 'created_by' => $refs['user']->id,
+            'occurred_at' => now(), 'transaction_date' => now(), 'posted_at' => now(),
+        ]);
+        $layer = InventoryCostLayer::create([
+            'receipt_cost_resolution_id' => $resolution->id, 'goods_receipt_item_id' => $grItem->id,
+            'stock_dimension_id' => $dimensionId, 'product_id' => $refs['product']->id, 'branch_id' => $refs['branch']->id,
+            'warehouse_id' => $refs['warehouse']->id, 'layer_date' => '2026-12-12 10:00:00',
+            'received_quantity' => '1.000000', 'remaining_quantity' => '1.000000',
+            'unit_cost_base' => '10.000000', 'original_total_cost_base' => '10.0000', 'status' => 'open',
+        ]);
+        InventoryCostLayerMovement::create([
+            'event_id' => (string) Str::uuid(), 'cost_layer_id' => $layer->id, 'stock_ledger_id' => $receiptLedger->id,
+            'movement_type' => 'receipt', 'quantity_in' => '1.000000', 'quantity_out' => '0.000000',
+            'unit_cost_base' => '10.000000', 'total_cost_base' => '10.0000',
+            'source_type' => 'purchase_invoice', 'source_id' => $invoice->id, 'source_line_id' => $invoiceItem->id,
+            'created_by' => $refs['user']->id, 'occurred_at' => now(),
+        ]);
+
+        return $layer;
+    }
+
     private function createReservedSalesOrder(array $refs): array
     {
         $created = $this->withHeader('Idempotency-Key', 'do-sales-order-create-001')
@@ -107,6 +190,118 @@ class DeliveryOrderApiTest extends TestCase
     }
 
 
+
+
+    public function test_delivery_order_post_consumes_resolved_fifo_layer_and_writes_ledger_cost_end_to_end(): void
+    {
+        $refs = $this->setupReferences();
+        $this->actingAs($refs['user'], 'web');
+        [$orderId, $lineId, $reservationId] = $this->createReservedSalesOrder($refs);
+        $balance = StockBalance::query()->where('product_id', $refs['product']->id)->firstOrFail();
+        $dimensionId = (int) $balance->stock_dimension_id;
+
+        $supplierGroup = SupplierGroup::create(['code' => 'DO-VAL-GRP', 'name' => 'DO Valuation Supplier']);
+        $supplier = Supplier::create(['code' => 'DO-VAL-SUP', 'name' => 'DO Valuation Supplier', 'supplier_group_id' => $supplierGroup->id]);
+        $po = PurchaseOrder::create([
+            'document_no' => 'DO-VAL-PO', 'branch_id' => $refs['branch']->id, 'supplier_id' => $supplier->id,
+            'order_date' => '2026-12-12', 'expected_date' => '2026-12-20', 'currency_id' => $refs['currency']->id,
+            'exchange_rate' => '1.00000000', 'status' => 'received', 'subtotal' => '50.0000', 'tax_total' => '0.0000',
+            'grand_total' => '50.0000', 'created_by' => $refs['user']->id,
+        ]);
+        $poItem = PurchaseOrderItem::create([
+            'purchase_order_id' => $po->id, 'line_no' => 1, 'product_id' => $refs['product']->id,
+            'qty_ordered' => '5.000000', 'qty_received' => '5.000000', 'qty_invoiced' => '5.000000',
+            'unit_id' => $refs['unit']->id, 'unit_price' => '10.0000', 'discount_rate' => '0.0000', 'line_total' => '50.0000',
+        ]);
+        $gr = GoodsReceipt::create([
+            'document_no' => 'DO-VAL-GR', 'purchase_order_id' => $po->id, 'branch_id' => $refs['branch']->id,
+            'warehouse_id' => $refs['warehouse']->id, 'received_at' => '2026-12-12', 'status' => 'posted', 'created_by' => $refs['user']->id,
+        ]);
+        $grItem = GoodsReceiptItem::create([
+            'goods_receipt_id' => $gr->id, 'purchase_order_item_id' => $poItem->id, 'product_id' => $refs['product']->id,
+            'unit_id' => $refs['unit']->id, 'stock_dimension_id' => $dimensionId, 'qty_received' => '5.000000',
+            'valuation_status' => 'resolved', 'valuation_resolved_qty' => '5.000000',
+        ]);
+        $invoice = PurchaseInvoice::create([
+            'document_no' => 'DO-VAL-INV', 'branch_id' => $refs['branch']->id, 'supplier_id' => $supplier->id,
+            'supplier_invoice_no' => 'DO-VAL-SUP-INV', 'invoice_date' => '2026-12-12', 'due_date' => '2027-01-12',
+            'currency_id' => $refs['currency']->id, 'exchange_rate' => '1.00000000', 'status' => 'posted',
+            'matching_status' => 'matched', 'subtotal' => '50.0000', 'tax_total' => '0.0000', 'grand_total' => '50.0000',
+            'posted_at' => now(), 'created_by' => $refs['user']->id,
+        ]);
+        $invoiceItem = PurchaseInvoiceItem::create([
+            'purchase_invoice_id' => $invoice->id, 'line_no' => 1, 'product_id' => $refs['product']->id,
+            'unit_id' => $refs['unit']->id, 'qty' => '5.000000', 'unit_price' => '10.0000', 'line_total' => '50.0000',
+        ]);
+        $resolution = InventoryReceiptCostResolution::create([
+            'goods_receipt_item_id' => $grItem->id, 'purchase_invoice_item_id' => $invoiceItem->id,
+            'currency_id' => $refs['currency']->id, 'exchange_rate_snapshot' => '1.00000000', 'resolved_quantity' => '5.000000',
+            'source_goods_amount' => '50.0000', 'base_goods_amount' => '50.0000', 'base_total_cost' => '50.0000',
+            'allocation_basis' => 'matched_quantity', 'allocation_evidence' => ['test_fixture' => true],
+            'resolver_version' => 1, 'resolved_by' => $refs['user']->id, 'resolved_at' => now(),
+        ]);
+        $layer = InventoryCostLayer::create([
+            'receipt_cost_resolution_id' => $resolution->id, 'goods_receipt_item_id' => $grItem->id,
+            'stock_dimension_id' => $dimensionId, 'product_id' => $refs['product']->id, 'branch_id' => $refs['branch']->id,
+            'warehouse_id' => $refs['warehouse']->id, 'layer_date' => '2026-12-12 10:00:00',
+            'received_quantity' => '5.000000', 'remaining_quantity' => '5.000000',
+            'unit_cost_base' => '10.000000', 'original_total_cost_base' => '50.0000', 'status' => 'open',
+        ]);
+
+        $delivery = $this->withHeader('Idempotency-Key', 'do-fifo-e2e-create')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId, 'warehouse_id' => $refs['warehouse']->id, 'delivery_date' => '2026-12-12',
+                'items' => [['sales_order_item_id' => $lineId, 'stock_reservation_id' => $reservationId, 'qty' => '5.000000']],
+            ])->assertCreated();
+        $deliveryId = (int) $delivery->json('data.delivery_order.id');
+        $this->withHeader('Idempotency-Key', 'do-fifo-e2e-post')
+            ->postJson("/api/v1/sales/delivery-orders/{$deliveryId}/post")
+            ->assertOk();
+
+        $ledger = StockLedger::query()->where('source_type', 'delivery_order')->where('source_id', $deliveryId)->firstOrFail();
+        $this->assertSame('50.0000', $ledger->total_cost);
+        $this->assertSame('10.000000', $ledger->unit_cost);
+        $this->assertSame('0.000000', $layer->fresh()->remaining_quantity);
+        $this->assertSame('depleted', $layer->fresh()->status);
+        $this->assertDatabaseHas('inventory_cost_consumptions', [
+            'stock_ledger_id' => $ledger->id, 'cost_layer_id' => $layer->id,
+            'consumed_quantity' => '5.000000', 'total_cost_base' => '50.0000',
+        ]);
+        $this->assertDatabaseHas('inventory_cost_layer_movements', [
+            'stock_ledger_id' => $ledger->id, 'cost_layer_id' => $layer->id,
+            'movement_type' => 'delivery_out', 'quantity_out' => '5.000000', 'source_id' => $deliveryId,
+        ]);
+    }
+    public function test_delivery_order_post_consumes_mwa_average_and_updates_warehouse_product_balance(): void
+    {
+        $refs = $this->setupReferences();
+        $refs['product']->update(['valuation_method' => 'mwa']);
+        $this->actingAs($refs['user'], 'web');
+        [$orderId, $lineId, $reservationId] = $this->createReservedSalesOrder($refs);
+
+        $service = app(\App\Services\Inventory\MwaValuationService::class);
+        $service->receive((int) $refs['warehouse']->id, (int) $refs['product']->id, '8.000000', '80.0000', (int) $refs['user']->id, 'test_opening', 101, null);
+
+        $delivery = $this->withHeader('Idempotency-Key', 'do-mwa-e2e-create')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId, 'warehouse_id' => $refs['warehouse']->id, 'delivery_date' => '2026-12-12',
+                'items' => [['sales_order_item_id' => $lineId, 'stock_reservation_id' => $reservationId, 'qty' => '5.000000']],
+            ])->assertCreated();
+        $deliveryId = (int) $delivery->json('data.delivery_order.id');
+        $this->withHeader('Idempotency-Key', 'do-mwa-e2e-post')
+            ->postJson("/api/v1/sales/delivery-orders/{$deliveryId}/post")->assertOk();
+
+        $ledger = StockLedger::query()->where('source_type', 'delivery_order')->where('source_id', $deliveryId)->firstOrFail();
+        $balance = \App\Models\InventoryMwaBalance::query()->where('warehouse_id', $refs['warehouse']->id)->where('product_id', $refs['product']->id)->firstOrFail();
+        $this->assertSame('10.000000', $ledger->unit_cost);
+        $this->assertSame('50.0000', $ledger->total_cost);
+        $this->assertSame('3.000000', $balance->quantity_on_hand);
+        $this->assertSame('30.0000', $balance->inventory_value_base);
+        $this->assertDatabaseHas('inventory_mwa_movements', [
+            'stock_ledger_id' => $ledger->id, 'movement_type' => 'delivery_out',
+            'quantity_out' => '5.000000', 'total_cost_base' => '50.0000',
+        ]);
+    }
 
     public function test_batch_reservation_is_fulfilled_by_delivery_using_the_selected_dimension(): void
     {
@@ -254,6 +449,76 @@ class DeliveryOrderApiTest extends TestCase
             'movement_type' => 'delivery_out',
             'qty_out' => '1.000000',
         ]);
+    }
+
+    public function test_delivery_order_consumes_the_resolved_fifo_layer_for_the_reserved_serial(): void
+    {
+        $refs = $this->setupReferences();
+        $refs['product']->update(['tracking_type' => 'serial', 'valuation_method' => 'fifo']);
+        $this->actingAs($refs['user'], 'web');
+
+        $order = $this->withHeader('Idempotency-Key', 'do-fifo-serial-order')
+            ->postJson('/api/v1/sales/orders', [
+                'branch_id' => $refs['branch']->id,
+                'customer_id' => $refs['customer']->id,
+                'order_date' => '2026-12-12',
+                'currency_id' => $refs['currency']->id,
+                'items' => [[
+                    'product_id' => $refs['product']->id,
+                    'qty_ordered' => '1.000000',
+                    'unit_id' => $refs['unit']->id,
+                    'unit_price' => '100.0000',
+                ]],
+            ])->assertCreated();
+        $orderId = (int) $order->json('data.sales_order.id');
+        $lineId = (int) SalesOrderItem::query()->where('sales_order_id', $orderId)->value('id');
+
+        $serial = SerialNumber::query()->create(['product_id' => $refs['product']->id, 'serial_no' => 'DO-FIFO-SERIAL-001']);
+        $dimension = app(\App\Services\Inventory\StockDimensionService::class)->getOrCreate(
+            $refs['warehouse'], (int) $refs['product']->id, null, (int) $refs['user']->id, serialId: (int) $serial->id,
+        );
+        $serial->update(['current_stock_dimension_id' => $dimension->id]);
+        $balance = StockBalance::query()->create([
+            'stock_dimension_id' => $dimension->id, 'warehouse_id' => $refs['warehouse']->id,
+            'product_id' => $refs['product']->id, 'variant_id' => null, 'variant_key' => 0, 'on_hand' => '1.000000',
+        ]);
+        $layer = $this->createFifoSerialCostLayer($refs, (int) $dimension->id, 'DO-FIFO-SERIAL');
+
+        $reservation = $this->withHeader('Idempotency-Key', 'do-fifo-serial-reserve')
+            ->postJson("/api/v1/sales/orders/{$orderId}/reserve", [
+                'sales_order_item_id' => $lineId, 'warehouse_id' => $refs['warehouse']->id,
+                'quantity' => '1.000000', 'serial_id' => $serial->id,
+            ])->assertCreated();
+        $reservationId = (int) $reservation->json('data.reservation.id');
+
+        $delivery = $this->withHeader('Idempotency-Key', 'do-fifo-serial-create')
+            ->postJson('/api/v1/sales/delivery-orders', [
+                'sales_order_id' => $orderId, 'warehouse_id' => $refs['warehouse']->id, 'delivery_date' => '2026-12-12',
+                'items' => [['sales_order_item_id' => $lineId, 'stock_reservation_id' => $reservationId, 'qty' => '1.000000']],
+            ])->assertCreated();
+        $deliveryId = (int) $delivery->json('data.delivery_order.id');
+
+        $this->withHeader('Idempotency-Key', 'do-fifo-serial-post')
+            ->postJson("/api/v1/sales/delivery-orders/{$deliveryId}/post")
+            ->assertOk();
+
+        $ledger = StockLedger::query()->where('source_type', 'delivery_order')->where('source_id', $deliveryId)->firstOrFail();
+        $this->assertSame('10.0000', $ledger->total_cost);
+        $this->assertSame('10.000000', $ledger->unit_cost);
+        $this->assertSame('0.000000', $layer->fresh()->remaining_quantity);
+        $this->assertSame('depleted', $layer->fresh()->status);
+        $this->assertDatabaseHas('inventory_cost_consumptions', [
+            'stock_ledger_id' => $ledger->id, 'cost_layer_id' => $layer->id,
+            'consumed_quantity' => '1.000000', 'total_cost_base' => '10.0000',
+        ]);
+        $this->assertDatabaseHas('inventory_cost_layer_movements', [
+            'stock_ledger_id' => $ledger->id, 'cost_layer_id' => $layer->id,
+            'movement_type' => 'delivery_out', 'quantity_out' => '1.000000',
+            'total_cost_base' => '10.0000', 'source_id' => $deliveryId,
+        ]);
+        $this->assertDatabaseHas('stock_balances', ['id' => $balance->id, 'on_hand' => '0.000000', 'reserved_quantity' => '0.000000']);
+        $this->assertDatabaseHas('serial_numbers', ['id' => $serial->id, 'current_stock_dimension_id' => null]);
+        $this->assertDatabaseHas('stock_reservations', ['id' => $reservationId, 'qty_fulfilled' => '1.000000', 'status' => 'fulfilled']);
     }
 
     public function test_delivery_order_post_fulfills_reservation_and_reduces_physical_stock_once(): void

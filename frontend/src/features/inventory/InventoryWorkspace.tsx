@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { api } from '../../lib/api/client'
 import './inventory.css'
 import { StockTransferPanel } from './components/StockTransferPanel'
+import { StockOpnamePanel } from './components/StockOpnamePanel'
 
 type Row = Record<string, unknown> & { id: number }
 type PageMeta = { pagination?: { current_page: number; last_page: number; total: number; per_page: number } }
@@ -11,9 +12,10 @@ const number = (value: unknown) => Number(value ?? 0).toLocaleString('id-ID', { 
 
 export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' }: { user: { permissions: string[]; is_super_admin: boolean }; activeRoute?: string }) {
   const routeTitles: Record<string, string> = {
-    '/inventory/dashboard': 'Dashboard Persediaan', '/inventory/stock-overview': 'Saldo Persediaan', '/inventory/stock-ledger': 'Stock Ledger', '/inventory/reconciliation': 'Rekonsiliasi Persediaan', '/inventory/stock-adjustment': 'Penyesuaian Stok', '/inventory/stock-transfer': 'Transfer Stok', '/inventory/stock-reservation': 'Stock Reservation', '/inventory/batch-tracking': 'Batch / Lot Tracking', '/inventory/serial-tracking': 'Serial Number Tracking', '/warehouse/locations': 'Lokasi Gudang',   }
+    '/inventory/dashboard': 'Dashboard Persediaan', '/inventory/stock-overview': 'Saldo Persediaan', '/inventory/stock-ledger': 'Stock Ledger', '/inventory/reconciliation': 'Rekonsiliasi Persediaan', '/inventory/stock-adjustment': 'Penyesuaian Stok', '/inventory/stock-transfer': 'Transfer Stok', '/inventory/stock-opname': 'Stock Opname', '/inventory/stock-reservation': 'Stock Reservation', '/inventory/batch-tracking': 'Batch / Lot Tracking', '/inventory/serial-tracking': 'Serial Number Tracking', '/warehouse/locations': 'Lokasi Gudang',   }
   const activeTitle = routeTitles[activeRoute] ?? 'Modul Persediaan'
   const isDashboard = activeRoute === '/inventory/dashboard', isOverview = activeRoute === '/inventory/stock-overview', isLedger = activeRoute === '/inventory/stock-ledger', isAdjustment = activeRoute === '/inventory/stock-adjustment', isTransfer = activeRoute === '/inventory/stock-transfer', isBatchTracking = activeRoute === '/inventory/batch-tracking', isSerialTracking = activeRoute === '/inventory/serial-tracking', isLocations = activeRoute === '/warehouse/locations', isReservation = activeRoute === '/inventory/stock-reservation', isReconciliation = activeRoute === '/inventory/reconciliation'
+  const isOpname = activeRoute === '/inventory/stock-opname'
   const isSupportedRoute = Object.prototype.hasOwnProperty.call(routeTitles, activeRoute)
   const canView = user.is_super_admin || user.permissions.includes('inventory.stock.view')
   const canManage = user.is_super_admin || user.permissions.includes('inventory.stock.manage')
@@ -37,7 +39,7 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [adjustment, setAdjustment] = useState({ warehouse_id: '', product_id: '', variant_id: '', batch_id: '', location_id: '', direction: 'in', quantity: '', reason: '' })
+  const [adjustment, setAdjustment] = useState({ warehouse_id: '', product_id: '', variant_id: '', batch_id: '', location_id: '', direction: 'in', quantity: '', unit_cost_base: '', source_reference: '', reason: '' })
   const [products, setProducts] = useState<Row[]>([])
   const [variants, setVariants] = useState<Row[]>([])
   const [batches, setBatches] = useState<Row[]>([])
@@ -49,7 +51,7 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
   const [locationForm, setLocationForm] = useState({ warehouse_id: '', code: '', name: '', location_type: 'storage' })
 
   const load = useCallback(async () => {
-    if (!canView) return
+    if (!canView || isOpname) return
     setLoading(true); setError('')
     try {
       const suffix = warehouseId ? '&warehouse_id=' + encodeURIComponent(warehouseId) : ''
@@ -78,7 +80,7 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
       setLocations(rows(locationResult.data))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data persediaan.') }
     finally { setLoading(false) }
-  }, [canView, canViewWarehouses, isReservation, warehouseId, balancePage, ledgerPage, reservationPage, reconciliationPage])
+  }, [canView, canViewWarehouses, isReservation, isOpname, warehouseId, balancePage, ledgerPage, reservationPage, reconciliationPage])
 
   useEffect(() => { void load() }, [load])
 
@@ -108,10 +110,11 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
           ...(adjustment.variant_id ? { variant_id: Number(adjustment.variant_id) } : {}),
           ...(adjustment.batch_id ? { batch_id: Number(adjustment.batch_id) } : {}),
           ...(adjustment.location_id ? { location_id: Number(adjustment.location_id) } : {}),
-          direction: adjustment.direction, quantity: adjustment.quantity, reason: adjustment.reason,
+          direction: adjustment.direction, quantity: adjustment.quantity,
+          ...(adjustment.direction === 'in' ? { unit_cost_base: adjustment.unit_cost_base, source_reference: adjustment.source_reference } : {}), reason: adjustment.reason,
         }),
       })
-      setAdjustment(value => ({ ...value, quantity: '', reason: '' }))
+      setAdjustment(value => ({ ...value, quantity: '', unit_cost_base: '', source_reference: '', reason: '' }))
       setNotice('Penyesuaian stok berhasil dicatat pada Stock Ledger.')
       await load()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan penyesuaian stok.') }
@@ -195,6 +198,8 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
   const inTransitTotal = balances.reduce((sum, row) => sum + Number(row.qty_in_transit ?? 0), 0)
   const quarantineTotal = balances.reduce((sum, row) => sum + Number(row.qty_quarantine ?? 0), 0)
   const damagedTotal = balances.reduce((sum, row) => sum + Number(row.qty_damaged ?? 0), 0)
+
+  if (isOpname) return <StockOpnamePanel user={user} />
 
   return <section className="workspace-card inventory-workspace">
     <div className="workspace-toolbar"><div><h2>{activeTitle}</h2><p>{isDashboard ? "Ringkasan saldo dan kondisi persediaan." : isOverview ? "Saldo persediaan berdasarkan gudang, produk, varian, lokasi, batch, dan serial." : isLedger ? "Riwayat pergerakan persediaan yang tercatat pada ledger." : isAdjustment ? "Catat koreksi kuantitas melalui transaksi adjustment yang dapat diaudit." : isTransfer ? "Kelola perpindahan stok antar gudang." : isBatchTracking ? "Kelola nomor batch dan tanggal produksi atau kedaluwarsa." : isSerialTracking ? "Kelola nomor serial untuk produk yang menggunakan serial tracking." : isLocations ? "Kelola lokasi penyimpanan di dalam gudang." : isReservation ? "Pantau reservation aktif dan lepaskan kuantitas yang belum dipenuhi." : isReconciliation ? "Bandingkan saldo operasional dengan Stock Ledger, reservation aktif, dan transfer in-transit. Laporan bersifat read-only." : "Halaman ini belum memiliki alur operasional yang terverifikasi."}</p></div><button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}>Muat ulang</button></div>
@@ -293,6 +298,8 @@ export function InventoryWorkspace({ user, activeRoute = '/inventory/dashboard' 
         {selectedProduct?.tracking_type === 'batch' && <label>Batch<select value={adjustment.batch_id} onChange={event => setAdjustment(value => ({ ...value, batch_id: event.target.value }))}><option value="">Pilih batch jika diwajibkan konfigurasi</option>{batches.filter(batch => Number(batch.product_id) === Number(adjustment.product_id)).map(batch => <option key={batch.id} value={batch.id}>{String(batch.batch_no)}</option>)}</select></label>}
         <label>Arah<select value={adjustment.direction} onChange={event => setAdjustment(value => ({ ...value, direction: event.target.value }))}><option value="in">Masuk</option><option value="out">Keluar</option></select></label>
         <label>Kuantitas<input required type="number" min="0.000001" step="0.000001" value={adjustment.quantity} onChange={event => setAdjustment(value => ({ ...value, quantity: event.target.value }))}/></label>
+        {adjustment.direction === 'in' && <label>Biaya per unit (mata uang dasar perusahaan)<input required type="number" min="0" step="0.00000001" value={adjustment.unit_cost_base} onChange={event => setAdjustment(value => ({ ...value, unit_cost_base: event.target.value }))}/><small>Wajib diisi berdasarkan dokumen/eviden biaya. Nilai ini membentuk layer FIFO atau penerimaan MWA.</small></label>}
+        {adjustment.direction === 'in' && <label>Referensi dokumen sumber<input required minLength={3} maxLength={100} value={adjustment.source_reference} onChange={event => setAdjustment(value => ({ ...value, source_reference: event.target.value }))} placeholder="Nomor dokumen biaya / berita acara saldo awal"/></label>}
         <label className="inventory-reason">Alasan<input required minLength={3} maxLength={500} value={adjustment.reason} onChange={event => setAdjustment(value => ({ ...value, reason: event.target.value }))}/></label>
         <button className="primary-button" disabled={busy || selectedProduct?.tracking_type === 'serial'}>{busy ? 'Menyimpan...' : 'Catat penyesuaian'}</button>
         {selectedProduct?.tracking_type === 'serial' && <p className="form-error">Penyesuaian serial belum tersedia sampai kebijakan lifecycle serial ditetapkan.</p>}

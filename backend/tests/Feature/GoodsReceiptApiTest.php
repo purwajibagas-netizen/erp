@@ -59,13 +59,17 @@ class GoodsReceiptApiTest extends TestCase
             'unit_id' => $unit->id, 'unit_price' => '10.0000', 'discount_rate' => '0.0000', 'line_total' => '100.0000',
         ]);
 
-        $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'goods-receipt-0001')
+        $receiptResponse = $this->actingAs($user, 'web')->withHeader('Idempotency-Key', 'goods-receipt-0001')
             ->postJson('/api/v1/purchasing/goods-receipts', [
                 'purchase_order_id' => $order->id, 'warehouse_id' => $warehouse->id, 'received_at' => '2026-12-12',
                 'items' => [['purchase_order_item_id' => $line->id, 'qty_received' => '4.000000']],
-            ])->assertCreated()->assertJsonPath('data.goods_receipt.status', 'posted');
+            ]);
+        $receiptResponse->assertCreated()->assertJsonPath('data.goods_receipt.status', 'posted');
+        $receiptId = (int) $receiptResponse->json('data.goods_receipt.id');
 
         $this->assertDatabaseHas('purchase_order_items', ['id' => $line->id, 'qty_received' => '4.000000']);
+        $this->assertDatabaseHas('goods_receipt_items', ['goods_receipt_id' => $receiptId, 'valuation_status' => 'pending', 'valuation_resolved_qty' => '0.000000']);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'valuation_method' => 'fifo']);
         $this->assertDatabaseHas('purchase_orders', ['id' => $order->id, 'status' => 'partially_received']);
         $this->assertDatabaseHas('stock_balances', ['warehouse_id' => $warehouse->id, 'product_id' => $product->id, 'on_hand' => '4.000000']);
         $this->assertDatabaseHas('stock_ledger', ['movement_type' => 'goods_receipt', 'quantity_delta' => '4.000000']);

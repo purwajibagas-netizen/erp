@@ -142,6 +142,7 @@ class StockTransferController extends Controller
                     batchId: $line->batch_id,
                     serialId: $line->serial_id,
                 );
+                app(\App\Services\Inventory\StockOpnameFreezeService::class)->assertDimensionMovable((int) $dimension->id);
                 if ($line->serial_id !== null) {
                     $serial = DB::table('serial_numbers')->where('id', $line->serial_id)->lockForUpdate()->first();
                     if (!$serial || (int) $serial->current_stock_dimension_id !== (int) $dimension->id) {
@@ -152,9 +153,12 @@ class StockTransferController extends Controller
                 if (!$balance || DecimalAmount::compareQuantities($balance->available_quantity, $line->quantity) < 0) {
                     throw ValidationException::withMessages(['items' => 'Available stock tidak mencukupi untuk dispatch seluruh transfer.']);
                 }
-                $updated = StockBalance::query()->whereKey($balance->id)->whereRaw('on_hand - qty_quarantine - qty_damaged >= reserved_quantity + ?', [$line->quantity])->decrement('on_hand', $line->quantity);
-                if ($updated !== 1) throw ValidationException::withMessages(['items' => 'Saldo berubah; transfer dibatalkan. Muat ulang dan coba kembali.']);
-                $balance->refresh();
+                $valuationMethod = DB::table('products')->where('id', $line->product_id)->value('valuation_method') ?? 'fifo';
+                $valuationService = app(\App\Services\Inventory\FifoTransferCostService::class);
+                $mwaService = app(\App\Services\Inventory\MwaValuationService::class);
+                $valuationPlan = $valuationMethod === 'mwa'
+                    ? $mwaService->planOutbound((int) $source->id, (int) $line->product_id, (string) $line->quantity)
+                    : $valuationService->planDispatch((int) $dimension->id, (string) $line->quantity);
                 $balance->increment('qty_in_transit', $line->quantity);
                 if ($line->serial_id !== null) {
                     $serial = DB::table('serial_numbers')->where('id', $line->serial_id)->lockForUpdate()->first();
@@ -174,11 +178,22 @@ class StockTransferController extends Controller
                     'stock_dimension_id' => $dimension->id, 'warehouse_id' => $source->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->variant_id, 'movement_type' => 'transfer_dispatch', 'quantity_delta' => '-'.$line->quantity,
                     'qty_in' => '0.000000', 'qty_out' => $line->quantity,
+                    'unit_cost' => $valuationPlan['unit_cost'] ?? null, 'total_cost' => $valuationPlan['total_cost'] ?? null,
                     'source_type' => 'stock_transfer', 'source_id' => $transfer->id, 'source_line_id' => $line->id, 'source_reference' => $transfer->document_no,
                     'reason' => 'Dispatch transfer ke gudang '.$transfer->destination_warehouse_id,
                     'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
                     'transaction_date' => $occurredAt, 'posted_at' => $occurredAt,
                 ]);
+                app(\App\Services\Inventory\StockConditionBalanceService::class)->decreaseOnHand(
+                    (int) $dimension->id, (string) $line->quantity, 'available',
+                    'stock_transfer', (int) $transfer->id, (int) $line->id, (int) $request->user()->id,
+                    ['leg' => 'dispatch'], true
+                );
+                if ($valuationMethod === 'mwa') {
+                    $mwaService->recordTransferDispatch($valuationPlan, $ledger, (int) $transfer->id, (int) $line->id, (int) $request->user()->id);
+                } elseif ($valuationPlan !== null) {
+                    $valuationService->recordDispatch($valuationPlan, $ledger, (int) $transfer->id, (int) $line->id, (int) $request->user()->id);
+                }
                 DB::table('stock_transfer_legs')->insert([
                     'stock_transfer_id' => $transfer->id, 'transfer_line_id' => $line->id, 'leg_type' => 'DISPATCH',
                     'warehouse_id' => $source->id, 'quantity' => $line->quantity, 'stock_ledger_id' => $ledger->id,
@@ -215,10 +230,17 @@ class StockTransferController extends Controller
                     batchId: $line->batch_id,
                     serialId: $line->serial_id,
                 );
+                app(\App\Services\Inventory\StockOpnameFreezeService::class)->assertDimensionMovable((int) $sourceDimension->id);
                 $transitBalance = StockBalance::query()->where('stock_dimension_id', $sourceDimension->id)->lockForUpdate()->first();
                 if (!$transitBalance || DecimalAmount::compareQuantities((string) $transitBalance->qty_in_transit, (string) $line->quantity) < 0) {
                     throw ValidationException::withMessages(['items' => 'Saldo in-transit tidak mencukupi; receipt dibatalkan.']);
                 }
+                $valuationMethod = DB::table('products')->where('id', $line->product_id)->value('valuation_method') ?? 'fifo';
+                $valuationService = app(\App\Services\Inventory\FifoTransferCostService::class);
+                $mwaService = app(\App\Services\Inventory\MwaValuationService::class);
+                $valuationPlan = $valuationMethod === 'mwa'
+                    ? $mwaService->planTransferReceipt((int) $transfer->id, (int) $line->id, (string) $line->quantity)
+                    : $valuationService->receiptPlan((int) $transfer->id, (int) $line->id, (string) $line->quantity);
                 $transitBalance->decrement('qty_in_transit', $line->quantity);
                 if ($line->serial_id !== null) {
                     $serial = DB::table('serial_numbers')->where('id', $line->serial_id)->lockForUpdate()->first();
@@ -235,13 +257,13 @@ class StockTransferController extends Controller
                     batchId: $line->batch_id,
                     serialId: $line->serial_id,
                 );
+                app(\App\Services\Inventory\StockOpnameFreezeService::class)->assertDimensionMovable((int) $destinationDimension->id);
                 $balance = StockBalance::query()->where('stock_dimension_id', $destinationDimension->id)->lockForUpdate()->first();
                 if (!$balance) $balance = StockBalance::query()->create([
                     'stock_dimension_id' => $destinationDimension->id,
                     'warehouse_id' => $destination->id, 'product_id' => $line->product_id, 'variant_id' => $line->variant_id,
                     'variant_key' => $line->variant_id ?? 0, 'on_hand' => '0.000000',
                 ]);
-                $balance->increment('on_hand', $line->quantity);
                 if ($line->serial_id !== null) {
                     DB::table('serial_numbers')->where('id', $line->serial_id)->update([
                         'current_stock_dimension_id' => $destinationDimension->id,
@@ -256,11 +278,22 @@ class StockTransferController extends Controller
                     'stock_dimension_id' => $destinationDimension->id, 'warehouse_id' => $destination->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->variant_id, 'movement_type' => 'transfer_receipt', 'quantity_delta' => $line->quantity,
                     'qty_in' => $line->quantity, 'qty_out' => '0.000000',
+                    'unit_cost' => $valuationPlan['unit_cost'] ?? null, 'total_cost' => $valuationPlan['total_cost'] ?? null,
                     'source_type' => 'stock_transfer', 'source_id' => $transfer->id, 'source_line_id' => $line->id, 'source_reference' => $transfer->document_no,
                     'reason' => 'Receipt transfer dari gudang '.$transfer->source_warehouse_id,
                     'created_by' => $request->user()->id, 'occurred_at' => $occurredAt,
                     'transaction_date' => $occurredAt, 'posted_at' => $occurredAt,
                 ]);
+                app(\App\Services\Inventory\StockConditionBalanceService::class)->increaseOnHand(
+                    (int) $destinationDimension->id, (string) $line->quantity, 'available',
+                    'stock_transfer', (int) $transfer->id, (int) $line->id, (int) $request->user()->id,
+                    ['leg' => 'receipt']
+                );
+                if ($valuationMethod === 'mwa') {
+                    $mwaService->recordTransferReceipt($valuationPlan, $ledger, (int) $destination->id, (int) $line->product_id, (int) $request->user()->id, (int) $transfer->id, (int) $line->id);
+                } elseif ($valuationPlan !== null) {
+                    $valuationService->recordReceipt($valuationPlan, $ledger, (int) $destinationDimension->id, (int) $destination->branch_id, (int) $destination->id, (int) $transfer->id, (int) $line->id, (int) $request->user()->id);
+                }
                 DB::table('stock_transfer_legs')->insert([
                     'stock_transfer_id' => $transfer->id, 'transfer_line_id' => $line->id, 'leg_type' => 'RECEIPT',
                     'warehouse_id' => $destination->id, 'quantity' => $line->quantity, 'stock_ledger_id' => $ledger->id,

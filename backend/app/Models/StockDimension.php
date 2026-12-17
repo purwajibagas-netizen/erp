@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StockDimension extends Model
 {
@@ -34,4 +35,7 @@ class StockDimension extends Model
     public function batch(): BelongsTo { return $this->belongsTo(Batch::class); }
     public function serial(): BelongsTo { return $this->belongsTo(SerialNumber::class, 'serial_id'); }
     public function balance(): HasOne { return $this->hasOne(StockBalance::class); }
+    public function conditionBalances(): HasMany { return $this->hasMany(StockConditionBalance::class, 'stock_dimension_id'); }
+    public function conditionMovements(): HasMany { return $this->hasMany(StockConditionMovement::class, 'stock_dimension_id'); }
+    public function opnameItems(): HasMany { return $this->hasMany(StockOpnameItem::class, 'stock_dimension_id'); }
 }

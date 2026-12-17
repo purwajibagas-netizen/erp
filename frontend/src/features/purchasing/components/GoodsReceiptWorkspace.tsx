@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../../../lib/api/client'
+import { allCollectionRows } from '../utils/response'
 
 type Row = Record<string, unknown> & { id?: number }
 type ReceiptLine = {
@@ -37,13 +38,13 @@ export function GoodsReceiptWorkspace({ canManage }: { canManage: boolean }) {
     setError('')
     try {
       const [orderResponse, warehouseResponse, receiptResponse] = await Promise.all([
-        api('/api/v1/purchasing/orders'),
-        api('/api/v1/organization/warehouses'),
-        api('/api/v1/purchasing/goods-receipts'),
+        allCollectionRows<Row>(page => api('/api/v1/purchasing/orders?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/organization/warehouses?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/purchasing/goods-receipts?page=' + page)),
       ])
-      setOrders((Array.isArray(orderResponse.data) ? orderResponse.data as Row[] : []).filter(order => ['approved', 'partially_received'].includes(String(order.status))))
-      setWarehouses((Array.isArray(warehouseResponse.data) ? warehouseResponse.data as Row[] : []).filter(row => row.is_active))
-      setReceipts(Array.isArray(receiptResponse.data) ? receiptResponse.data as Row[] : [])
+      setOrders(orderResponse.filter(order => ['approved', 'partially_received'].includes(String(order.status))))
+      setWarehouses(warehouseResponse.filter(row => row.is_active))
+      setReceipts(receiptResponse)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal memuat data penerimaan.')
     } finally {

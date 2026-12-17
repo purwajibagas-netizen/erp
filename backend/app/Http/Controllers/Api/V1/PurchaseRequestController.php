@@ -66,9 +66,11 @@ class PurchaseRequestController extends Controller
         abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessBranch((int) $data['branch_id']), 403);
 
         $purchaseRequest = DB::transaction(function () use ($data, $request): PurchaseRequest {
-            $baseCurrency = Currency::query()->where('code', 'IDR')->where('is_active', true)->first();
             $profile = CompanyProfile::query()->first();
-            abort_unless($baseCurrency && $profile && (int) $profile->base_currency_id === (int) $baseCurrency->id, 409, 'Base Currency perusahaan harus dikonfigurasi sebagai IDR sebelum membuat atau mengubah Purchase Request.');
+            $baseCurrency = $profile
+                ? Currency::query()->whereKey($profile->base_currency_id)->where('is_active', true)->first()
+                : null;
+            abort_unless($baseCurrency, 409, 'Base Currency perusahaan harus dikonfigurasi dan aktif sebelum membuat atau mengubah Purchase Request.');
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
             abort_if(! $branch->is_active, 422, 'Cabang harus aktif.');
             $warehouse = Warehouse::query()->findOrFail($data['warehouse_id']);
@@ -145,10 +147,12 @@ class PurchaseRequestController extends Controller
 
         $updated = DB::transaction(function () use ($data, $request, $purchaseRequest): PurchaseRequest {
             $document = PurchaseRequest::query()->lockForUpdate()->findOrFail($purchaseRequest->id);
-            abort_unless($document->status === 'draft', 409, 'Hanya Purchase Request berstatus draft yang dapat diubah.');
-            $baseCurrency = Currency::query()->where('code', 'IDR')->where('is_active', true)->first();
+            abort_unless(in_array($document->status, ['draft', 'revision_required', 'approval_invalidated'], true), 409, 'Purchase Request hanya dapat diubah saat draft atau membutuhkan revisi.');
             $profile = CompanyProfile::query()->first();
-            abort_unless($baseCurrency && $profile && (int) $profile->base_currency_id === (int) $baseCurrency->id, 409, 'Base Currency perusahaan harus dikonfigurasi sebagai IDR sebelum membuat atau mengubah Purchase Request.');
+            $baseCurrency = $profile
+                ? Currency::query()->whereKey($profile->base_currency_id)->where('is_active', true)->first()
+                : null;
+            abort_unless($baseCurrency, 409, 'Base Currency perusahaan harus dikonfigurasi dan aktif sebelum membuat atau mengubah Purchase Request.');
             $branch = Branch::query()->lockForUpdate()->findOrFail($data['branch_id']);
             abort_if(! $branch->is_active, 422, 'Cabang harus aktif.');
             $warehouse = Warehouse::query()->findOrFail($data['warehouse_id']);

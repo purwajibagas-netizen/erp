@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../lib/api/client'
+import { allCollectionRows } from '../utils/response'
 
 type Row = Record<string, unknown> & { id?: number }
 
@@ -23,13 +24,13 @@ export function RfqWorkspace({ user }: { user: { permissions: string[]; is_super
     setLoading(true); setError('')
     try {
       const [rfqResult, requestResult, supplierResult] = await Promise.all([
-        api('/api/v1/purchasing/rfqs'),
-        api('/api/v1/purchasing/purchase-requests'),
-        api('/api/v1/master-data/suppliers'),
+        allCollectionRows<Row>(page => api('/api/v1/purchasing/rfqs?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/purchasing/purchase-requests?page=' + page)),
+        allCollectionRows<Row>(page => api('/api/v1/master-data/suppliers?page=' + page)),
       ])
-      setRfqs(Array.isArray(rfqResult.data) ? rfqResult.data as Row[] : [])
-      setRequests((Array.isArray(requestResult.data) ? requestResult.data as Row[] : []).filter(row => row.status === 'approved'))
-      setSuppliers((Array.isArray(supplierResult.data) ? supplierResult.data as Row[] : []).filter(row => row.is_active))
+      setRfqs(rfqResult)
+      setRequests(requestResult.filter(row => row.status === 'approved'))
+      setSuppliers(supplierResult.filter(row => row.is_active))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memuat data RFQ.') }
     finally { setLoading(false) }
   }, [canView])
@@ -81,10 +82,10 @@ export function RfqWorkspace({ user }: { user: { permissions: string[]; is_super
       </tbody></table>{!loading && rfqs.length === 0 && <p className="empty-table">Belum ada RFQ.</p>}</div>
       {canManage && <form className="order-form" onSubmit={create}>
         <h3>Buat RFQ dari Purchase Request</h3>
-        <label>Purchase Request disetujui<select required value={requestId} onChange={event => setRequestId(event.target.value)}><option value="">Pilih Purchase Request</option>{requests.map(row => <option key={String(row.id)} value={String(row.id)}>{String(row.document_no)} ? {String((row.branch as Row | undefined)?.name ?? '')}</option>)}</select></label>
+        <label>Purchase Request disetujui<select required value={requestId} onChange={event => setRequestId(event.target.value)}><option value="">Pilih Purchase Request</option>{requests.map(row => <option key={String(row.id)} value={String(row.id)}>{String(row.document_no)} — {String((row.branch as Row | undefined)?.name ?? '')}</option>)}</select></label>
         <label>Tanggal RFQ<input type="date" required value={rfqDate} onChange={event => setRfqDate(event.target.value)} /></label>
         <label>Batas akhir penawaran<input type="date" min={rfqDate} required value={closingDate} onChange={event => setClosingDate(event.target.value)} /></label>
-        <fieldset className="order-lines"><legend>Supplier yang diundang</legend>{suppliers.map(supplier => <label key={String(supplier.id)} className="checkbox-row"><input type="checkbox" checked={supplierIds.includes(String(supplier.id))} onChange={event => setSupplierIds(current => event.target.checked ? [...current, String(supplier.id)] : current.filter(id => id !== String(supplier.id)))} />{String(supplier.code)} ? {String(supplier.name)}</label>)}{suppliers.length === 0 && <p className="empty-table">Tidak ada supplier aktif atau akses master supplier tidak tersedia.</p>}</fieldset>
+        <fieldset className="order-lines"><legend>Supplier yang diundang</legend>{suppliers.map(supplier => <label key={String(supplier.id)} className="checkbox-row"><input type="checkbox" checked={supplierIds.includes(String(supplier.id))} onChange={event => setSupplierIds(current => event.target.checked ? [...current, String(supplier.id)] : current.filter(id => id !== String(supplier.id)))} />{String(supplier.code)} — {String(supplier.name)}</label>)}{suppliers.length === 0 && <p className="empty-table">Tidak ada supplier aktif atau akses master supplier tidak tersedia.</p>}</fieldset>
         <div className="form-actions"><button className="primary-button" disabled={busy || supplierIds.length === 0}>{busy ? 'Menyimpan...' : 'Buat RFQ Draft'}</button></div>
       </form>}
     </>}

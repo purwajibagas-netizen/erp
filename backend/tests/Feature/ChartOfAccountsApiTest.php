@@ -179,4 +179,21 @@ class ChartOfAccountsApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['account_type', 'normal_balance']);
     }
+
+    public function test_cash_bank_classification_is_limited_to_debit_asset_accounts(): void
+    {
+        $user = $this->actor();
+        $this->actingAs($user, 'web')
+            ->postJson('/api/v1/accounting/chart-of-accounts', [
+                'account_code' => '1110', 'account_name' => 'Kas Kecil',
+                'account_type' => 'ASSET', 'normal_balance' => 'DEBIT', 'cash_bank_type' => 'CASH',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.cash_bank_type', 'CASH');
+
+        $this->postJson('/api/v1/accounting/chart-of-accounts', [
+            'account_code' => '2110', 'account_name' => 'Kas Tidak Valid',
+            'account_type' => 'LIABILITY', 'normal_balance' => 'CREDIT', 'cash_bank_type' => 'BANK',
+        ])->assertStatus(422);
+    }
 }

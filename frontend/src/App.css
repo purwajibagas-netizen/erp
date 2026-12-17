@@ -219,3 +219,28 @@ h1{font-size:27px;line-height:1.2;letter-spacing:-.55px;color:#1e2e40;margin:7px
 .product-create-access-message{padding:18px 20px;border:1px solid #ead9b5;border-radius:8px;background:#fffaf0;color:#76551d;font-size:13px}
 .product-create-access-message strong{display:block;margin-bottom:5px;color:#674916}
 .product-create-access-message p{margin:0;line-height:1.6}
+
+
+/* Purchasing transaction workspaces: consistent controls, hierarchy and responsive behavior. */
+.workspace-card :is(input,select,textarea),.order-form :is(input,select,textarea),.inventory-adjustment :is(input,select,textarea){box-sizing:border-box;max-width:100%;font:400 12px var(--font-sans);color:#26394d;background:#fff;border:1px solid #d7e0e8;border-radius:6px;transition:border-color .15s,box-shadow .15s}
+.workspace-card :is(input,select),.order-form :is(input,select),.inventory-adjustment :is(input,select){min-height:36px;padding:7px 10px}
+.workspace-card textarea,.order-form textarea,.inventory-adjustment textarea{min-height:82px;padding:9px 10px;resize:vertical;line-height:1.5}
+.workspace-card :is(input,select,textarea):focus-visible,.order-form :is(input,select,textarea):focus-visible,.inventory-adjustment :is(input,select,textarea):focus-visible{outline:0;border-color:#5680a2;box-shadow:0 0 0 3px #245b831c}
+.workspace-card label,.order-form label,.inventory-adjustment>label{color:#40566b;font-size:11px;font-weight:650;line-height:1.45}
+.workspace-card button:focus-visible,.order-form button:focus-visible,.inventory-adjustment button:focus-visible{outline:3px solid #8bb7d5;outline-offset:2px}
+.workspace-card button:disabled,.order-form button:disabled,.inventory-adjustment button:disabled{cursor:not-allowed;opacity:.55}
+.workspace-card .data-table th,.workspace-card .data-table td{vertical-align:middle}
+.workspace-card .data-table th{font-size:10px;letter-spacing:.02em;color:#52677b;background:#f3f6f9}
+.workspace-card .data-table td{font-size:11px;line-height:1.5}
+.workspace-card .data-table tbody tr:nth-child(even){background:#fbfcfd}
+.workspace-card .data-table tbody tr:hover{background:#f0f6fa}
+.workspace-card .form-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:4px}
+.workspace-card .field-hint{grid-column:1/-1;color:#687b8e;font-size:11px;line-height:1.6;background:#f5f8fa;border-left:3px solid #8aaec8;padding:10px 12px}
+.workspace-card .order-form{align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px;background:#fbfcfd;border:1px solid #e5ebf0;border-radius:8px}
+.workspace-card .order-form h3{font-size:14px;color:#20384e}
+.workspace-card .order-form label{min-width:0}
+.workspace-card .order-form .form-actions,.workspace-card .order-form .field-hint{grid-column:1/-1}
+.supplier-settlement{margin-top:18px}
+.supplier-settlement .workspace-tabs{margin-top:8px}
+.supplier-settlement .data-table-wrap{margin-top:16px}
+@media(max-width:720px){.workspace-card .order-form{grid-template-columns:1fr;padding:13px}.workspace-card .order-form h3,.workspace-card .order-form .form-actions,.workspace-card .order-form .field-hint{grid-column:1}.workspace-card .form-actions{justify-content:stretch}.workspace-card .form-actions button{width:100%}}

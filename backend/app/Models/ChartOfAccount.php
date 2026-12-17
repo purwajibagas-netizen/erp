@@ -16,6 +16,7 @@ class ChartOfAccount extends Model
         'parent_id',
         'account_type',
         'normal_balance',
+        'cash_bank_type',
         'is_control_account',
         'is_active',
     ];

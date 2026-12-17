@@ -1,6 +1,7 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from 'react'
 import type { Row } from '../types/order'
 import { api } from '../../../lib/api/client'
+import { collectionRows } from '../utils/response'
 
 type LoaderArgs = {
   endpoint: string
@@ -44,14 +45,14 @@ export function useOrderLoader(args: LoaderArgs) {
         api('/api/v1/organization/currencies'),
         api('/api/v1/organization/warehouses'),
       ])
-      setRows(Array.isArray(orders.data) ? orders.data as Row[] : [])
-      setBranches((Array.isArray(branches.data) ? branches.data as Row[] : []).filter(row => row.is_active))
-      setPartners((Array.isArray(partners.data) ? partners.data as Row[] : []).filter(row => row.is_active))
-      setProducts((Array.isArray(products.data) ? products.data as Row[] : []).filter(row => row.is_active && (sales ? row.is_sellable : row.is_purchasable)))
+      setRows(collectionRows<Row>(orders.data))
+      setBranches(collectionRows<Row>(branches.data).filter(row => row.is_active))
+      setPartners(collectionRows<Row>(partners.data).filter(row => row.is_active))
+      setProducts(collectionRows<Row>(products.data).filter(row => row.is_active && (sales ? row.is_sellable : row.is_purchasable)))
       setVariants(Array.isArray(variants.data) ? variants.data as Row[] : [])
-      setUnits((Array.isArray(units.data) ? units.data as Row[] : []).filter(row => row.is_active))
-      setCurrencies((Array.isArray(currencies.data) ? currencies.data as Row[] : []).filter(row => row.is_active))
-      setWarehouses((Array.isArray(warehouses.data) ? warehouses.data as Row[] : []).filter(row => row.is_active))
+      setUnits(collectionRows<Row>(units.data).filter(row => row.is_active))
+      setCurrencies(collectionRows<Row>(currencies.data).filter(row => row.is_active))
+      setWarehouses(collectionRows<Row>(warehouses.data).filter(row => row.is_active))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal memuat transaksi dan referensi.')
     } finally {

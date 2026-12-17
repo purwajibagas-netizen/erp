@@ -124,6 +124,7 @@ class StockReservationService
                 $reservation->save();
             }
 
+            app(StockOpnameFreezeService::class)->assertDimensionMovable((int) $balance->stock_dimension_id);
             $balance->reserved_quantity = DecimalAmount::addQuantities((string) $balance->reserved_quantity, $quantity);
             $balance->save();
 
@@ -171,6 +172,7 @@ class StockReservationService
                 throw ValidationException::withMessages(['quantity' => 'Reservation tidak dapat dilepas karena sebagian kuantitas sudah dialokasikan ke Delivery Order draft.']);
             }
 
+            app(StockOpnameFreezeService::class)->assertDimensionMovable((int) $balance->stock_dimension_id);
             $balance->reserved_quantity = DecimalAmount::subtractQuantities((string) $balance->reserved_quantity, $releaseQty);
             $balance->save();
             $line->qty_reserved = DecimalAmount::subtractQuantities((string) $line->qty_reserved, $releaseQty);

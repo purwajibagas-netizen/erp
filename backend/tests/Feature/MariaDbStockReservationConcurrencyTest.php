@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use PHPUnit\Framework\Attributes\Group;
+
 use App\Models\Branch;
 use App\Models\Currency;
 use App\Models\Customer;
@@ -18,6 +20,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
+#[Group('mariadb-concurrency')]
 class MariaDbStockReservationConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;

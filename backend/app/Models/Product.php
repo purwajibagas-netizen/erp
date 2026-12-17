@@ -11,7 +11,7 @@ class Product extends Model
 {
     protected $fillable = [
         'public_id', 'code', 'name', 'category_id', 'brand_id', 'product_type',
-        'base_unit_id', 'tracking_type', 'is_stock_item', 'is_purchasable',
+        'base_unit_id', 'tracking_type', 'valuation_method', 'is_stock_item', 'is_purchasable',
         'is_sellable', 'is_manufactured', 'is_active',
     ];
 

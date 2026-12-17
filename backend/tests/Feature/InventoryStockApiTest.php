@@ -55,6 +55,8 @@ class InventoryStockApiTest extends TestCase
                 'warehouse_id' => $refs['warehouse']->id,
                 'product_id' => $refs['product']->id,
                 'direction' => 'in',
+                'unit_cost_base' => '1.25000000',
+                'source_reference' => 'TEST-COST-EVIDENCE',
                 'quantity' => '10.000000',
                 'reason' => 'Opening stock for reconciliation',
             ])->assertCreated();
@@ -170,7 +172,7 @@ class InventoryStockApiTest extends TestCase
             ->postJson('/api/v1/inventory/adjustments', [
                 'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
                 'location_id' => $location->id,
-                'direction' => 'in', 'quantity' => '10.500000', 'reason' => 'Opening stock',
+                'direction' => 'in', 'unit_cost_base' => '1.25000000', 'source_reference' => 'TEST-COST-EVIDENCE', 'quantity' => '10.500000', 'reason' => 'Opening stock',
             ])->assertCreated()->assertJsonPath('data.stock_movement.movement_type', 'adjustment_in');
 
         $this->withHeader('Idempotency-Key', 'inventory-out-0001')
@@ -263,6 +265,8 @@ class InventoryStockApiTest extends TestCase
                 'warehouse_id' => $refs['warehouse']->id,
                 'product_id' => $refs['product']->id,
                 'direction' => 'in',
+                'unit_cost_base' => '1.25000000',
+                'source_reference' => 'TEST-COST-EVIDENCE',
                 'quantity' => '10.000000',
                 'reason' => 'Opening stock',
             ])->assertCreated();
@@ -312,7 +316,7 @@ class InventoryStockApiTest extends TestCase
         $this->actingAs($refs['user'], 'web')->getJson('/api/v1/inventory/balances')->assertOk();
         $this->withHeader('Idempotency-Key', 'inventory-forbidden-0001')->postJson('/api/v1/inventory/adjustments', [
             'warehouse_id' => $refs['warehouse']->id, 'product_id' => $refs['product']->id,
-            'direction' => 'in', 'quantity' => '1.000000', 'reason' => 'Not allowed',
+            'direction' => 'in', 'unit_cost_base' => '1.25000000', 'source_reference' => 'TEST-COST-EVIDENCE', 'quantity' => '1.000000', 'reason' => 'Not allowed',
         ])->assertForbidden();
 
         $other = User::create(['name' => 'Other', 'email' => 'other-inventory@example.test', 'password' => 'StrongPassword!123']);

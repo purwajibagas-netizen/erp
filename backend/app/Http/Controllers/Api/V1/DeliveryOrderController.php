@@ -274,7 +274,8 @@ class DeliveryOrderController extends Controller
                     throw ValidationException::withMessages(['items' => 'Saldo fisik atau reservation tidak mencukupi saat posting DO.']);
                 }
 
-                $balance->on_hand = DecimalAmount::subtractQuantities((string) $balance->on_hand, (string) $item->qty);
+                app(\App\Services\Inventory\StockOpnameFreezeService::class)->assertDimensionMovable((int) $balance->stock_dimension_id);
+
                 $balance->reserved_quantity = DecimalAmount::subtractQuantities((string) $balance->reserved_quantity, (string) $item->qty);
                 $balance->save();
 
@@ -296,10 +297,15 @@ class DeliveryOrderController extends Controller
                 $line->qty_reserved = DecimalAmount::subtractQuantities((string) $line->qty_reserved, (string) $item->qty);
                 $line->qty_delivered = DecimalAmount::addQuantities((string) $line->qty_delivered, (string) $item->qty);
                 $line->save();
-
+                $valuationMethod = DB::table('products')->where('id', $item->product_id)->value('valuation_method') ?? 'fifo';
+                $valuationService = app(\App\Services\Inventory\FifoCostLayerConsumptionService::class);
+                $mwaService = app(\App\Services\Inventory\MwaValuationService::class);
+                $costPlan = $valuationMethod === 'mwa'
+                    ? $mwaService->planOutbound((int) $warehouse->id, (int) $item->product_id, (string) $item->qty)
+                    : $valuationService->planForDelivery((int) $balance->stock_dimension_id, (string) $item->qty);
                 $eventId = (string) Str::uuid();
                 $occurredAt = now();
-                StockLedger::query()->create([
+                $ledger = StockLedger::query()->create([
                     'event_id' => $eventId,
                     'transaction_uuid' => $eventId,
                     'branch_id' => $document->branch_id,
@@ -311,6 +317,8 @@ class DeliveryOrderController extends Controller
                     'quantity_delta' => '-'.$item->qty,
                     'qty_in' => '0.000000',
                     'qty_out' => $item->qty,
+                    'unit_cost' => $costPlan['unit_cost'] ?? null,
+                    'total_cost' => $costPlan['total_cost'] ?? null,
                     'source_type' => 'delivery_order',
                     'source_id' => $document->id,
                     'source_line_id' => $line->id,
@@ -321,6 +329,15 @@ class DeliveryOrderController extends Controller
                     'transaction_date' => $occurredAt,
                     'posted_at' => $occurredAt,
                 ]);
+                app(\App\Services\Inventory\StockConditionBalanceService::class)->decreaseOnHand(
+                    (int) $balance->stock_dimension_id, (string) $item->qty, 'available',
+                    'delivery_order', (int) $document->id, (int) $item->id, (int) $request->user()->id
+                );
+                if ($valuationMethod === 'mwa') {
+                    $mwaService->recordOutbound($costPlan, $ledger, (int) $request->user()->id, 'delivery_order', (int) $document->id, (int) $line->id, 'delivery_out');
+                } elseif ($costPlan !== null) {
+                    $valuationService->recordDeliveryConsumption($costPlan, $ledger, (int) $request->user()->id, (int) $document->id, (int) $line->id);
+                }
             }
 
             $document->update(['status' => 'posted', 'shipped_at' => now(), 'posted_at' => now()]);

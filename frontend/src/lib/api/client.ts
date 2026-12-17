@@ -24,7 +24,7 @@ export async function api(path: string, init: RequestInit = {}): Promise<ApiResu
     headers: {
       Accept: 'application/json',
       ...(method !== 'GET'
-        ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrfToken() }
+        ? { ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), 'X-XSRF-TOKEN': xsrfToken() }
         : {}),
       ...init.headers,
     },
